@@ -2,6 +2,7 @@ package io.github.chayanforyou.rescanner.domain.engine
 
 import io.github.chayanforyou.rescanner.domain.model.Mark
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
+import io.github.chayanforyou.rescanner.domain.model.PlacedImage
 import io.github.chayanforyou.rescanner.domain.model.Quad
 
 data class ImageSize(val width: Int, val height: Int) {
@@ -47,6 +48,11 @@ interface ScanEngine {
 
     /** Re-encodes an image without changing its look, only its size and compression. */
     suspend fun recompress(sourcePath: String, targetPath: String, maxSide: Int, jpegQuality: Int): ImageSize
+}
+
+interface SheetPainter {
+    /** Writes a white A4 sheet with the images on it. */
+    suspend fun paintSheet(targetPath: String, placed: List<PlacedImage>)
 }
 
 interface MarkPainter {

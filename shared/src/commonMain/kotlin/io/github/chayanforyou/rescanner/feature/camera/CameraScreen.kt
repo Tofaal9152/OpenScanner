@@ -109,7 +109,9 @@ fun CameraScreen(
                             access.granted && !cameraMissing -> {
                                 val photoArea = Modifier.size(photoHeight * PHOTO_RATIO, photoHeight)
                                 CameraPreview(state.flash, viewModel::checkFrame, { camera = it; cameraMissing = it == null }, photoArea)
-                                ViewfinderOverlay(state.tracker, state.settings.cameraGrid, state.capturing, photoArea)
+                                if (state.scanMode == ScanMode.IdCards) state.cardSide?.let { CardGuide(state.card, it, PHOTO_RATIO, photoArea) }
+                                else ViewfinderOverlay(state.tracker, state.settings.cameraGrid, state.capturing, photoArea)
+                                if (state.scanMode == ScanMode.Book && !state.capturing) BookGuide(photoArea)
                             }
                             cameraMissing -> EmptyState("No camera found", "You can still import photos from your library.") {
                                 RsButton("Import photos", onImportImages)
@@ -119,13 +121,17 @@ fun CameraScreen(
                                 "Allow the camera in Settings to scan paper. Photos stay on this device.",
                             ) { RsButton("Open Settings", access.openSettings) }
                         }
-                        if (state.choosing) {
+                        if (state.choosingCard) {
+                            CardChoice(
+                                state.card, { send(CameraEvent.CardSelected(it)) }, { send(CameraEvent.CardStarted) }, Modifier.fillMaxSize(),
+                            )
+                        } else if (state.choosing) {
                             CaptureModeSwitch(
                                 state.mode, { send(CameraEvent.ModeSelected(it)) },
                                 Modifier.align(Alignment.BottomCenter).padding(bottom = Space.m),
                             )
                         }
-                        if (state.photos.isNotEmpty() && state.mode == CaptureMode.Batch) {
+                        if (state.photos.isNotEmpty() && state.mode == CaptureMode.Batch && !state.copyingCard) {
                             BatchThumbnail(
                                 state.photos, enabled = !state.busy, { send(CameraEvent.BatchFinished) },
                                 Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = Space.s),
@@ -138,10 +144,11 @@ fun CameraScreen(
                         shutterEnabled = camera != null && !state.busy,
                         actions = ShutterActions(
                             onShutter = viewModel::pressShutter,
-                            onDiscardBatch = { afterDiscard = viewModel::discardBatch },
+                            onDiscardBatch = { if (state.photos.isEmpty()) viewModel.discardBatch() else afterDiscard = viewModel::discardBatch },
                             onFinishBatch = { send(CameraEvent.BatchFinished) },
                             onImportImages = onImportImages,
                             onImportFiles = onImportFiles,
+                            onMode = { send(CameraEvent.ScanModeSelected(it)) },
                             onUnavailable = announceUnavailable,
                         ),
                         Modifier.height(panelHeight),

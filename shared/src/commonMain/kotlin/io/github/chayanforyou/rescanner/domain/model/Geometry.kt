@@ -65,6 +65,30 @@ data class Quad(
             return convex && area > MIN_AREA
         }
 
+    /** Left and right half of the flat page that the quad shows in perspective. */
+    fun halves(): Pair<Quad, Quad> {
+        val (upper, lower) = middleOfTopAndBottom()
+        return Quad(topLeft, upper, lower, bottomLeft) to Quad(upper, topRight, bottomRight, lower)
+    }
+
+    private fun middleOfTopAndBottom(): Pair<NormPoint, NormPoint> {
+        val (p0, p1, p2, p3) = corners
+        val (dx1, dy1) = p1.x - p2.x to p1.y - p2.y
+        val (dx2, dy2) = p3.x - p2.x to p3.y - p2.y
+        val (sx, sy) = p0.x - p1.x + p2.x - p3.x to p0.y - p1.y + p2.y - p3.y
+        val det = dx1 * dy2 - dx2 * dy1
+        // The projection of a unit square onto the quad, solved for the middle of two sides.
+        val g = (sx * dy2 - dx2 * sy) / det
+        val h = (dx1 * sy - sx * dy1) / det
+        fun middle(down: Int): NormPoint {
+            val depth = g / 2 + h * down + 1
+            val x = (p1.x - p0.x + g * p1.x) / 2 + (p3.x - p0.x + h * p3.x) * down + p0.x
+            val y = (p1.y - p0.y + g * p1.y) / 2 + (p3.y - p0.y + h * p3.y) * down + p0.y
+            return NormPoint(x / depth, y / depth)
+        }
+        return middle(down = 0) to middle(down = 1)
+    }
+
     companion object {
         private const val MIN_AREA = 0.002f
 

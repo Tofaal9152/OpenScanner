@@ -1,6 +1,7 @@
 package io.github.chayanforyou.rescanner.feature.camera
 
 import io.github.chayanforyou.rescanner.core.common.ImportProgress
+import io.github.chayanforyou.rescanner.domain.model.CardKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,4 +38,21 @@ class CameraReducerTest {
     @Test
     fun aFailedPhotoLeavesTheCameraReady() =
         assertFalse(CameraState().after(CameraEvent.ShutterPressed, CameraEvent.PhotoFailed).busy)
+
+    @Test
+    fun aCardIsCopiedOnceEverySideIsPhotographed() {
+        val started = CameraState().after(CameraEvent.ScanModeSelected(ScanMode.IdCards), CameraEvent.CardSelected(CardKind.BankCard), CameraEvent.CardStarted)
+        assertEquals("Front", started.cardSide)
+        val halfway = started.after(CameraEvent.PhotoTaken("a"))
+        assertEquals("Back", halfway.cardSide)
+        assertFalse(halfway.busy)
+        assertTrue(halfway.after(CameraEvent.PhotoTaken("b")).busy)
+        assertTrue(halfway.after(CameraEvent.BatchDiscarded).choosingCard)
+    }
+
+    @Test
+    fun aPassportHasOneSide() {
+        val state = CameraState(ScanMode.IdCards, CardKind.Passport, copyingCard = true)
+        assertTrue(state.after(CameraEvent.PhotoTaken("a")).busy)
+    }
 }

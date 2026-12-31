@@ -28,6 +28,7 @@ import io.github.chayanforyou.rescanner.domain.usecase.PageImports
 import io.github.chayanforyou.rescanner.feature.camera.CameraEvent
 import io.github.chayanforyou.rescanner.feature.camera.CameraScreen
 import io.github.chayanforyou.rescanner.feature.camera.CameraViewModel
+import io.github.chayanforyou.rescanner.feature.camera.ScanMode
 import io.github.chayanforyou.rescanner.feature.camera.ScanTarget
 import io.github.chayanforyou.rescanner.feature.crop.CropScreen
 import io.github.chayanforyou.rescanner.feature.documents.DocumentsEvent
@@ -66,6 +67,7 @@ private data class CameraRoute(
     val intoDocument: String? = null,
     val folderId: String? = null,
     val replacesPage: String? = null,
+    val mode: ScanMode = ScanMode.Document,
     /** The screen below keeps the pages it shows and only gets the new ones. */
     val returnsPages: Boolean = false,
 ) {
@@ -174,7 +176,7 @@ fun App() {
                     viewModel,
                     onOpenDocument = { entry.once { nav.navigate(DocumentRoute(it)) } },
                     onOpenFolder = { entry.once { nav.navigate(FolderRoute(it)) } },
-                    onOpenCamera = { entry.once { nav.navigate(CameraRoute()) } },
+                    onOpenCamera = { entry.once { nav.navigate(CameraRoute(mode = it)) } },
                     onImportImages = entry::importImages,
                     onImportFiles = entry::importFiles,
                     onReviewPages = { documentId, pageIds -> nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true)) },
@@ -192,7 +194,7 @@ fun App() {
                     viewModel,
                     onOpenDocument = { entry.once { nav.navigate(DocumentRoute(it)) } },
                     onOpenFolder = {},
-                    onOpenCamera = { entry.once { nav.navigate(CameraRoute(folderId = route.folderId)) } },
+                    onOpenCamera = { entry.once { nav.navigate(CameraRoute(folderId = route.folderId, mode = it)) } },
                     onImportImages = entry::importImages,
                     onImportFiles = entry::importFiles,
                     onReviewPages = { documentId, pageIds -> nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true)) },
@@ -204,7 +206,7 @@ fun App() {
             composable<CameraRoute> { entry ->
                 val route = entry.toRoute<CameraRoute>()
                 val viewModel = koinViewModel<CameraViewModel> {
-                    parametersOf(ScanTarget(route.intoDocument, route.folderId, route.replacesPage))
+                    parametersOf(ScanTarget(route.intoDocument, route.folderId, route.replacesPage, route.mode))
                 }
                 entry.OnFilesPicked { viewModel.send(CameraEvent.ImagesPicked(it)) }
                 CameraScreen(

@@ -1,10 +1,12 @@
 package io.github.chayanforyou.rescanner.domain.usecase
 
 import io.github.chayanforyou.rescanner.domain.engine.ScanEngine
+import io.github.chayanforyou.rescanner.domain.model.NormPoint
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.Quad
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
+import io.github.chayanforyou.rescanner.domain.pdf.readJpegInfo
 import io.github.chayanforyou.rescanner.domain.repository.AppClock
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.repository.IdGenerator
@@ -12,10 +14,14 @@ import io.github.chayanforyou.rescanner.domain.repository.ImageImporter
 import io.github.chayanforyou.rescanner.domain.repository.ImageStore
 import io.github.chayanforyou.rescanner.domain.repository.SettingsRepository
 import io.github.chayanforyou.rescanner.domain.repository.SourcePage
+import kotlin.math.hypot
 import kotlinx.coroutines.CancellationException
 
 /** A page still to be imported. It keeps [id] once it is stored. */
 data class WaitingPage(val id: String, val source: String)
+
+/** What a photo shows, and so how it is cut. */
+enum class PhotoContent { Page, OpenBook, FinishedSheet }
 
 data class ImportResult(val documentId: String?, val pageIds: List<String>, val failed: Int, val total: Int)
 
@@ -33,12 +39,13 @@ class ImportImages(
         sources: List<String>,
         intoDocument: String? = null,
         folderId: String? = null,
+        content: PhotoContent = PhotoContent.Page,
         onWaiting: (List<WaitingPage>) -> Unit = {},
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): ImportResult {
         val workingCopies = sources.map { images.previewPath("import_${ids.newId()}.pdf") }
         try {
-            return importPages(sources.zip(workingCopies).flatMap { (source, copy) -> pagesOf(source, copy) }, intoDocument, folderId, onWaiting, onProgress)
+            return importPages(sources.zip(workingCopies).flatMap { (source, copy) -> pagesOf(source, copy) }, intoDocument, folderId, content, onWaiting, onProgress)
         } finally {
             workingCopies.forEach(images::delete)
         }
@@ -56,10 +63,12 @@ class ImportImages(
         sources: List<SourcePage>,
         intoDocument: String?,
         folderId: String?,
+        content: PhotoContent,
         onWaiting: (List<WaitingPage>) -> Unit,
         onProgress: (done: Int, total: Int) -> Unit,
     ): ImportResult {
         var documentId = intoDocument
+        var failed = 0
         val imported = mutableListOf<String>()
         val waiting = sources.map { WaitingPage(ids.newId(), it.uri) }
         onWaiting(waiting)
@@ -69,31 +78,19 @@ class ImportImages(
             val staged = images.previewPath("import_$pageId.jpg")
             try {
                 importer.import(source.uri, staged)
-                val prefs = settings.settings.value
-                val quad = if (prefs.autoCrop && source.isPhoto) engine.detectPage(staged).quad else Quad.Full
+                val cuts = if (source.isPhoto && content != PhotoContent.FinishedSheet) cutPhoto(staged, content) else listOf(PageEdits(filter = ScanFilter.Original))
                 val target = documentId
                     ?: documents.createDocument(clock.newDocumentTitle(), folderId).also { documentId = it }
-                val original = images.newOriginalPath(target, pageId)
-                images.write(original, images.read(staged))
-                val page = renderPage(
-                    Page(
-                        id = pageId,
-                        documentId = target,
-                        position = 0,
-                        originalPath = original,
-                        processedPath = "",
-                        thumbnailPath = "",
-                        width = 0,
-                        height = 0,
-                        edits = PageEdits(quad = quad, filter = if (source.isPhoto) prefs.defaultFilter else ScanFilter.Original),
-                    ),
-                )
-                documents.appendPage(page)
-                imported += pageId
+                cuts.forEachIndexed { part, edits ->
+                    val id = if (part == 0) pageId else ids.newId()
+                    documents.appendPage(newPage(id, target, staged, edits))
+                    imported += id
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Counted below as failed; one unreadable image must not lose the others.
+                // One unreadable image must not lose the others.
+                failed++
             } finally {
                 images.delete(staged)
             }
@@ -104,6 +101,30 @@ class ImportImages(
             documentId?.let { documents.delete(setOf(it)) }
             documentId = null
         }
-        return ImportResult(documentId, imported, sources.size - imported.size, sources.size)
+        return ImportResult(documentId, imported, failed, sources.size)
+    }
+
+    private suspend fun cutPhoto(path: String, content: PhotoContent): List<PageEdits> {
+        val prefs = settings.settings.value
+        val quad = if (prefs.autoCrop) engine.detectPage(path).quad else Quad.Full
+        val whole = PageEdits(quad = quad, filter = prefs.defaultFilter)
+        return if (content == PhotoContent.OpenBook) whole.bookPages(readJpegInfo(images.read(path)).run { width.toFloat() / height }) else listOf(whole)
+    }
+
+    private suspend fun newPage(id: String, documentId: String, source: String, edits: PageEdits): Page {
+        val original = images.newOriginalPath(documentId, id)
+        images.write(original, images.read(source))
+        return renderPage(Page(id, documentId, position = 0, original, processedPath = "", thumbnailPath = "", width = 0, height = 0, edits))
     }
 }
+
+/** An open book is wider than high. If it is not in the photo, the phone was held sideways with its top to the left. */
+internal fun PageEdits.bookPages(photoAspect: Float): List<PageEdits> {
+    fun length(a: NormPoint, b: NormPoint) = hypot((a.x - b.x) * photoAspect, a.y - b.y)
+    val sideways = quad.run { length(topLeft, topRight) + length(bottomLeft, bottomRight) < length(topLeft, bottomLeft) + length(topRight, bottomRight) }
+    if (!sideways) return quad.halves().toList().map { copy(quad = it) }
+    val upright = quad.rotated(SIDEWAYS_TURNS).halves()
+    return upright.toList().map { copy(quad = it.rotated(4 - SIDEWAYS_TURNS), quarterTurns = SIDEWAYS_TURNS) }
+}
+
+private const val SIDEWAYS_TURNS = 3

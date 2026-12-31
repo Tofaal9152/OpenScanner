@@ -1,5 +1,6 @@
 package io.github.chayanforyou.rescanner.domain
 
+import io.github.chayanforyou.rescanner.domain.usecase.CopyCards
 import io.github.chayanforyou.rescanner.domain.usecase.EditPage
 import io.github.chayanforyou.rescanner.domain.usecase.ExportDocument
 import io.github.chayanforyou.rescanner.domain.usecase.ImportImages
@@ -17,6 +18,7 @@ val domainModule = module {
     factory { RenderPreview(get(), get(), get()) }
     factory { ExportDocument(get(), get(), get()) }
     factory { ImportImages(get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { CopyCards(get(), get(), get(), get(), get()) }
     factory { MergeDocuments(get(), get(), get(), get()) }
     single { PageImports(get(), get(), get(), get(), get()) }
 }

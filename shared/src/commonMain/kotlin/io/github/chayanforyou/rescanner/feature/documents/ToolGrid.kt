@@ -28,6 +28,7 @@ import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.core.ui.ToolIcons
 import io.github.chayanforyou.rescanner.core.ui.toolLabel
 import io.github.chayanforyou.rescanner.domain.model.Folder
+import io.github.chayanforyou.rescanner.feature.camera.ScanMode
 
 internal class ToolItem(
     val icon: ImageVector,
@@ -37,7 +38,7 @@ internal class ToolItem(
 )
 
 internal class ToolCatalog(
-    openCamera: () -> Unit,
+    openCamera: (ScanMode) -> Unit,
     importImages: () -> Unit,
     importFiles: () -> Unit,
     createFolder: () -> Unit,
@@ -47,14 +48,14 @@ internal class ToolCatalog(
     private fun planned(icon: ImageVector, label: String, accent: Color = Palette.Brand) =
         ToolItem(icon, label, accent) { announceUnavailable(label) }
 
-    private val idCards = planned(ToolIcons.IdCards, "ID Cards")
+    private val idCards = ToolItem(ToolIcons.IdCards, "ID Cards") { openCamera(ScanMode.IdCards) }
     private val extractText = planned(ToolIcons.ExtractText, "Extract Text")
-    private val book = planned(ToolIcons.Book, "Book")
+    private val book = ToolItem(ToolIcons.Book, "Book") { openCamera(ScanMode.Book) }
     private val importFiles = ToolItem(ToolIcons.ImportFiles, "Import Files", Palette.ToolBlue, importFiles)
     private val importImages = ToolItem(ToolIcons.ImportPictures, "Import Images", onClick = importImages)
 
     val home = listOf(
-        ToolItem(ToolIcons.SmartScan, "Smart Scan", onClick = openCamera),
+        ToolItem(ToolIcons.SmartScan, "Smart Scan") { openCamera(ScanMode.Document) },
         planned(ToolIcons.PdfTools, "PDF Tools", Palette.ToolRed),
         ToolItem(ToolIcons.ImportImages, "Import Images", Palette.ToolBlue, importImages),
         this.importFiles,

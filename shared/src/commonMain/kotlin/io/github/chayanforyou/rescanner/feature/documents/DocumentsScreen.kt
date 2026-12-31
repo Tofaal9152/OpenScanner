@@ -36,8 +36,8 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.rescanner.core.common.count
 import io.github.chayanforyou.rescanner.core.ui.BackAction
-import io.github.chayanforyou.rescanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.rescanner.core.ui.ConfirmDialog
+import io.github.chayanforyou.rescanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.rescanner.core.ui.RenameDocumentDialog
 import io.github.chayanforyou.rescanner.core.ui.RsIconButton
 import io.github.chayanforyou.rescanner.core.ui.RsIcons
@@ -49,6 +49,7 @@ import io.github.chayanforyou.rescanner.core.ui.ToolButton
 import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.model.Folder
+import io.github.chayanforyou.rescanner.feature.camera.ScanMode
 
 private enum class Sheet { NewFolder, NewFolderForSelection, RenameFolder, DeleteFolder, DeleteDocuments, RenameDocument, Tags, Move }
 
@@ -57,7 +58,7 @@ fun DocumentsScreen(
     viewModel: DocumentsViewModel,
     onOpenDocument: (String) -> Unit,
     onOpenFolder: (String) -> Unit,
-    onOpenCamera: () -> Unit,
+    onOpenCamera: (ScanMode) -> Unit,
     onImportImages: () -> Unit,
     onImportFiles: () -> Unit,
     onReviewPages: (documentId: String, pageIds: List<String>) -> Unit,
@@ -125,7 +126,7 @@ fun DocumentsScreen(
             ) else if (isMain) MainBar(tab) { tab = it }
         },
         floatingActionButton = {
-            if (!state.selecting && (!isMain || tab == MainTab.Home || tab == MainTab.Files)) ScanButton(onOpenCamera)
+            if (!state.selecting && (!isMain || tab == MainTab.Home || tab == MainTab.Files)) ScanButton { onOpenCamera(ScanMode.Document) }
         },
     ) { padding ->
         when {

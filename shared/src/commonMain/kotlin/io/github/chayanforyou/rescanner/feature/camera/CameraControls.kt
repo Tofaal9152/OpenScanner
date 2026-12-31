@@ -203,31 +203,32 @@ internal class ShutterActions(
     val onFinishBatch: () -> Unit,
     val onImportImages: () -> Unit,
     val onImportFiles: () -> Unit,
+    val onMode: (ScanMode) -> Unit,
     val onUnavailable: (toolName: String) -> Unit,
 )
 
 @Composable
 internal fun ShutterPanel(state: CameraState, shutterEnabled: Boolean, actions: ShutterActions, modifier: Modifier) {
     Column(modifier.fillMaxWidth()) {
-        ModeStrip(showOthers = state.choosing, actions.onUnavailable)
+        ModeStrip(if (state.copyingCard) state.card.label else null, state.scanMode, showOthers = state.choosing, actions)
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), Arrangement.Center) {
                 when {
                     state.choosing -> ToolButton(
                         RsIcons.AllFeatures, "All Features", { actions.onUnavailable("All Features") }, ToolSlot.width(72.dp), tint = Palette.White,
                     )
-                    state.photos.isNotEmpty() -> RsIconButton(RsIcons.Undo, "Discard scans", actions.onDiscardBatch, enabled = !state.busy)
+                    state.photos.isNotEmpty() || state.copyingCard -> RsIconButton(RsIcons.Undo, "Discard scans", actions.onDiscardBatch, enabled = !state.busy)
                 }
             }
-            ShutterButton(shutterEnabled, state.capturing, actions.onShutter)
+            if (state.choosingCard) Spacer(Modifier.size(64.dp)) else ShutterButton(shutterEnabled, state.capturing, actions.onShutter)
             Row(Modifier.weight(1f), Arrangement.SpaceEvenly) {
                 when {
-                    state.choosing -> {
+                    state.choosing && state.scanMode == ScanMode.Document -> {
                         val slot = ToolSlot.width(56.dp)
                         ToolButton(RsIcons.ImportImages, "Import Images", actions.onImportImages, slot, tint = Palette.White, maxLines = 2)
                         ToolButton(RsIcons.ImportFile, "Import Files", actions.onImportFiles, slot, tint = Palette.White, maxLines = 2)
                     }
-                    state.photos.isNotEmpty() && state.mode == CaptureMode.Batch -> CompleteButton(!state.busy, actions.onFinishBatch)
+                    state.photos.isNotEmpty() && state.mode == CaptureMode.Batch && !state.copyingCard -> CompleteButton(!state.busy, actions.onFinishBatch)
                 }
             }
         }
@@ -289,27 +290,28 @@ internal fun BatchThumbnail(photos: List<String>, enabled: Boolean, onClick: () 
 }
 
 private val ModeStripHeight = 28.dp
-private const val SCAN_MODE = "Scan"
+private val ModeNames = listOf("Extract Text", "To Word", "Sign", "Scan", "Smart Erase", "ID Cards", "Book")
 
 /** The mode in use sits under the mark in the middle, and the others stand to its left and right. */
 @Composable
-private fun ModeStrip(showOthers: Boolean, onUnavailable: (toolName: String) -> Unit) {
-    val before = listOf("Extract Text", "To Word", "Sign")
-    val names = before + SCAN_MODE + listOf("Smart Erase", "ID Cards", "Book")
+private fun ModeStrip(title: String?, mode: ScanMode, showOthers: Boolean, actions: ShutterActions) {
+    val names = if (showOthers) ModeNames else listOf(title ?: mode.label)
+    val current = if (showOthers) names.indexOf(mode.label) else 0
     Box(Modifier.fillMaxWidth().height(ModeStripHeight).clipToBounds()) {
         Layout(
             content = {
-                names.forEach { name ->
-                    val selected = name == SCAN_MODE
-                    if (selected || showOthers) ModeLabel(name, selected) { if (!selected) onUnavailable(name) }
+                names.forEachIndexed { index, name ->
+                    ModeLabel(name, selected = index == current) {
+                        val chosen = ScanMode.entries.firstOrNull { it.label == name }
+                        if (chosen != null) actions.onMode(chosen) else if (index != current) actions.onUnavailable(name)
+                    }
                 }
             },
         ) { measurables, constraints ->
             val labels = measurables.map { it.measure(Constraints.fixedHeight(constraints.maxHeight)) }
-            val selected = if (showOthers) before.size else 0
             layout(constraints.maxWidth, constraints.maxHeight) {
                 val starts = labels.runningFold(0) { x, label -> x + label.width }
-                val shift = (constraints.maxWidth - labels[selected].width) / 2 - starts[selected]
+                val shift = (constraints.maxWidth - labels[current].width) / 2 - starts[current]
                 labels.forEachIndexed { i, label -> label.place(starts[i] + shift, 0) }
             }
         }

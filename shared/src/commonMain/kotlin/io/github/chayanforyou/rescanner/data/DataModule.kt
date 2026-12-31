@@ -5,6 +5,7 @@ import io.github.chayanforyou.rescanner.core.common.formatNewDocumentTitle
 import io.github.chayanforyou.rescanner.data.db.ReScannerDatabase
 import io.github.chayanforyou.rescanner.data.db.open
 import io.github.chayanforyou.rescanner.domain.engine.MarkPainter
+import io.github.chayanforyou.rescanner.domain.engine.SheetPainter
 import io.github.chayanforyou.rescanner.domain.repository.AppClock
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.repository.FolderRepository
@@ -50,5 +51,6 @@ val dataModule = module {
     single<FolderRepository> { RoomFolderRepository(get(), get(), get()) }
     single<SignatureRepository> { RoomSignatureRepository(get()) }
     single<MarkPainter> { ComposeMarkPainter(get(), get(), get()) }
+    single<SheetPainter> { ComposeSheetPainter(get(), get()) }
     single<SettingsRepository> { RoomSettingsRepository(get()) }
 }
