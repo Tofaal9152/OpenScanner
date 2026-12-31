@@ -1,5 +1,12 @@
 package io.github.chayanforyou.rescanner.feature.enhance
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -27,7 +34,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,9 +54,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -65,25 +76,34 @@ import io.github.chayanforyou.rescanner.core.ui.DeletePagesDialog
 import io.github.chayanforyou.rescanner.core.ui.FilterChoice
 import io.github.chayanforyou.rescanner.core.ui.FilterIconTile
 import io.github.chayanforyou.rescanner.core.ui.PageChip
+import io.github.chayanforyou.rescanner.core.ui.PageLoader
 import io.github.chayanforyou.rescanner.core.ui.Palette
+import io.github.chayanforyou.rescanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.rescanner.core.ui.ReScannerTheme
 import io.github.chayanforyou.rescanner.core.ui.RenameDocumentDialog
 import io.github.chayanforyou.rescanner.core.ui.RsButton
 import io.github.chayanforyou.rescanner.core.ui.RsIconButton
 import io.github.chayanforyou.rescanner.core.ui.RsIcons
 import io.github.chayanforyou.rescanner.core.ui.RsTopBar
+import io.github.chayanforyou.rescanner.core.ui.ScanSweep
 import io.github.chayanforyou.rescanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.core.ui.ToolButton
 import io.github.chayanforyou.rescanner.core.ui.ToolSheet
+import io.github.chayanforyou.rescanner.core.ui.ZoomState
 import io.github.chayanforyou.rescanner.core.ui.choice
 import io.github.chayanforyou.rescanner.core.ui.fadingSides
 import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.rescanner.core.ui.toneFilter
+import io.github.chayanforyou.rescanner.core.ui.zoomGestures
+import io.github.chayanforyou.rescanner.core.ui.zoomed
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+private const val DOUBLE_TAP_SCALE = 2.2f
+private const val SWEEP_MILLIS = 770
 
 @Composable
 fun EnhanceScreen(
@@ -102,6 +122,11 @@ fun EnhanceScreen(
     val snackbar = remember { SnackbarHostState() }
     val announceUnavailable = rememberUnavailableNotice(snackbar)
     val pager = rememberPagerState { state.items.size }
+    val density = LocalDensity.current
+    var controlsHeight by remember { mutableStateOf(47.dp) }
+    val zoom = remember(state.item?.page?.id, state.item?.look?.filter, state.item?.page?.edits?.quarterTurns) { ZoomState() }
+    LaunchedEffect(zoom.zoomed) { if (zoom.zoomed) send(EnhanceEvent.ZoomedIn) }
+    LaunchedEffect(Unit) { if (!afterImport) send(EnhanceEvent.Revealed) }
     var showingOriginal by remember { mutableStateOf(false) }
     var adjustingTone by remember { mutableStateOf(false) }
     var managingPages by remember { mutableStateOf(false) }
@@ -133,23 +158,42 @@ fun EnhanceScreen(
                 } else {
                     Spacer(Modifier.statusBarsPadding())
                 }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     HorizontalPager(
                         pager, Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = if (afterImport) Space.xl else 0.dp),
+                        // A zoomed page also covers the room of the controls, which hide then.
+                        contentPadding = (if (afterImport) 34.dp else 0.dp).let { PaddingValues(start = it, end = it, bottom = controlsHeight) },
+                        userScrollEnabled = !zoom.zoomed,
                         key = { state.items[it].page.id },
-                    ) { index -> PagePreview(state.items[index], state, showingOriginal, onDelete = { confirmingDelete = true }) }
-                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+                    ) { index ->
+                        val current = index == pager.currentPage
+                        Box(Modifier.fillMaxSize().alpha(if (current || !zoom.zoomed) 1f else 0f).then(if (current) Modifier.zoomGestures(zoom, DOUBLE_TAP_SCALE) else Modifier)) {
+                            PagePreview(
+                                state.items[index], state, showingOriginal,
+                                current = current,
+                                revealing = current && afterImport && !state.revealed,
+                                deletable = !zoom.zoomed,
+                                onRevealed = { send(EnhanceEvent.Revealed) },
+                                onDelete = { confirmingDelete = true },
+                                modifier = if (current) Modifier.zoomed(zoom) else Modifier,
+                            )
+                        }
+                    }
+                    Column(Modifier.align(Alignment.BottomCenter)) {
+                        SnackbarHost(snackbar)
+                        if (!zoom.zoomed) Box(Modifier.onSizeChanged { controlsHeight = with(density) { it.height.toDp() } }) {
+                            state.item?.takeIf { adjustingTone && !afterImport }?.let { item ->
+                                ToneCard(item.look, send, { adjustingTone = false }, Modifier.padding(horizontal = Space.m).padding(bottom = Space.m))
+                            } ?: PreviewControls(
+                                pager, state.items.size.coerceAtLeast(1),
+                                showStepper = afterImport || state.items.size > 1,
+                                stepperOnly = adjustingTone,
+                                onApplyToAll = { send(EnhanceEvent.ApplyToAll) },
+                                onShowOriginal = { showingOriginal = it },
+                            )
+                        }
+                    }
                 }
-                state.item?.takeIf { adjustingTone && !afterImport }?.let { item ->
-                    ToneCard(item.look, send, { adjustingTone = false }, Modifier.padding(horizontal = Space.m).padding(bottom = Space.m))
-                } ?: PreviewControls(
-                    pager, state.items.size,
-                    showStepper = afterImport || state.items.size > 1,
-                    stepperOnly = adjustingTone,
-                    onApplyToAll = { send(EnhanceEvent.ApplyToAll) },
-                    onShowOriginal = { showingOriginal = it },
-                )
                 ToolSheet {
                     val item = state.item
                     FilterStrip(
@@ -172,7 +216,8 @@ fun EnhanceScreen(
             if (managingPages) {
                 ManagePagesPanel(state, send, onClose = { managingPages = false })
             }
-            state.busyMessage?.let { BusyOverlay(it) }
+            state.busyMessage?.let { BusyOverlay(it, delayMillis = 500) }
+            state.importing?.let { ProgressOverlay(it.done, it.total) }
         }
         if (renaming) RenameDocumentDialog(state.title, { send(EnhanceEvent.Rename(it)) }, { renaming = false })
         if (confirmingDelete) {
@@ -185,20 +230,51 @@ fun EnhanceScreen(
 }
 
 @Composable
-private fun PagePreview(item: EnhanceItem, state: EnhanceState, showingOriginal: Boolean, onDelete: () -> Unit) {
+private fun PagePreview(
+    item: EnhanceItem,
+    state: EnhanceState,
+    showingOriginal: Boolean,
+    current: Boolean,
+    revealing: Boolean,
+    deletable: Boolean,
+    onRevealed: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val shownFilter = if (showingOriginal) ScanFilter.Original else item.look.filter
-    val preview = state.previews[PreviewKey(item.page.id, shownFilter)]
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        DeletablePage(
-            // Until the new look is ready the page as last saved stays visible, so nothing flashes empty.
-            path = preview ?: item.page.processedPath,
-            description = "Page preview",
-            onDelete = onDelete,
-            colorFilter = if (preview != null && !showingOriginal) toneFilter(item.look.brightness, item.look.contrast) else null,
-        )
-        if (preview == null) CircularProgressIndicator()
+    val ready = state.previews[PreviewKey(item.page.id, shownFilter)]?.let {
+        ShownPreview(it, item.page.edits.quarterTurns, if (showingOriginal) null else toneFilter(item.look.brightness, item.look.contrast))
+    }
+    // Until the new look is ready the page keeps the one before, so nothing flashes empty.
+    var last by remember { mutableStateOf(ShownPreview(item.page.processedPath, item.page.edits.quarterTurns)) }
+    LaunchedEffect(ready) { if (ready != null) last = ready }
+
+    val cropped = state.previews[PreviewKey(item.page.id, ScanFilter.Original)]
+    var swept by remember { mutableFloatStateOf(0f) }
+    if (revealing) {
+        LaunchedEffect(cropped != null) {
+            if (cropped != null) animate(0f, 1f, animationSpec = tween(SWEEP_MILLIS, easing = LinearEasing)) { value, _ -> swept = value }
+        }
+        LaunchedEffect(swept == 1f && ready != null) { if (swept == 1f && ready != null) onRevealed() }
+    }
+
+    val shown = if (revealing) ShownPreview(cropped ?: item.page.originalPath, item.page.edits.quarterTurns) else ready ?: last
+    val sweeping = revealing && cropped != null && swept < 1f
+    DeletablePage(
+        path = shown.path,
+        description = "Page preview",
+        onDelete = onDelete,
+        modifier = modifier,
+        colorFilter = shown.tone,
+        deletable = deletable,
+        quarterTurns = shown.quarterTurns,
+    ) {
+        PageLoader(loading = current && (ready == null || swept == 1f && revealing) && !sweeping, atOnce = revealing && swept == 1f)
+        if (sweeping) ScanSweep { swept }
     }
 }
+
+private data class ShownPreview(val path: String, val quarterTurns: Int, val tone: ColorFilter? = null)
 
 @Composable
 private fun PreviewControls(
@@ -258,6 +334,14 @@ private fun ImportTools(
 ) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     val scroll = rememberScrollState()
+    // Cropping reads the stored page, so a turn still being stored has to end first.
+    var cropWaiting by remember { mutableStateOf(false) }
+    LaunchedEffect(cropWaiting, state.turning) {
+        if (cropWaiting && !state.turning) {
+            cropWaiting = false
+            state.item?.let { onCrop(it.page.id) }
+        }
+    }
     Row(Modifier.fillMaxWidth().height(67.dp).padding(start = Space.m, end = Space.l)) {
         Row(Modifier.weight(1f).fadingSides(scroll).horizontalScroll(scroll)) {
             val slot = Modifier.width(68.dp)
@@ -267,8 +351,8 @@ private fun ImportTools(
             } else {
                 ToolButton(RsIcons.Retake, "Retake", { state.item?.let { onRetake(it.page.id) } }, slot, hasPage)
             }
-            ToolButton(RsIcons.RotateLeft, "Left", { state.item?.let { send(EnhanceEvent.TurnPages(setOf(it.page.id), quarterTurns = -1)) } }, slot, hasPage)
-            ToolButton(RsIcons.Crop, "Crop", { state.item?.let { onCrop(it.page.id) } }, slot, hasPage)
+            ToolButton(RsIcons.RotateLeft, "Left", { send(EnhanceEvent.TurnShownPage(quarterTurns = -1)) }, slot, hasPage)
+            ToolButton(RsIcons.Crop, "Crop", { cropWaiting = true }, slot, hasPage)
             ToolButton(RsIcons.TextScan, "Extract Text", { announceUnavailable("Extract Text") }, slot)
             ToolButton(RsIcons.Sign, "Sign", { announceUnavailable("Sign") }, slot)
             ToolButton(RsIcons.ManagePages, "Manage Pages", onManagePages, slot, hasPage, maxLines = 2)
@@ -315,14 +399,20 @@ private fun FilterStrip(
 @Composable
 private fun FilterTile(label: String, thumbnail: String?, chosen: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val labelColor by animateColorAsState(if (chosen) scheme.primary else Palette.Black.copy(alpha = 0.5f))
     val shape = MaterialTheme.shapes.small
     Box(
         Modifier.size(60.dp).clip(shape).background(scheme.secondaryContainer)
             .then(if (chosen) Modifier.border(1.dp, scheme.primary, shape) else Modifier)
             .selectable(chosen, role = Role.RadioButton, onClick = onClick),
     ) {
+        if (thumbnail == null) {
+            Box(Modifier.fillMaxWidth().height(40.dp).background(Palette.Grey1), contentAlignment = Alignment.Center) {
+                Icon(RsIcons.Images, null, tint = Palette.Grey3)
+            }
+        }
         AsyncImage(thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-        if (chosen) {
+        AnimatedVisibility(chosen, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxWidth().height(40.dp).background(scheme.primary.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
                 Icon(RsIcons.Tone, "Adjust", tint = scheme.primary)
             }
@@ -330,7 +420,7 @@ private fun FilterTile(label: String, thumbnail: String?, chosen: Boolean, onCli
         Text(
             label,
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(20.dp)
-                .background(if (chosen) scheme.primary else Palette.Black.copy(alpha = 0.5f)).wrapContentHeight(),
+                .background(labelColor).wrapContentHeight(),
             color = Palette.White, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }

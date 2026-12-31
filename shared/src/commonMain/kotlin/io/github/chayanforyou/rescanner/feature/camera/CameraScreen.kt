@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.rescanner.core.ui.BackAction
-import io.github.chayanforyou.rescanner.core.ui.BusyOverlay
+import io.github.chayanforyou.rescanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.rescanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.rescanner.core.ui.EmptyState
 import io.github.chayanforyou.rescanner.core.ui.Palette
@@ -150,7 +150,7 @@ fun CameraScreen(
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = panelHeight))
             }
         }
-        state.importing?.let { BusyOverlay(it.message) }
+        state.importing?.let { ProgressOverlay(it.done, it.total) }
         afterDiscard?.let { ConfirmDialog("Discard your scans?", body = null, "Discard", it, onDismiss = { afterDiscard = null }) }
     }
 }

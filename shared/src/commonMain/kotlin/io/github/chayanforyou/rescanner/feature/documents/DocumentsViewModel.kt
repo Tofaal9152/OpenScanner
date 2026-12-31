@@ -162,13 +162,18 @@ class DocumentsViewModel(
         }
     }
 
+    /** After a good import the progress stays until the pages cover this screen, which then ends it. */
     private fun import(uris: List<String>) = launch {
+        var reviewing = false
         try {
             val result = importImages(uris, folderId = current.folderId) { done, total -> send(DocumentsEvent.ImportAdvanced(ImportProgress(done, total))) }
             if (result.failed > 0) emit(DocumentsEffect.Message(importFailure(result.failed, result.total)))
-            result.documentId?.let { emit(DocumentsEffect.ReviewPages(it, result.pageIds)) }
+            result.documentId?.let {
+                reviewing = true
+                emit(DocumentsEffect.ReviewPages(it, result.pageIds))
+            }
         } finally {
-            send(DocumentsEvent.ImportEnded)
+            if (!reviewing) send(DocumentsEvent.ImportEnded)
         }
     }
 

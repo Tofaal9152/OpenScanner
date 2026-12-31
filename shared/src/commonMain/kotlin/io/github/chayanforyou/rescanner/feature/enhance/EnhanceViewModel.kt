@@ -1,6 +1,7 @@
 package io.github.chayanforyou.rescanner.feature.enhance
 
 import androidx.lifecycle.viewModelScope
+import io.github.chayanforyou.rescanner.core.common.ImportProgress
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
 import io.github.chayanforyou.rescanner.core.common.importFailure
 import io.github.chayanforyou.rescanner.domain.engine.ScanEngineException
@@ -12,6 +13,7 @@ import io.github.chayanforyou.rescanner.domain.usecase.EditPage
 import io.github.chayanforyou.rescanner.domain.usecase.ImportImages
 import io.github.chayanforyou.rescanner.domain.usecase.RenderPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -20,6 +22,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class Look(val filter: ScanFilter, val brightness: Int = 0, val contrast: Int = 0)
 
@@ -36,6 +40,10 @@ data class EnhanceState(
     val thumbnails: Map<PreviewKey, String> = emptyMap(),
     /** What the user is waiting for; null when the screen can be used. */
     val busyMessage: String? = null,
+    val importing: ImportProgress? = null,
+    /** The page shown first after an import has had its scan line. */
+    val revealed: Boolean = false,
+    val turning: Boolean = false,
 ) {
     val item: EnhanceItem? get() = items.getOrNull(index)
 
@@ -57,6 +65,10 @@ data class EnhanceState(
 
 private val PageEdits.look get() = Look(filter, brightness, contrast)
 
+private fun Page.turned(quarterTurns: Int) = copy(edits = edits.turned(quarterTurns))
+
+private fun PageEdits.turned(by: Int) = copy(quarterTurns = (quarterTurns + by).mod(4))
+
 private fun Page.hasSameOutline(other: Page) =
     edits.quad == other.edits.quad && edits.quarterTurns == other.edits.quarterTurns
 
@@ -64,6 +76,11 @@ sealed interface EnhanceEvent {
     data class DocumentLoaded(val title: String, val pageCount: Int) : EnhanceEvent
     data class Rename(val title: String) : EnhanceEvent
     data class TurnPages(val pageIds: Set<String>, val quarterTurns: Int) : EnhanceEvent
+    data class TurnShownPage(val quarterTurns: Int) : EnhanceEvent
+    data object TurnsStored : EnhanceEvent
+    data object Revealed : EnhanceEvent
+    data object ZoomedIn : EnhanceEvent
+    data class ImportAdvanced(val progress: ImportProgress) : EnhanceEvent
     data class DeletePages(val pageIds: Set<String>) : EnhanceEvent
     data class PagesReordered(val pageIds: List<String>) : EnhanceEvent
     data class ImagesPicked(val uris: List<String>) : EnhanceEvent
@@ -100,8 +117,15 @@ internal fun reduceEnhance(state: EnhanceState, event: EnhanceEvent): EnhanceSta
     is EnhanceEvent.ThumbnailReady -> state.copy(thumbnails = state.thumbnails + (event.key to event.path))
     EnhanceEvent.Save -> state.copy(busyMessage = "Saving pages")
     is EnhanceEvent.TurnPages -> state.copy(busyMessage = if (event.pageIds.size == 1) "Turning page" else "Turning pages")
-    is EnhanceEvent.ImagesPicked -> state.copy(busyMessage = "Finding pages")
-    EnhanceEvent.WorkEnded -> state.copy(busyMessage = null)
+    is EnhanceEvent.TurnShownPage -> state.withPages(
+        state.items.mapIndexed { i, it -> if (i == state.index) it.page.turned(event.quarterTurns) else it.page },
+    ).copy(turning = true, thumbnails = state.thumbnails)
+    EnhanceEvent.TurnsStored -> state.copy(turning = false)
+    EnhanceEvent.Revealed -> state.copy(revealed = true)
+    is EnhanceEvent.ImagesPicked -> state.copy(importing = ImportProgress(0, event.uris.size))
+    is EnhanceEvent.ImportAdvanced -> state.copy(importing = event.progress)
+    EnhanceEvent.WorkEnded -> state.copy(busyMessage = null, importing = null)
+    EnhanceEvent.ZoomedIn,
     is EnhanceEvent.Rename, is EnhanceEvent.DeletePages, is EnhanceEvent.PagesReordered -> state
 }
 
@@ -114,6 +138,10 @@ class EnhanceViewModel(
     private val importImages: ImportImages,
 ) : MviViewModel<EnhanceState, EnhanceEvent, EnhanceEffect>(EnhanceState(), ::reduceEnhance) {
     private var rendering: Job? = null
+    private var sharpening: Job? = null
+    private val editing = Mutex()
+    private var turnsWaiting = 0
+    private val turnsToStore = mutableMapOf<String, Int>()
 
     private val editedPageIds = MutableStateFlow(pageIds)
     private var pageToShow: String? = null
@@ -124,7 +152,8 @@ class EnhanceViewModel(
             .launchIn(viewModelScope)
         combine(documents.observePages(documentId), editedPageIds) { pages, ids -> pages.filter { it.id in ids } }
             .distinctUntilChanged()
-            .onEach { send(EnhanceEvent.Loaded(it)) }
+            // Turns show at once and are stored behind that, so what is stored lags while they run.
+            .onEach { if (turnsWaiting == 0) send(EnhanceEvent.Loaded(it)) }
             .launchIn(viewModelScope)
     }
 
@@ -152,6 +181,11 @@ class EnhanceViewModel(
             is EnhanceEvent.PageShown, is EnhanceEvent.FilterChosen, EnhanceEvent.ApplyToAll -> render()
             EnhanceEvent.Save -> save()
             is EnhanceEvent.TurnPages -> turnPages(event.pageIds, event.quarterTurns)
+            is EnhanceEvent.TurnShownPage -> {
+                render()
+                storeTurn(event.quarterTurns)
+            }
+            EnhanceEvent.ZoomedIn -> sharpen()
             is EnhanceEvent.DeletePages -> deletePages(event.pageIds)
             is EnhanceEvent.PagesReordered -> reorder(event.pageIds)
             is EnhanceEvent.Rename -> viewModelScope.launch { documents.rename(documentId, event.title) }
@@ -163,9 +197,11 @@ class EnhanceViewModel(
     /** Large preview first, then the strip, then the original for comparing. A newer request replaces an older one. */
     private fun render() {
         rendering?.cancel()
+        sharpening?.cancel()
         val item = current.item ?: return
         rendering = viewModelScope.launch {
             try {
+                if (!current.revealed) renderLargePreview(item.page, ScanFilter.Original)
                 renderLargePreview(item.page, item.look.filter)
                 ScanFilter.entries.forEach { renderThumbnail(item.page, it) }
                 renderLargePreview(item.page, ScanFilter.Original)
@@ -178,6 +214,19 @@ class EnhanceViewModel(
     private suspend fun renderLargePreview(page: Page, filter: ScanFilter) {
         val key = PreviewKey(page.id, filter)
         if (key !in current.previews) send(EnhanceEvent.PreviewReady(key, renderPreview(page, filter, PREVIEW_SIDE)))
+    }
+
+    private fun sharpen() {
+        val item = current.item ?: return
+        sharpening?.cancel()
+        sharpening = viewModelScope.launch {
+            try {
+                val path = renderPreview(item.page, item.look.filter, ZOOMED_SIDE)
+                send(EnhanceEvent.PreviewReady(PreviewKey(item.page.id, item.look.filter), path))
+            } catch (_: ScanEngineException) {
+                // The preview already shown stays.
+            }
+        }
     }
 
     private suspend fun renderThumbnail(page: Page, filter: ScanFilter) {
@@ -198,15 +247,35 @@ class EnhanceViewModel(
     }
 
     private fun turnPages(pageIds: Set<String>, quarterTurns: Int) = launchWork("The page could not be turned") {
-        pageIds.forEach { id -> editPage(id) { it.copy(quarterTurns = (it.quarterTurns + quarterTurns).mod(4)) } }
+        pageIds.forEach { id -> editPage(id) { it.turned(quarterTurns) } }
+    }
+
+    private fun storeTurn(quarterTurns: Int) {
+        val pageId = current.item?.page?.id ?: return
+        turnsWaiting++
+        turnsToStore[pageId] = (turnsToStore[pageId] ?: 0) + quarterTurns
+        launchWork("The page could not be turned") {
+            try {
+                // Storing keeps the engine busy, so quick turns are drawn first and stored together.
+                delay(TURN_PAUSE_MILLIS)
+                turnsToStore.remove(pageId)?.let { turns -> editPage(pageId) { it.turned(turns) } }
+            } finally {
+                if (--turnsWaiting == 0) {
+                    send(EnhanceEvent.Loaded(documents.pages(documentId).filter { it.id in editedPageIds.value }))
+                    send(EnhanceEvent.TurnsStored)
+                }
+            }
+        }
     }
 
     private fun deletePages(pageIds: Set<String>) {
         viewModelScope.launch {
-            // An empty document has nothing to show or export, so the last pages take it along.
-            if (documents.pages(documentId).all { it.id in pageIds }) documents.delete(setOf(documentId))
-            else pageIds.forEach { documents.deletePage(it) }
-            if (current.items.all { it.page.id in pageIds }) emit(EnhanceEffect.NoPagesLeft)
+            editing.withLock {
+                // An empty document has nothing to show or export, so the last pages take it along.
+                if (documents.pages(documentId).all { it.id in pageIds }) documents.delete(setOf(documentId))
+                else pageIds.forEach { documents.deletePage(it) }
+                if (current.items.all { it.page.id in pageIds }) emit(EnhanceEffect.NoPagesLeft)
+            }
         }
     }
 
@@ -221,7 +290,7 @@ class EnhanceViewModel(
     }
 
     private fun addPages(uris: List<String>) = launchWork("The images could not be read") {
-        val result = importImages(uris, intoDocument = documentId)
+        val result = importImages(uris, intoDocument = documentId) { done, total -> send(EnhanceEvent.ImportAdvanced(ImportProgress(done, total))) }
         includePages(result.pageIds)
         if (result.failed > 0) emit(EnhanceEffect.Message(importFailure(result.failed, result.total)))
     }
@@ -229,7 +298,7 @@ class EnhanceViewModel(
     private fun launchWork(failureMessage: String, work: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                work()
+                editing.withLock { work() }
             } catch (_: ScanEngineException) {
                 emit(EnhanceEffect.Message(failureMessage))
             } finally {
@@ -240,6 +309,8 @@ class EnhanceViewModel(
 
     private companion object {
         const val PREVIEW_SIDE = 1400
+        const val ZOOMED_SIDE = 2800
         const val THUMBNAIL_SIDE = 220
+        const val TURN_PAUSE_MILLIS = 400L
     }
 }

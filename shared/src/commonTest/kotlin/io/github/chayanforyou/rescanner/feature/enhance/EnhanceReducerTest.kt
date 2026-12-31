@@ -33,4 +33,15 @@ class EnhanceReducerTest {
         assertEquals(ScanFilter.Eco, reloaded.item?.look?.filter)
         assertEquals(setOf("2"), reloaded.previews.keys.map { it.pageId }.toSet())
     }
+
+    @Test
+    fun aTurnShowsBeforeItIsStoredAndKeepsTheStrip() {
+        val key = PreviewKey("1", ScanFilter.Magic)
+        val drawn = listOf(EnhanceEvent.PreviewReady(key, "large"), EnhanceEvent.ThumbnailReady(key, "small")).fold(state, ::reduceEnhance)
+        val turned = reduceEnhance(drawn, EnhanceEvent.TurnShownPage(-1))
+        assertEquals(listOf(3, 0), turned.items.map { it.page.edits.quarterTurns })
+        assertEquals(emptyMap(), turned.previews)
+        assertEquals(mapOf(key to "small"), turned.thumbnails)
+        assertEquals(turned.items, reduceEnhance(turned, EnhanceEvent.Loaded(turned.items.map { it.page })).items)
+    }
 }

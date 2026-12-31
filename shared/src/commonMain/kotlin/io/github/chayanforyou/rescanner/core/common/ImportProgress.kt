@@ -1,7 +1,7 @@
 package io.github.chayanforyou.rescanner.core.common
 
 data class ImportProgress(val done: Int, val total: Int) {
-    val message: String get() = if (total == 1) "Finding the page" else "Finding pages, $done of $total"
+    val finished: Boolean get() = done == total
 }
 
 internal fun importFailure(failed: Int, total: Int): String = when {

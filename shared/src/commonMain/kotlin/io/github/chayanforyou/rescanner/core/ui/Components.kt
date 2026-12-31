@@ -1,6 +1,8 @@
 package io.github.chayanforyou.rescanner.core.ui
 
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -9,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -44,6 +48,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,7 +87,11 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.size.Size
 import io.github.chayanforyou.rescanner.domain.model.Page
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -375,16 +385,27 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier, actio
     }
 }
 
-/** Covers the screen and swallows touches while work that must not be interrupted runs. */
+/** Swallows touches while work that must not be interrupted runs, and covers the screen unless hidden. */
 @Composable
-fun BusyOverlay(message: String) {
+internal fun BusyCover(modifier: Modifier = Modifier, visible: Boolean = true, content: @Composable () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Palette.Black.copy(alpha = 0.55f))
-            .clickable(remember { MutableInteractionSource() }, indication = null) {},
+            .then(if (visible) Modifier.background(Palette.Black.copy(alpha = 0.64f)) else Modifier)
+            .clickable(remember { MutableInteractionSource() }, indication = null) {}
+            .then(modifier),
         contentAlignment = Alignment.Center,
-    ) {
+    ) { if (visible) content() }
+}
+
+@Composable
+fun BusyOverlay(message: String, delayMillis: Long = 0) {
+    var shown by remember { mutableStateOf(delayMillis == 0L) }
+    LaunchedEffect(Unit) {
+        delay(delayMillis)
+        shown = true
+    }
+    BusyCover(visible = shown) {
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
             Row(
                 Modifier.padding(horizontal = Space.xl, vertical = Space.l),
@@ -492,21 +513,68 @@ fun DeletablePage(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     colorFilter: ColorFilter? = null,
+    deletable: Boolean = true,
+    quarterTurns: Int = 0,
+    cover: @Composable BoxScope.() -> Unit = {},
 ) {
     var pageRatio by remember { mutableStateOf<Float?>(null) }
-    Box(modifier.fillMaxSize().padding(Space.l), contentAlignment = Alignment.Center) {
+    var loadedPath by remember { mutableStateOf<String?>(null) }
+    val turn = remember { PageTurn(quarterTurns) }
+    LaunchedEffect(turn.quarterTurns) { turn.settle() }
+    BoxWithConstraints(modifier.fillMaxSize().padding(Space.l), contentAlignment = Alignment.Center) {
+        val slotRatio = maxWidth / maxHeight
         // Until the image is loaded its shape is unknown and it fills the space.
-        Box(pageRatio?.let { Modifier.aspectRatio(it) } ?: Modifier.fillMaxSize()) {
+        Box((pageRatio?.let { Modifier.aspectRatio(it) } ?: Modifier.fillMaxSize()).graphicsLayer {
+            rotationZ = turn.degrees
+            scaleX = turn.scale
+            scaleY = turn.scale
+        }) {
             AsyncImage(
-                model = path,
+                // Decoded in full for zooming in, with the image before it in its place until then.
+                model = ImageRequest.Builder(LocalPlatformContext.current).data(path).size(Size.ORIGINAL)
+                    .memoryCacheKey(path).placeholderMemoryCacheKey(loadedPath).build(),
                 contentDescription = description,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit,
                 colorFilter = colorFilter,
-                onSuccess = { loaded -> pageRatio = loaded.painter.intrinsicSize.run { if (height > 0) width / height else null } },
+                onSuccess = { loaded ->
+                    val ratio = loaded.painter.intrinsicSize.run { if (height > 0) width / height else null }
+                    turn.start(quarterTurns, pageRatio, ratio, slotRatio)
+                    pageRatio = ratio
+                    loadedPath = path
+                },
             )
-            if (pageRatio != null) DeleteBadge(onDelete)
+            cover()
+            if (pageRatio != null && deletable && !turn.running) DeleteBadge(onDelete)
         }
+    }
+}
+
+private const val TURN_MILLIS = 250
+
+/** Shows a page that was just turned as it lay before, and lets it swing into place. */
+private class PageTurn(quarterTurns: Int) {
+    var quarterTurns by mutableIntStateOf(quarterTurns)
+        private set
+    private var startDegrees = 0f
+    private var startScale = 1f
+    private var left by mutableFloatStateOf(0f)
+
+    val running get() = left > 0f
+    val degrees get() = startDegrees * left
+    val scale get() = 1f + (startScale - 1f) * left
+
+    fun start(turns: Int, oldRatio: Float?, newRatio: Float?, slotRatio: Float) {
+        if (turns == quarterTurns) return
+        val change = (turns - quarterTurns).mod(4)
+        quarterTurns = turns
+        startDegrees = if (change == 3) 90f else change * -90f
+        startScale = if (change != 2 && oldRatio != null && newRatio != null) minOf(oldRatio, slotRatio) / minOf(1f, slotRatio / newRatio) else 1f
+        left = 1f
+    }
+
+    suspend fun settle() {
+        if (running) animate(1f, 0f, animationSpec = tween(TURN_MILLIS)) { value, _ -> left = value }
     }
 }
 

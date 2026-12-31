@@ -32,10 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.rescanner.core.common.count
 import io.github.chayanforyou.rescanner.core.ui.BackAction
-import io.github.chayanforyou.rescanner.core.ui.BusyOverlay
+import io.github.chayanforyou.rescanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.rescanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.rescanner.core.ui.RenameDocumentDialog
 import io.github.chayanforyou.rescanner.core.ui.RsIconButton
@@ -145,7 +146,11 @@ fun DocumentsScreen(
         }
     }
 
-    state.importing?.let { BusyOverlay(it.message) }
+    val importFinished = state.importing?.finished == true
+    LifecycleStartEffect(importFinished) {
+        onStopOrDispose { if (importFinished) send(DocumentsEvent.ImportEnded) }
+    }
+    state.importing?.let { ProgressOverlay(it.done, it.total) }
     Dialogs(sheet, state, send) { sheet = it }
 }
 
