@@ -15,14 +15,24 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import coil3.ImageLoader
+import coil3.compose.setSingletonImageLoaderFactory
 import io.github.chayanforyou.rescanner.core.ui.ReScannerTheme
+import io.github.chayanforyou.rescanner.core.ui.addPhotoLibrary
+import io.github.chayanforyou.rescanner.feature.camera.CameraEvent
 import io.github.chayanforyou.rescanner.feature.camera.CameraScreen
+import io.github.chayanforyou.rescanner.feature.camera.CameraViewModel
 import io.github.chayanforyou.rescanner.feature.camera.ScanTarget
 import io.github.chayanforyou.rescanner.feature.crop.CropScreen
+import io.github.chayanforyou.rescanner.feature.documents.DocumentsEvent
 import io.github.chayanforyou.rescanner.feature.documents.DocumentsScreen
+import io.github.chayanforyou.rescanner.feature.documents.DocumentsViewModel
+import io.github.chayanforyou.rescanner.feature.enhance.EnhanceEvent
 import io.github.chayanforyou.rescanner.feature.enhance.EnhanceScreen
 import io.github.chayanforyou.rescanner.feature.enhance.EnhanceViewModel
 import io.github.chayanforyou.rescanner.feature.export.ExportScreen
+import io.github.chayanforyou.rescanner.feature.importing.ImportFilesScreen
+import io.github.chayanforyou.rescanner.feature.importing.SelectPhotoScreen
 import io.github.chayanforyou.rescanner.feature.settings.SettingsScreen
 import io.github.chayanforyou.rescanner.feature.viewer.DocumentScreen
 import io.github.chayanforyou.rescanner.feature.viewer.PageEditScreen
@@ -32,6 +42,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 private const val NEW_PAGES = "newPages"
+private const val PICKED_FILES = "pickedFiles"
 
 @Serializable
 private data object HomeRoute
@@ -47,6 +58,12 @@ private data class CameraRoute(
     /** The screen below keeps the pages it shows and only gets the new ones. */
     val returnsPages: Boolean = false,
 )
+
+@Serializable
+private data object SelectPhotoRoute
+
+@Serializable
+private data object ImportFilesRoute
 
 @Serializable
 private data class CropRoute(val pageId: String, val afterImport: Boolean = false)
@@ -66,8 +83,21 @@ private data class PageEditRoute(val documentId: String, val index: Int)
 @Serializable
 private data class ExportRoute(val documentId: String)
 
+/** Hands on what an import screen above this one picked, once. */
+@Composable
+private fun NavBackStackEntry.OnFilesPicked(action: (List<String>) -> Unit) {
+    val picked by savedStateHandle.getStateFlow(PICKED_FILES, emptyList<String>()).collectAsStateWithLifecycle()
+    LaunchedEffect(picked) {
+        if (picked.isNotEmpty()) {
+            savedStateHandle[PICKED_FILES] = emptyList<String>()
+            action(picked)
+        }
+    }
+}
+
 @Composable
 fun App() {
+    setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).components { addPhotoLibrary() }.build() }
     ReScannerTheme {
         val nav = rememberNavController()
 
@@ -81,13 +111,25 @@ fun App() {
             if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack()
         }
 
+        fun returnFiles(entry: NavBackStackEntry, files: List<String>) {
+            nav.previousBackStackEntry?.savedStateHandle?.set(PICKED_FILES, files)
+            back(entry)
+        }
+
+        fun NavBackStackEntry.importImages() = once { nav.navigate(SelectPhotoRoute) }
+        fun NavBackStackEntry.importFiles() = once { nav.navigate(ImportFilesRoute) }
+
         NavHost(nav, HomeRoute, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             composable<HomeRoute> { entry ->
+                val viewModel = koinViewModel<DocumentsViewModel> { parametersOf(null) }
+                entry.OnFilesPicked { viewModel.send(DocumentsEvent.ImagesPicked(it)) }
                 DocumentsScreen(
-                    koinViewModel { parametersOf(null) },
+                    viewModel,
                     onOpenDocument = { entry.once { nav.navigate(DocumentRoute(it)) } },
                     onOpenFolder = { entry.once { nav.navigate(FolderRoute(it)) } },
                     onOpenCamera = { entry.once { nav.navigate(CameraRoute()) } },
+                    onImportImages = entry::importImages,
+                    onImportFiles = entry::importFiles,
                     onReviewPages = { documentId, pageIds -> nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true)) },
                     onExportDocument = { entry.once { nav.navigate(ExportRoute(it)) } },
                     onBack = null,
@@ -96,11 +138,15 @@ fun App() {
             }
             composable<FolderRoute> { entry ->
                 val route = entry.toRoute<FolderRoute>()
+                val viewModel = koinViewModel<DocumentsViewModel> { parametersOf(route.folderId) }
+                entry.OnFilesPicked { viewModel.send(DocumentsEvent.ImagesPicked(it)) }
                 DocumentsScreen(
-                    koinViewModel { parametersOf(route.folderId) },
+                    viewModel,
                     onOpenDocument = { entry.once { nav.navigate(DocumentRoute(it)) } },
                     onOpenFolder = {},
                     onOpenCamera = { entry.once { nav.navigate(CameraRoute(folderId = route.folderId)) } },
+                    onImportImages = entry::importImages,
+                    onImportFiles = entry::importFiles,
                     onReviewPages = { documentId, pageIds -> nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true)) },
                     onExportDocument = {},
                     onBack = { back(entry) },
@@ -108,8 +154,14 @@ fun App() {
             }
             composable<CameraRoute> { entry ->
                 val route = entry.toRoute<CameraRoute>()
+                val viewModel = koinViewModel<CameraViewModel> {
+                    parametersOf(ScanTarget(route.intoDocument, route.folderId, route.replacesPage))
+                }
+                entry.OnFilesPicked { viewModel.send(CameraEvent.ImagesPicked(it)) }
                 CameraScreen(
-                    koinViewModel { parametersOf(ScanTarget(route.intoDocument, route.folderId, route.replacesPage)) },
+                    viewModel,
+                    onImportImages = entry::importImages,
+                    onImportFiles = entry::importFiles,
                     onReviewPages = { documentId, pageIds ->
                         if (route.returnsPages) {
                             nav.previousBackStackEntry?.savedStateHandle?.set(NEW_PAGES, pageIds)
@@ -122,6 +174,13 @@ fun App() {
                     },
                     onBack = { back(entry) },
                 )
+            }
+            composable<SelectPhotoRoute> { entry ->
+                SelectPhotoScreen(koinViewModel(), onImport = { returnFiles(entry, it) }, onBack = { back(entry) })
+            }
+            composable<ImportFilesRoute> { entry ->
+                entry.OnFilesPicked { returnFiles(entry, it) }
+                ImportFilesScreen(onPicked = { returnFiles(entry, it) }, onOpenPhotos = entry::importImages, onBack = { back(entry) })
             }
             composable<CropRoute> { entry ->
                 val route = entry.toRoute<CropRoute>()
@@ -137,11 +196,13 @@ fun App() {
                 val viewModel = koinViewModel<EnhanceViewModel> { parametersOf(route.documentId, route.pageIds) }
                 val newPages by entry.savedStateHandle.getStateFlow(NEW_PAGES, emptyList<String>()).collectAsStateWithLifecycle()
                 LaunchedEffect(newPages) { viewModel.includePages(newPages) }
+                entry.OnFilesPicked { viewModel.send(EnhanceEvent.ImagesPicked(it)) }
                 EnhanceScreen(
                     viewModel,
                     afterImport = route.afterImport,
                     fromCamera = route.fromCamera,
                     onAdd = { entry.once { nav.navigate(CameraRoute(route.documentId, returnsPages = true)) } },
+                    onImportImages = entry::importImages,
                     onRetake = { entry.once { nav.navigate(CameraRoute(route.documentId, replacesPage = it, returnsPages = true)) } },
                     onCrop = { entry.once { nav.navigate(CropRoute(it, route.afterImport)) } },
                     onSaved = {

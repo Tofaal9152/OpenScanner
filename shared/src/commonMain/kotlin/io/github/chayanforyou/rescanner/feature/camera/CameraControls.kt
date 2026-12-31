@@ -95,7 +95,6 @@ internal fun CameraMenus(
     open: CameraMenu?,
     state: CameraState,
     send: (CameraEvent) -> Unit,
-    onUnavailable: (toolName: String) -> Unit,
     onClose: () -> Unit,
 ) {
     if (open == null) return
@@ -103,8 +102,7 @@ internal fun CameraMenus(
         when (open) {
             CameraMenu.Flash -> FlashMenu(state.flash) { send(CameraEvent.FlashSelected(it)); onClose() }
             CameraMenu.Filter -> FilterMenu(state.settings.defaultFilter) {
-                val filter = it.filter
-                if (filter == null) onUnavailable(it.label) else send(CameraEvent.SettingsChanged(state.settings.copy(defaultFilter = filter)))
+                send(CameraEvent.SettingsChanged(state.settings.copy(defaultFilter = it.filter)))
                 onClose()
             }
             CameraMenu.Settings -> SettingsPanel(state.settings, { send(CameraEvent.SettingsChanged(it)) }, onClose)
@@ -204,6 +202,7 @@ internal class ShutterActions(
     val onDiscardBatch: () -> Unit,
     val onFinishBatch: () -> Unit,
     val onImportImages: () -> Unit,
+    val onImportFiles: () -> Unit,
     val onUnavailable: (toolName: String) -> Unit,
 )
 
@@ -226,7 +225,7 @@ internal fun ShutterPanel(state: CameraState, shutterEnabled: Boolean, actions: 
                     state.choosing -> {
                         val slot = ToolSlot.width(56.dp)
                         ToolButton(RsIcons.ImportImages, "Import Images", actions.onImportImages, slot, tint = Palette.White, maxLines = 2)
-                        ToolButton(RsIcons.ImportFile, "Import Files", { actions.onUnavailable("Import Files") }, slot, tint = Palette.White, maxLines = 2)
+                        ToolButton(RsIcons.ImportFile, "Import Files", actions.onImportFiles, slot, tint = Palette.White, maxLines = 2)
                     }
                     state.photos.isNotEmpty() && state.mode == CaptureMode.Batch -> CompleteButton(!state.busy, actions.onFinishBatch)
                 }

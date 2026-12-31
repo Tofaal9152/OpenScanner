@@ -2,6 +2,7 @@ package io.github.chayanforyou.rescanner.feature.camera
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.chayanforyou.rescanner.core.ui.PermissionAccess
 import io.github.chayanforyou.rescanner.domain.engine.CameraFrame
 
 class PhotoException(message: String) : Exception(message)
@@ -23,10 +24,8 @@ expect fun CameraPreview(
     modifier: Modifier = Modifier,
 )
 
-class CameraAccess(val granted: Boolean, val refused: Boolean, val request: () -> Unit, val openSettings: () -> Unit)
-
 @Composable
-expect fun rememberCameraAccess(): CameraAccess
+expect fun rememberCameraAccess(): PermissionAccess
 
 /** Holds the phone upright and hides the status bar while the camera is open. */
 @Composable

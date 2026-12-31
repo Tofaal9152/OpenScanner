@@ -52,10 +52,11 @@ def run(index, pages):
     head = next((l for l in lines if l.startswith("page")), "")
     rows = [l for l in lines if l and not l.startswith(("page", "MEAN"))]
     rows.sort(key=lambda l: pages.index(l.split()[0]) if l.split()[0] in pages else 99)
-    numbers = [[float(v) for v in r.split()[1:]] for r in rows if re.fullmatch(r"\S+( +[\d.]+)+", r)]
+    numbers = [[float(v) for v in r.split()[1:]] for r in rows if re.fullmatch(r"\S+( +([\d.]+|nan))+", r)]
     print(head, *rows, sep="\n")
     if numbers:
-        mean = [sum(c) / len(numbers) for c in zip(*numbers)]
+        known = [[v for v in c if v == v] for c in zip(*numbers)]
+        mean = [sum(c) / len(c) if c else float("nan") for c in known]
         print(f"{'MEAN':8} {mean[0]:5.3f}" + "".join(f" {v:8.1f}" for v in mean[1:]))
 
 def main():

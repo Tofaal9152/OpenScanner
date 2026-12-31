@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -29,8 +30,9 @@ private const val MAX_ZOOM = 5f
 
 /** Pinch or double-tap to zoom. One-finger drags reach the pager until the image is zoomed in. */
 @Composable
-fun ZoomableImage(path: String, description: String, modifier: Modifier = Modifier) {
+fun ZoomableImage(path: String, description: String, modifier: Modifier = Modifier, onTap: () -> Unit = {}) {
     var zoom by remember(path) { mutableStateOf(1f) }
+    val currentOnTap by rememberUpdatedState(onTap)
     var pan by remember(path) { mutableStateOf(Offset.Zero) }
 
     fun apply(factor: Float, move: Offset, around: Offset, size: IntSize) {
@@ -51,7 +53,7 @@ fun ZoomableImage(path: String, description: String, modifier: Modifier = Modifi
         modifier = modifier
             .clipToBounds()
             .pointerInput(path) {
-                detectTapGestures(onDoubleTap = { apply(if (zoom > 1f) 1f / zoom else 2.5f, Offset.Zero, it, size) })
+                detectTapGestures(onTap = { currentOnTap() }, onDoubleTap = { apply(if (zoom > 1f) 1f / zoom else 2.5f, Offset.Zero, it, size) })
             }
             .pointerInput(path) {
                 awaitEachGesture {

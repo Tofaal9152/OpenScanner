@@ -1,12 +1,32 @@
 package io.github.chayanforyou.rescanner.core.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.painter.Painter
+import coil3.ComponentRegistry
 
 /** Status bar icon colour. The scan workspace is dark even when the system theme is light. */
 @Composable
 expect fun LightStatusBarIcons(light: Boolean)
 
-/** Returns a launcher for the system photo picker; nothing is reported when the user cancels. */
+class PermissionAccess(val granted: Boolean, val refused: Boolean, val request: () -> Unit, val openSettings: () -> Unit)
+
+/** Access to all photos, or to those the user allows. */
+@Composable
+expect fun rememberPhotoAccess(): PermissionAccess
+
+/** [apps] are other apps that can hand over a file; iOS does not tell which there are. */
+class FilePicker(val browse: () -> Unit, val apps: List<FileApp>)
+
+class FileApp(val name: String, val icon: Painter, val open: () -> Unit)
+
+/** Picks PDF and image files; nothing is reported when the user cancels. */
+@Composable
+expect fun rememberFilePicker(onPicked: (List<String>) -> Unit): FilePicker
+
+/** Lets the image loader show the addresses of the photo library. */
+expect fun ComponentRegistry.Builder.addPhotoLibrary()
+
+/** Returns a launcher for the system photo picker, which needs no photo access; nothing is reported when the user cancels. */
 @Composable
 expect fun rememberImagePicker(onPicked: (List<String>) -> Unit): () -> Unit
 

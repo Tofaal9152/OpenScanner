@@ -2,15 +2,9 @@ package io.github.chayanforyou.rescanner.feature.camera
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
 import android.media.MediaActionSound
-import android.net.Uri
-import android.provider.Settings
 import android.view.Surface
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraSelector
@@ -42,15 +36,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.chayanforyou.rescanner.core.ui.PermissionAccess
 import io.github.chayanforyou.rescanner.core.ui.activity
+import io.github.chayanforyou.rescanner.core.ui.rememberPermissionAccess
 import io.github.chayanforyou.rescanner.domain.engine.CameraFrame
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 private val FRAME_SIZE = android.util.Size(640, 480)
 
@@ -166,27 +161,7 @@ private class ControllerCamera(private val controller: CameraController, private
 }
 
 @Composable
-actual fun rememberCameraAccess(): CameraAccess {
-    val context = LocalContext.current
-    fun isGranted() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-    var granted by remember { mutableStateOf(isGranted()) }
-    var refused by remember { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        granted = it
-        refused = !it
-    }
-    LifecycleResumeEffect(Unit) {
-        granted = isGranted()
-        onPauseOrDispose {}
-    }
-    return CameraAccess(
-        granted, refused,
-        request = { launcher.launch(Manifest.permission.CAMERA) },
-        openSettings = {
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-        },
-    )
-}
+actual fun rememberCameraAccess(): PermissionAccess = rememberPermissionAccess(listOf(Manifest.permission.CAMERA))
 
 @Composable
 actual fun CaptureWindow() {

@@ -1,34 +1,47 @@
 package io.github.chayanforyou.rescanner.core.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import coil3.ComponentRegistry
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
 
 private const val MAX_IMAGES = 50
 
@@ -50,6 +63,94 @@ actual fun LightStatusBarIcons(light: Boolean) {
         }
     }
 }
+
+/** Any one of [permissions] is enough: Android 14 grants a different one when the user allows only some photos. */
+@Composable
+internal fun rememberPermissionAccess(permissions: List<String>): PermissionAccess {
+    val context = LocalContext.current
+    fun isGranted() = permissions.any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+    var granted by remember { mutableStateOf(isGranted()) }
+    var refused by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        granted = isGranted()
+        refused = !granted
+    }
+    LifecycleResumeEffect(Unit) {
+        granted = isGranted()
+        onPauseOrDispose {}
+    }
+    return PermissionAccess(
+        granted, refused,
+        request = { launcher.launch(permissions.toTypedArray()) },
+        openSettings = {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+        },
+    )
+}
+
+@Composable
+actual fun rememberPhotoAccess(): PermissionAccess = rememberPermissionAccess(
+    when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+            listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> listOf(Manifest.permission.READ_MEDIA_IMAGES)
+        else -> listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    },
+)
+
+private const val PDF = "application/pdf"
+
+@Composable
+actual fun rememberFilePicker(onPicked: (List<String>) -> Unit): FilePicker {
+    val callback by rememberUpdatedState(onPicked)
+    fun report(uris: List<Uri>) {
+        if (uris.isNotEmpty()) callback(uris.map(Uri::toString))
+    }
+    val context = LocalContext.current
+    val browser = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), ::report)
+    val appPicker = rememberLauncherForActivityResult(PickFromApp, ::report)
+    val apps = remember(context) {
+        val packages = context.packageManager
+        packages.queryIntentActivities(PickFromApp.request, 0)
+            .filter { it.activityInfo.exported && it.activityInfo.packageName != context.packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .asReversed()
+            .map { found ->
+                val component = ComponentName(found.activityInfo.packageName, found.activityInfo.name)
+                val app = found.activityInfo.applicationInfo
+                FileApp(app.loadLabel(packages).toString(), BitmapPainter(app.loadIcon(packages).toBitmap().asImageBitmap())) {
+                    appPicker.launchIfPossible(component)
+                }
+            }
+    }
+    return FilePicker({ browser.launchIfPossible(arrayOf(PDF, "image/*")) }, apps)
+}
+
+private fun <T> ActivityResultLauncher<T>.launchIfPossible(input: T) {
+    try {
+        launch(input)
+    } catch (_: ActivityNotFoundException) {
+        // The app was removed or disabled since the list was made.
+    } catch (_: SecurityException) {
+        // The app does not let others open this activity.
+    }
+}
+
+private object PickFromApp : ActivityResultContract<ComponentName, List<Uri>>() {
+    val request: Intent get() = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(PDF)
+
+    override fun createIntent(context: Context, input: ComponentName): Intent =
+        request.setComponent(input).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+
+    override fun parseResult(resultCode: Int, intent: Intent?): List<Uri> {
+        if (resultCode != Activity.RESULT_OK || intent == null) return emptyList()
+        val several = intent.clipData?.let { clip -> (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } }
+        return several?.takeIf { it.isNotEmpty() } ?: listOfNotNull(intent.data)
+    }
+}
+
+// The image loader reads content addresses itself.
+actual fun ComponentRegistry.Builder.addPhotoLibrary() = Unit
 
 @Composable
 actual fun rememberImagePicker(onPicked: (List<String>) -> Unit): () -> Unit {
@@ -133,7 +234,7 @@ actual fun rememberFileSaver(onResult: (saved: Boolean?) -> Unit): (paths: List<
 }
 
 /** Like CreateDocument, but the MIME type can differ per launch. */
-private object CreateFile : androidx.activity.result.contract.ActivityResultContract<Pair<String, String>, Uri?>() {
+private object CreateFile : ActivityResultContract<Pair<String, String>, Uri?>() {
     override fun createIntent(context: Context, input: Pair<String, String>): Intent =
         Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)

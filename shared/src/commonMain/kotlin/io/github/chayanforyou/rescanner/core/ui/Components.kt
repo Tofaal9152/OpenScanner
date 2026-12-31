@@ -70,12 +70,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
@@ -88,8 +90,11 @@ fun RsTopBar(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     backIcon: ImageVector = RsIcons.Back,
+    titleStyle: TextStyle = MaterialTheme.typography.barTitle,
     onRename: (() -> Unit)? = null,
     background: Color = MaterialTheme.colorScheme.surfaceContainer,
+    titleOffset: DpOffset = DpOffset(if (onBack == null || backIcon == RsIcons.Close) Space.m else Space.xs, 0.dp),
+    onTitle: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -97,18 +102,20 @@ fun RsTopBar(
             .height(56.dp).padding(horizontal = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) RsIconButton(backIcon, if (backIcon == RsIcons.Close) "Close" else "Back", onBack)
+        if (onBack != null) RsIconButton(backIcon, if (backIcon == RsIcons.Close || backIcon == RsIcons.BoldClose) "Close" else "Back", onBack)
         Row(
-            Modifier.weight(1f).padding(start = if (onBack == null || backIcon == RsIcons.Close) Space.m else Space.xs),
+            Modifier.weight(1f).offset(titleOffset.x, titleOffset.y)
+                .then(if (onTitle != null) Modifier.clickable(role = Role.DropdownList, onClick = onTitle) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 title,
                 Modifier.weight(1f, fill = false).then(if (onRename != null) Modifier.dashedUnderline() else Modifier),
-                style = MaterialTheme.typography.barTitle,
+                style = titleStyle,
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis,
             )
+            if (onTitle != null) Icon(RsIcons.OpenList, null, Modifier.padding(start = 6.dp).size(7.8.dp), tint = MaterialTheme.colorScheme.primary)
             if (onRename != null) RsIconButton(RsIcons.Edit, "Rename", onRename, Modifier.size(36.dp))
         }
         actions()
@@ -175,7 +182,7 @@ fun RsIconButton(
 }
 
 enum class ButtonSize(internal val height: Dp, internal val sidePadding: Dp) {
-    Large(44.dp, Space.xl), Bar(31.dp, Space.m)
+    Large(44.dp, Space.xl), Bar(31.dp, Space.m), Compact(31.6.dp, 6.5.dp)
 }
 
 /** [accent] marks the one action a screen is about; everything else stays quiet. */
@@ -216,7 +223,7 @@ fun RsButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) Icon(icon, contentDescription = null, Modifier.size(20.dp))
-            Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(text, style = MaterialTheme.typography.run { if (size == ButtonSize.Compact) importButton else labelLarge }, maxLines = 1)
         }
     }
 }
@@ -302,14 +309,14 @@ fun PageSheet(path: String?, description: String?, modifier: Modifier = Modifier
 }
 
 @Composable
-fun SelectionBox(selected: Boolean, modifier: Modifier = Modifier) {
+fun SelectionBox(selected: Boolean, modifier: Modifier = Modifier, size: Dp = 16.dp, border: Dp = 1.dp, mark: ImageVector = RsIcons.Check) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(2.dp)
     Box(
-        modifier.size(20.dp).padding(2.dp)
-            .then(if (selected) Modifier.background(scheme.primary, shape) else Modifier.border(1.dp, scheme.secondaryContainer, shape)),
+        modifier.size(size + 4.dp).padding(2.dp)
+            .then(if (selected) Modifier.background(scheme.primary, shape) else Modifier.border(border, scheme.secondaryContainer, shape)),
         contentAlignment = Alignment.Center,
-    ) { if (selected) Icon(RsIcons.Check, null, Modifier.size(14.dp), tint = scheme.onPrimary) }
+    ) { if (selected) Icon(mark, null, Modifier.size(size - 2.dp), tint = scheme.onPrimary) }
 }
 
 @Composable

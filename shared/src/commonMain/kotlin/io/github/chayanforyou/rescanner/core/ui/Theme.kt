@@ -18,12 +18,17 @@ import androidx.compose.ui.unit.sp
 /** Colours measured from CamScanner 7.31.5 (its cs_color_* resources), light and dark. */
 object Palette {
     val Brand = Color(0xFF00B796)
+    val BrandSoft = Color(0xFF19BC9C)
     val Danger = Color(0xFFFE501E)
+    val Remove = Color(0xFFFF6161)
 
     val ToolTeal = Color(0xFF19BCAA)
     val ToolRed = Color(0xFFFF6748)
     val ToolAmber = Color(0xFFFFB02E)
     val ToolBlue = Color(0xFF4580F2)
+    val FileTile = BrandSoft
+    val FileTileScreen = Color(0xFF0D977C)
+    val PhotoTile = Color(0xFF007BEA)
     val ToolBlueDark = Color(0xFF3C60A6)
     val ToolCyan = Color(0xFF26B1D9)
     val ToolGreen = Color(0xFF45B96B)
@@ -128,6 +133,9 @@ private val Type = Typography(
 
 val Typography.toolLabel: TextStyle get() = bodySmall.copy(lineHeight = 14.sp)
 val Typography.barTitle: TextStyle get() = titleLarge.copy(fontWeight = FontWeight.Normal)
+val Typography.importTitle: TextStyle get() = barTitle.copy(letterSpacing = 0.2.sp)
+val Typography.importButton: TextStyle get() = bodyMedium.copy(letterSpacing = 0.2.sp)
+val Typography.sourceName: TextStyle get() = titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.15.sp)
 
 private val Corners = Shapes(
     extraSmall = RoundedCornerShape(4.dp),

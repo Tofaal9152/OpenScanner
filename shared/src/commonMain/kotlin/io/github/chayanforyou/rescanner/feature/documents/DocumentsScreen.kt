@@ -45,7 +45,6 @@ import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.core.ui.TagsDialog
 import io.github.chayanforyou.rescanner.core.ui.TextInputDialog
 import io.github.chayanforyou.rescanner.core.ui.ToolButton
-import io.github.chayanforyou.rescanner.core.ui.rememberImagePicker
 import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.model.Folder
@@ -58,6 +57,8 @@ fun DocumentsScreen(
     onOpenDocument: (String) -> Unit,
     onOpenFolder: (String) -> Unit,
     onOpenCamera: () -> Unit,
+    onImportImages: () -> Unit,
+    onImportFiles: () -> Unit,
     onReviewPages: (documentId: String, pageIds: List<String>) -> Unit,
     onExportDocument: (String) -> Unit,
     onBack: (() -> Unit)?,
@@ -66,7 +67,6 @@ fun DocumentsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
-    val pickImages = rememberImagePicker { send(DocumentsEvent.ImagesPicked(it)) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var tab by rememberSaveable { mutableStateOf(MainTab.Home) }
     var focusSearch by remember { mutableStateOf(false) }
@@ -86,8 +86,8 @@ fun DocumentsScreen(
     }
     val isMain = onBack == null
     val announceUnavailable = rememberUnavailableNotice(snackbar)
-    val tools = remember(onOpenCamera, pickImages, announceUnavailable) {
-        ToolCatalog(onOpenCamera, pickImages, { sheet = Sheet.NewFolder }, { tab = MainTab.Tools }, announceUnavailable)
+    val tools = remember(onOpenCamera, onImportImages, onImportFiles, announceUnavailable) {
+        ToolCatalog(onOpenCamera, onImportImages, onImportFiles, { sheet = Sheet.NewFolder }, { tab = MainTab.Tools }, announceUnavailable)
     }
 
     BackAction(enabled = state.selecting) { send(DocumentsEvent.SelectionCleared) }

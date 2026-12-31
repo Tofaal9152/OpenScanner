@@ -17,6 +17,7 @@ object ToolIcons {
     private const val FOLDER_TAB = "M1.5 3.7a1 1 0 0 1 1-1H8L10.5 5v3h-9z"
     private const val FOLDER = "M1.5 4.7h20a1 1 0 0 1 1 1v14.8a1 1 0 0 1-1 1h-19a1 1 0 0 1-1-1z"
     private const val PICTURE = "M3 3.5h18a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"
+    private const val TILE = "M4.2 0h15.6A4.2 4.2 0 0 1 24 4.2v15.6a4.2 4.2 0 0 1-4.2 4.2H4.2A4.2 4.2 0 0 1 0 19.8V4.2A4.2 4.2 0 0 1 4.2 0z"
     private const val SUN = "M7 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"
     private const val REPLY_ARROW = "M7 13.3l5.5-4.8v2.8c3.7.2 5.7 2.3 6.2 6-1.7-1.9-3.5-2.5-6.2-2.5v3.2z"
     private const val UPPER_LEFT = "M3 2h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"
@@ -42,6 +43,17 @@ object ToolIcons {
         fill(SUN, Palette.White)
         fill("M4 18L9.3 10.8 14.5 18z", Palette.White.copy(alpha = 0.5f))
         fill("M9 18l5.5-8 5.5 8z", Palette.White)
+    }
+    val FileManager by icon {
+        fill(TILE, Palette.FileTile)
+        fill("M7.1 4h9.8a1.1 1.1 0 0 1 1.1 1.1v13.7a1.1 1.1 0 0 1-1.1 1.1H7.1A1.1 1.1 0 0 1 6 18.8V5.1A1.1 1.1 0 0 1 7.1 4z", Palette.White)
+        fill("M7.8 5.4h8.4a.5.5 0 0 1 .5.5v12.2a.5.5 0 0 1-.5.5H7.8a.5.5 0 0 1-.5-.5V5.9a.5.5 0 0 1 .5-.5z", Palette.FileTileScreen)
+        line("M10.7 16.9h2.6", Palette.White, 1f)
+    }
+    val PhotoLibrary by icon {
+        fill(TILE, Palette.PhotoTile)
+        fill("M5.8 6h12.4a.8.8 0 0 1 .8.8v10.4a.8.8 0 0 1-.8.8H5.8a.8.8 0 0 1-.8-.8V6.8a.8.8 0 0 1 .8-.8z", Palette.White)
+        fill("M8.9 7.9a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zM7 15.9l2.7-3.8 1.6 2 2.7-3.3 3.6 5.1z", Palette.PhotoTile)
     }
     val ImportPictures by icon {
         fill(PICTURE, Palette.ToolTeal)

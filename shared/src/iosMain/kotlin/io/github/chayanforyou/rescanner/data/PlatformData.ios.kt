@@ -5,6 +5,11 @@ import androidx.room3.RoomDatabase
 import io.github.chayanforyou.rescanner.data.db.DATABASE_FILE
 import io.github.chayanforyou.rescanner.data.db.ReScannerDatabase
 import io.github.chayanforyou.rescanner.domain.repository.ImageImporter
+import io.github.chayanforyou.rescanner.domain.repository.PDF_PAGE
+import io.github.chayanforyou.rescanner.domain.repository.PDF_PAGE_SIDE
+import io.github.chayanforyou.rescanner.domain.repository.PhotoLibrary
+import io.github.chayanforyou.rescanner.domain.repository.SourcePage
+import kotlin.math.max
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,11 +29,12 @@ import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.writeToFile
+import platform.PDFKit.PDFDocument
+import platform.PDFKit.kPDFDisplayBoxCropBox
 import platform.UIKit.UIGraphicsImageRenderer
 import platform.UIKit.UIGraphicsImageRendererFormat
 import platform.UIKit.UIImage
 import platform.UIKit.UIImageJPEGRepresentation
-import kotlin.math.max
 
 private const val MAX_SIDE = 4608.0
 
@@ -40,6 +46,7 @@ actual val platformDataModule: Module = module {
     }
     single { StorageRoots(directory(NSApplicationSupportDirectory), directory(NSCachesDirectory)) }
     single<ImageImporter> { IosImageImporter(get()) }
+    single<PhotoLibrary> { IosPhotoLibrary(get()) }
 }
 
 private fun directory(kind: NSSearchPathDirectory): String =
@@ -47,9 +54,30 @@ private fun directory(kind: NSSearchPathDirectory): String =
 
 @OptIn(ExperimentalForeignApi::class)
 internal class IosImageImporter(private val io: CoroutineDispatcher) : ImageImporter {
+    override suspend fun pagesOf(sourceUri: String, workingCopy: String): List<SourcePage> = withContext(io) {
+        val pdf = NSURL.URLWithString(sourceUri)?.takeIf { it.pathExtension?.lowercase() == "pdf" }?.let { PDFDocument(it) }
+        if (pdf == null) listOf(SourcePage(sourceUri, isPhoto = true))
+        else List(pdf.pageCount.toInt()) { SourcePage("$sourceUri#$PDF_PAGE$it", isPhoto = false) }
+    }
+
+    private suspend fun read(sourceUri: String): UIImage? {
+        photoAsset(sourceUri)?.let { return originalOf(it)?.let(UIImage::imageWithData) }
+        val url = NSURL.URLWithString(sourceUri)
+        val pdfPage = url?.fragment?.removePrefix(PDF_PAGE)?.toIntOrNull()
+        return if (pdfPage != null) drawPage(NSURL.fileURLWithPath(url.path!!), pdfPage) else UIImage.imageWithContentsOfFile(url?.path ?: sourceUri)
+    }
+
+    private fun drawPage(file: NSURL, index: Int): UIImage? {
+        val page = PDFDocument(file).pageAtIndex(index.toULong()) ?: return null
+        val (w, h) = page.boundsForBox(kPDFDisplayBoxCropBox).useContents { size.width to size.height }
+        val turned = page.rotation % 180 != 0L
+        val s = PDF_PAGE_SIDE / max(w, h)
+        val size = if (turned) CGSizeMake(h * s, w * s) else CGSizeMake(w * s, h * s)
+        return page.thumbnailOfSize(size, kPDFDisplayBoxCropBox)
+    }
+
     override suspend fun import(sourceUri: String, targetPath: String): Unit = withContext(io) {
-        val path = NSURL.URLWithString(sourceUri)?.path ?: sourceUri
-        val image = UIImage.imageWithContentsOfFile(path) ?: throw IOException("Unsupported image")
+        val image = read(sourceUri) ?: throw IOException("Unsupported image")
         val (w, h) = image.size.useContents { width * image.scale to height * image.scale }
         val s = minOf(1.0, MAX_SIDE / max(w, h))
         val format = UIGraphicsImageRendererFormat().apply {

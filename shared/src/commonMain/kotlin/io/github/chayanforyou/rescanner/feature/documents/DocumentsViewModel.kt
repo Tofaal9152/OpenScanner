@@ -74,7 +74,7 @@ sealed interface DocumentsEvent {
     data class RenameFolder(val name: String) : DocumentsEvent
     data object DeleteFolder : DocumentsEvent
     data class ImagesPicked(val uris: List<String>) : DocumentsEvent
-    data class ImportAdvanced(val done: Int) : DocumentsEvent
+    data class ImportAdvanced(val progress: ImportProgress) : DocumentsEvent
     data object ImportEnded : DocumentsEvent
 }
 
@@ -101,7 +101,7 @@ internal fun reduceDocuments(state: DocumentsState, event: DocumentsEvent): Docu
     DocumentsEvent.AllSelected -> state.copy(selection = if (state.allSelected) emptySet() else state.visibleIds)
     DocumentsEvent.SelectionCleared -> state.copy(selecting = false, selection = emptySet())
     is DocumentsEvent.ImagesPicked -> state.copy(importing = ImportProgress(0, event.uris.size))
-    is DocumentsEvent.ImportAdvanced -> state.copy(importing = state.importing?.copy(done = event.done))
+    is DocumentsEvent.ImportAdvanced -> state.copy(importing = event.progress)
     DocumentsEvent.ImportEnded -> state.copy(importing = null)
     is DocumentsEvent.RenameDocument, is DocumentsEvent.TagDocument, is DocumentsEvent.CreateFolder,
     is DocumentsEvent.RenameFolder, DocumentsEvent.DeleteFolder, DocumentsEvent.DeleteSelected,
@@ -164,8 +164,8 @@ class DocumentsViewModel(
 
     private fun import(uris: List<String>) = launch {
         try {
-            val result = importImages(uris, folderId = current.folderId) { send(DocumentsEvent.ImportAdvanced(it)) }
-            if (result.failed > 0) emit(DocumentsEffect.Message(importFailure(result.failed, uris.size)))
+            val result = importImages(uris, folderId = current.folderId) { done, total -> send(DocumentsEvent.ImportAdvanced(ImportProgress(done, total))) }
+            if (result.failed > 0) emit(DocumentsEffect.Message(importFailure(result.failed, result.total)))
             result.documentId?.let { emit(DocumentsEffect.ReviewPages(it, result.pageIds)) }
         } finally {
             send(DocumentsEvent.ImportEnded)

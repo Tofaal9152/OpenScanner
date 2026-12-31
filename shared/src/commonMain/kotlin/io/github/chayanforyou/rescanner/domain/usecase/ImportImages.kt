@@ -4,15 +4,17 @@ import io.github.chayanforyou.rescanner.domain.engine.ScanEngine
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.Quad
+import io.github.chayanforyou.rescanner.domain.model.ScanFilter
 import io.github.chayanforyou.rescanner.domain.repository.AppClock
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.repository.IdGenerator
 import io.github.chayanforyou.rescanner.domain.repository.ImageImporter
 import io.github.chayanforyou.rescanner.domain.repository.ImageStore
 import io.github.chayanforyou.rescanner.domain.repository.SettingsRepository
+import io.github.chayanforyou.rescanner.domain.repository.SourcePage
 import kotlinx.coroutines.CancellationException
 
-data class ImportResult(val documentId: String?, val pageIds: List<String>, val failed: Int)
+data class ImportResult(val documentId: String?, val pageIds: List<String>, val failed: Int, val total: Int)
 
 class ImportImages(
     private val documents: DocumentRepository,
@@ -28,7 +30,29 @@ class ImportImages(
         sources: List<String>,
         intoDocument: String? = null,
         folderId: String? = null,
-        onProgress: (done: Int) -> Unit = {},
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): ImportResult {
+        val workingCopies = sources.map { images.previewPath("import_${ids.newId()}.pdf") }
+        try {
+            return importPages(sources.zip(workingCopies).flatMap { (source, copy) -> pagesOf(source, copy) }, intoDocument, folderId, onProgress)
+        } finally {
+            workingCopies.forEach(images::delete)
+        }
+    }
+
+    private suspend fun pagesOf(source: String, workingCopy: String): List<SourcePage> = try {
+        importer.pagesOf(source, workingCopy)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        listOf(SourcePage(source, isPhoto = true))  // Fails again below, where it is counted.
+    }
+
+    private suspend fun importPages(
+        sources: List<SourcePage>,
+        intoDocument: String?,
+        folderId: String?,
+        onProgress: (done: Int, total: Int) -> Unit,
     ): ImportResult {
         var documentId = intoDocument
         val imported = mutableListOf<String>()
@@ -37,9 +61,9 @@ class ImportImages(
             val pageId = ids.newId()
             val staged = images.previewPath("import_$pageId.jpg")
             try {
-                importer.import(source, staged)
+                importer.import(source.uri, staged)
                 val prefs = settings.settings.value
-                val quad = if (prefs.autoCrop) engine.detectPage(staged).quad else Quad.Full
+                val quad = if (prefs.autoCrop && source.isPhoto) engine.detectPage(staged).quad else Quad.Full
                 val target = documentId
                     ?: documents.createDocument(clock.newDocumentTitle(), folderId).also { documentId = it }
                 val original = images.newOriginalPath(target, pageId)
@@ -54,7 +78,7 @@ class ImportImages(
                         thumbnailPath = "",
                         width = 0,
                         height = 0,
-                        edits = PageEdits(quad = quad, filter = prefs.defaultFilter),
+                        edits = PageEdits(quad = quad, filter = if (source.isPhoto) prefs.defaultFilter else ScanFilter.Original),
                     ),
                 )
                 documents.appendPage(page)
@@ -66,12 +90,12 @@ class ImportImages(
             } finally {
                 images.delete(staged)
             }
-            onProgress(index + 1)
+            onProgress(index + 1, sources.size)
         }
         if (imported.isEmpty() && intoDocument == null) {
             documentId?.let { documents.delete(setOf(it)) }
             documentId = null
         }
-        return ImportResult(documentId, imported, sources.size - imported.size)
+        return ImportResult(documentId, imported, sources.size - imported.size, sources.size)
     }
 }

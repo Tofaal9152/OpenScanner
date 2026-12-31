@@ -4,14 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.chayanforyou.rescanner.core.ui.PermissionAccess
+import io.github.chayanforyou.rescanner.core.ui.rememberPermissionAccess
 import io.github.chayanforyou.rescanner.core.ui.topController
 import io.github.chayanforyou.rescanner.domain.engine.CameraFrame
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -24,14 +24,9 @@ import platform.AVFoundation.AVMediaTypeVideo
 import platform.AVFoundation.authorizationStatusForMediaType
 import platform.AVFoundation.requestAccessForMediaType
 import platform.Foundation.NSProcessInfo
-import platform.Foundation.NSURL
-import platform.UIKit.UIApplication
-import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.UIKit.UIViewController
 import platform.UIKit.attemptRotationToDeviceOrientation
 import platform.UIKit.setNeedsUpdateOfSupportedInterfaceOrientations
-import platform.darwin.dispatch_async
-import platform.darwin.dispatch_get_main_queue
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
@@ -55,26 +50,16 @@ actual fun CameraPreview(
 }
 
 @Composable
-actual fun rememberCameraAccess(): CameraAccess {
-    var status by remember { mutableStateOf(AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo)) }
-    fun refresh() {
-        status = AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo)
-    }
-    LifecycleResumeEffect(Unit) {
-        refresh()
-        onPauseOrDispose {}
-    }
-    return CameraAccess(
-        granted = status == AVAuthorizationStatusAuthorized,
-        refused = status == AVAuthorizationStatusDenied || status == AVAuthorizationStatusRestricted,
-        request = { AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { dispatch_async(dispatch_get_main_queue()) { refresh() } } },
-        openSettings = {
-            NSURL.URLWithString(UIApplicationOpenSettingsURLString)?.let {
-                UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null)
-            }
-        },
-    )
-}
+actual fun rememberCameraAccess(): PermissionAccess = rememberPermissionAccess(
+    status = {
+        when (AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo)) {
+            AVAuthorizationStatusAuthorized -> true
+            AVAuthorizationStatusDenied, AVAuthorizationStatusRestricted -> false
+            else -> null
+        }
+    },
+    ask = { done -> AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { done() } },
+)
 
 /** Read by the app delegate, which is where iOS asks which orientations are allowed. */
 @OptIn(ExperimentalForeignApi::class)

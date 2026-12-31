@@ -1,8 +1,8 @@
 """capture.py id ...   Imports pages into CamScanner and stores a screenshot of each filter in data/reference.
 
-Works on CamScanner 7.31.5 with a 1080 x 2400 screen. The app must be installed, past its first-run screens and
+Works on CamScanner 7.31.5 with a 1080 px wide screen. The app must be installed, past its first-run screens and
 allowed to read photos. Only the page being captured is kept in the device's rs_compare folder.
-CamScanner may upload what it is given: do not feed it anything private without the owner's consent.
+CamScanner uploads the page for Magic Pro, No Watermark and No Handwriting: do not feed it anything private without the owner's consent.
 """
 import io, re, sys, time
 from PIL import Image, ImageChops
@@ -15,26 +15,27 @@ def shell(*args): return adb(REFERENCE_DEVICE, "shell", *args)
 
 def tap(x, y): shell("input", "tap", x, y)
 
-def swipe(x1, x2, ms): shell("input", "swipe", x1, 2060, x2, 2060, ms)
+def swipe(x1, x2, ms): shell("input", "swipe", x1, strip_y, x2, strip_y, ms)
 
 def nodes():
     shell("uiautomator", "dump", "/data/local/tmp/ui.xml")
     xml = shell("cat", "/data/local/tmp/ui.xml").stdout.decode(errors="ignore")
     found = {}
     for node in re.findall(r"<node [^>]*>", xml):
-        text = re.search(r' text="([^"]*)"', node)[1] or re.search(r'content-desc="([^"]*)"', node)[1]
-        if text:
+        text = (re.search(r' text="([^"]*)"', node)[1] or re.search(r'content-desc="([^"]*)"', node)[1]
+                or re.search(r'resource-id="[^"]*/([^"]*)"', node.replace('resource-id=""', 'resource-id="/"'))[1])
+        if text and text not in found:
             found[text] = [int(v) for v in re.findall(r"\d+", re.search(r'bounds="([^"]*)"', node)[1])]
     return found
 
 def screen():
     png = adb(REFERENCE_DEVICE, "exec-out", "screencap", "-p").stdout
-    return Image.open(io.BytesIO(png)).convert("RGB").crop((0, 250, 1080, 1790))
+    return Image.open(io.BytesIO(png)).convert("RGB").crop((0, 300, 1080, page_bottom))
 
 def settled():
     time.sleep(0.9)
     last = screen()
-    for _ in range(12):
+    for _ in range(60):  # Magic Pro waits for a server
         time.sleep(0.3)
         now = screen()
         if ImageChops.difference(last, now).getbbox() is None:
@@ -50,7 +51,7 @@ def shoot(page, names):
         if not box or box[2] - box[0] < 100:
             print("  not on screen:", label)
             continue
-        tap((box[0] + box[2]) // 2, 2050)
+        tap((max(box[0], 0) + min(box[2], 1080)) // 2, strip_y)
         settled().save(REFERENCE / f"{page}_{FILTERS[name]}.png")
 
 def capture(page):
@@ -67,10 +68,15 @@ def capture(page):
         return
     tap((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
     time.sleep(2.5)
-    tap(64, 300)  # first photo
+    box = nodes()["tv_chose_index"]  # first photo
+    tap((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
     time.sleep(0.6)
-    tap(924, 156)  # import
+    box = next(v for k, v in nodes().items() if k.startswith("Import("))
+    tap((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
     time.sleep(6)
+    global strip_y, page_bottom
+    where = nodes()
+    strip_y, page_bottom = where["Enhance"][1] - 60, where["1/1"][1] - 30
     swipe(900, 200, 500)
     time.sleep(1)
     shoot(page, [("B&amp;W", "bw"), ("Eco", "eco"), ("Grayscale", "gray"), ("Invert", "invert")])
@@ -80,7 +86,8 @@ def capture(page):
     shoot(page, [("Original", "original"), ("Lighten", "lighten"), ("Enhance", "enhance")])
     swipe(900, 500, 500)
     time.sleep(1)
-    shoot(page, [("No Shadow", "noshadow")])
+    shoot(page, [("No Shadow", "noshadow"), ("Magic Pro", "magicpro"), ("No Watermark", "nowatermark"),
+                 ("No Handwriting", "nohandwriting")])
     print(page, "done", flush=True)
 
 REFERENCE.mkdir(parents=True, exist_ok=True)

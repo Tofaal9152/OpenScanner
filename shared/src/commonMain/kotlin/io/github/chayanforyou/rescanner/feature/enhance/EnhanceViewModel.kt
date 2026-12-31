@@ -2,6 +2,7 @@ package io.github.chayanforyou.rescanner.feature.enhance
 
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.importFailure
 import io.github.chayanforyou.rescanner.domain.engine.ScanEngineException
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
@@ -222,7 +223,7 @@ class EnhanceViewModel(
     private fun addPages(uris: List<String>) = launchWork("The images could not be read") {
         val result = importImages(uris, intoDocument = documentId)
         includePages(result.pageIds)
-        if (result.failed > 0) emit(EnhanceEffect.Message("${result.failed} of ${uris.size} images could not be read"))
+        if (result.failed > 0) emit(EnhanceEffect.Message(importFailure(result.failed, result.total)))
     }
 
     private fun launchWork(failureMessage: String, work: suspend () -> Unit) {

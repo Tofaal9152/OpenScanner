@@ -17,7 +17,8 @@ struct Detection {
 
 // Values are persisted and mirrored in Kotlin's ScanFilter. Never renumber.
 enum class Filter {
-    Original = 0, Magic = 1, NoShadow = 2, Lighten = 3, Grayscale = 4, BlackWhite = 5, Eco = 6, Invert = 7
+    Original = 0, Magic = 1, NoShadow = 2, Lighten = 3, Grayscale = 4, BlackWhite = 5, Eco = 6, Invert = 7,
+    MagicPro = 8, NoWatermark = 9, NoHandwriting = 10
 };
 
 struct Edits {

@@ -4,6 +4,12 @@
 
     <!-- No INTERNET permission: everything runs and stays on the device. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- For the gallery of Import Images. The last one is granted when the user allows only some photos. -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <!-- Comes with a library of CameraX and is not needed. -->
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"
@@ -11,6 +17,15 @@
     <uses-feature
         android:name="android.hardware.camera.any"
         android:required="false" />
+
+    <!-- Import Files lists the apps that can hand over a PDF. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="application/pdf" />
+        </intent>
+    </queries>
 
     <application
         android:name=".ReScannerApplication"

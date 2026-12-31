@@ -20,7 +20,9 @@ using rescanner::Filter;
 struct Mode { int id; Filter filter; const char* name; };
 const Mode kModes[] = {{-1, Filter::Original, "original"}, {15, Filter::Lighten, "lighten"}, {17, Filter::Magic, "enhance"},
                        {-10, Filter::NoShadow, "noshadow"}, {19, Filter::BlackWhite, "bw"}, {16, Filter::Eco, "eco"},
-                       {10, Filter::Grayscale, "gray"}, {110, Filter::Invert, "invert"}};
+                       {10, Filter::Grayscale, "gray"}, {110, Filter::Invert, "invert"},
+                       {1000, Filter::MagicPro, "magicpro"},
+                       {1001, Filter::NoWatermark, "nomark"}, {1002, Filter::NoHandwriting, "nohand"}};
 
 // The page inside a screenshot: everything that differs from the flat app background around it.
 cv::Rect pageBox(const cv::Mat& a, const cv::Mat& b) {
@@ -93,11 +95,13 @@ int main(int argc, char** argv) {
         cv::warpPerspective(photo, flat, h * half, box.size() * 2, cv::INTER_CUBIC | cv::WARP_INVERSE_MAP, cv::BORDER_REPLICATE);
         printf("%-8s %5.3f", page.c_str(), iou);
         for (size_t i = 0; i < std::size(kModes); ++i) {
+            const cv::Mat reference = shot(kModes[i].id);
+            if (reference.empty()) { printf(" %8s", "nan"); continue; }  // not every filter is captured for every page
             cv::Mat out = rescanner::applyFilter(flat, kModes[i].filter), diff;
             if (out.channels() == 1) cv::cvtColor(out, out, cv::COLOR_GRAY2BGR);
             cv::resize(out, out, box.size(), 0, 0, cv::INTER_AREA);
             cv::imwrite(dir + "ours_" + page + "_" + std::to_string(kModes[i].id) + ".png", out);
-            cv::absdiff(out, shot(kModes[i].id)(box), diff);
+            cv::absdiff(out, reference(box), diff);
             diff(cv::Rect(0, 0, std::min(130, box.width), std::min(130, box.height))).setTo(0);  // delete button
             const cv::Scalar m = cv::mean(diff);
             const double e = (m[0] + m[1] + m[2]) / 3;

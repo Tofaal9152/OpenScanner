@@ -19,17 +19,12 @@ constexpr double kStepShare = 0.7;
 constexpr double kStepFull = 25;
 constexpr double kSupportShare = 0.55;
 constexpr double kWorstShare = 0.1;
-constexpr double kSharpen = 0.8;
 constexpr double kEdgeStep = 0.02;
 constexpr double kPaperBlur = 3.0;
 constexpr double kWhite = 0.9;
-constexpr double kBlack = 0.3;
-constexpr double kGamma = 1.0;
-constexpr double kNsBlack = 60;
 constexpr double kEcoLevel = 0.72;
 constexpr double kEcoGain = 3.5;
-constexpr double kNsWhite = 230;
-constexpr double kNsGamma = 1.0;
+constexpr double kInkNoise = 12;
 
 const Quad kFullFrame = {cv::Point2f(0, 0), cv::Point2f(1, 0), cv::Point2f(1, 1), cv::Point2f(0, 1)};
 
@@ -308,13 +303,14 @@ void fillPrintedAreas(cv::Mat& bg) {
 
 // Paper brightness without the ink: closing removes thin dark strokes, the blur removes what is left.
 cv::Mat estimateBackground(const cv::Mat& src) {
-    const cv::Mat small = limitSide(src, 400);
+    const cv::Mat small = limitSide(src, 800);
     cv::Mat bg;
     const int k = std::max(9, std::max(small.cols, small.rows) / 22) | 1;
     cv::morphologyEx(small, bg, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_ELLIPSE, {k, k}));
     fillPrintedAreas(bg);
-    cv::medianBlur(bg, bg, std::min(k, 31) | 1);
-    cv::GaussianBlur(bg, bg, {0, 0}, k / 3.0);
+    // Closing leaves the edge of a hard shadow where it is. More blur than this would leave a dark band along it.
+    cv::medianBlur(bg, bg, 9);
+    cv::GaussianBlur(bg, bg, {0, 0}, 1.2);
     cv::resize(bg, bg, src.size(), 0, 0, cv::INTER_LINEAR);
     return bg;
 }
@@ -417,10 +413,103 @@ cv::Mat levels(const cv::Mat& src, int black, int white, double gamma) {
     return out;
 }
 
-cv::Mat unsharp(const cv::Mat& src, double amount) {
-    cv::Mat blur, out;
-    cv::GaussianBlur(src, blur, {0, 0}, 2.5);
-    cv::addWeighted(src, 1 + amount, blur, -amount, 0, out);
+struct Finish {
+    double black, white;
+    double ink;         // how much thin strokes are darkened, as a multiple of their contrast to the paper beside them
+    double saturation;  // extra saturation for clearly coloured areas
+};
+
+constexpr Finish kEnhance = {0.16, 0.955, 1.3, 0.0};
+constexpr Finish kMagicPro = {0.04, 0.88, 1.3, 0.2};
+constexpr Finish kNoShadow = {0.0, 0.97, 0.6, 0.35};
+
+int oddShare(const cv::Mat& img, int parts) { return std::max(3, std::max(img.cols, img.rows) / parts) | 1; }
+
+cv::Mat square(int side) { return cv::getStructuringElement(cv::MORPH_RECT, {side, side}); }
+
+// Solid areas and photos are wider than the kernel, so only strokes gain contrast.
+cv::Mat finished(const cv::Mat& flat, const Finish& f) {
+    cv::Mat depth;
+    cv::morphologyEx(flat, depth, cv::MORPH_BLACKHAT, square(oddShare(flat, 110)));
+    std::array<float, 256> level{};
+    for (int i = 0; i < 256; ++i) {
+        level[i] = static_cast<float>(255 * std::clamp((i / 255.0 - f.black) / (f.white - f.black), 0.0, 1.0));
+    }
+    const float ink = static_cast<float>(f.ink), saturation = static_cast<float>(f.saturation);
+    const float noise = static_cast<float>(kInkNoise);
+    cv::Mat out(flat.size(), CV_8UC3);
+    cv::parallel_for_({0, flat.rows}, [&](const cv::Range& rows) {
+        for (int y = rows.start; y < rows.end; ++y) {
+            const auto* in = flat.ptr<cv::Vec3b>(y);
+            const auto* hat = depth.ptr<cv::Vec3b>(y);
+            auto* to = out.ptr<cv::Vec3b>(y);
+            for (int x = 0; x < flat.cols; ++x) {
+                float v[3], d[3];
+                for (int c = 0; c < 3; ++c) {
+                    v[c] = level[in[x][c]];
+                    d[c] = std::max(hat[x][c] - noise, 0.f);
+                }
+                const float top = std::max({v[0], v[1], v[2], 1.f});
+                const float chroma = 1 - std::min({v[0], v[1], v[2]}) / top;
+                const float gain = 1 + saturation * std::clamp((chroma - 0.2f) / 0.3f, 0.f, 1.f);
+                // The channel a coloured ink hardly absorbs is darkened least, which keeps blue ink blue.
+                const float most = std::max({d[0], d[1], d[2], 1.f}), least = std::min({d[0], d[1], d[2]});
+                const float shared = least * (most - least) / most;
+                for (int c = 0; c < 3; ++c) {
+                    to[x][c] = cv::saturate_cast<uchar>(top - (top - v[c]) * gain - ink * (d[c] - shared));
+                }
+            }
+        }
+    });
+    return out;
+}
+
+// A watermark is pale and its strokes are wider than those of text. Closing with a kernel between the two leaves only
+// the watermark, whose tint is then divided out of the photo. Everything else keeps its look.
+cv::Mat withoutWatermark(const cv::Mat& bgr) {
+    const cv::Mat flat = divideByBackground(bgr, estimateBackground(bgr), 85);
+    const int wide = oddShare(bgr, 190);
+    cv::Mat mark;
+    cv::morphologyEx(flat, mark, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_ELLIPSE, {wide, wide}));
+    // Closing also drops the narrow tips of the watermark, so it is grown back over them.
+    cv::erode(mark, mark, square(2 * wide + 1));
+    cv::max(mark, flat, mark);
+    cv::GaussianBlur(mark, mark, {0, 0}, 1.0);
+    cv::Mat out(bgr.size(), CV_8UC3);
+    cv::parallel_for_({0, bgr.rows}, [&](const cv::Range& rows) {
+        for (int y = rows.start; y < rows.end; ++y) {
+            const auto* in = bgr.ptr<cv::Vec3b>(y);
+            const auto* tint = mark.ptr<cv::Vec3b>(y);
+            auto* to = out.ptr<cv::Vec3b>(y);
+            for (int x = 0; x < bgr.cols; ++x) {
+                const float darkest = std::min({tint[x][0], tint[x][1], tint[x][2]}) / 255.f;
+                const float share = std::clamp((darkest - 0.35f) / 0.15f, 0.f, 1.f) * std::clamp((0.95f - darkest) / 0.05f, 0.f, 1.f);
+                for (int c = 0; c < 3; ++c) {
+                    to[x][c] = cv::saturate_cast<uchar>(in[x][c] * (1 + share * (255.f / std::max<int>(tint[x][c], 77) - 1)));
+                }
+            }
+        }
+    });
+    return out;
+}
+
+// Pens are mostly coloured and print is mostly black. Seen through its own colour an ink vanishes while black stays,
+// so thin coloured strokes are replaced by their brightest channel.
+cv::Mat withoutColouredInk(const cv::Mat& flat) {
+    std::vector<cv::Mat> ch;
+    cv::split(flat, ch);
+    const cv::Mat brightest = cv::max(cv::max(ch[0], ch[1]), ch[2]);
+    const cv::Mat chroma = brightest - cv::min(cv::min(ch[0], ch[1]), ch[2]);
+    cv::Mat ink = chroma > 40, solid;
+    const int wide = oddShare(flat, 70);
+    cv::morphologyEx(ink, solid, cv::MORPH_OPEN, square(wide));
+    cv::dilate(solid, solid, square(wide + 4));
+    ink.setTo(0, solid);
+    cv::morphologyEx(ink, ink, cv::MORPH_OPEN, square(2));
+    cv::dilate(ink, ink, square(oddShare(flat, 200)));
+    cv::Mat seen, out = flat.clone();
+    cv::cvtColor(levels(brightest, 100, 165, 1.0), seen, cv::COLOR_GRAY2BGR);
+    seen.copyTo(out, ink);
     return out;
 }
 
@@ -428,6 +517,7 @@ cv::Mat unsharp(const cv::Mat& src, double amount) {
 // Side lengths alone make a page photographed at an angle up to a third too wide. The focal length is assumed
 // rather than solved for: a typical phone main camera sits near 0.75 x the long edge, and with that the ratio is
 // within 1% for most shots, while solving for it breaks down whenever the camera tilts around a single axis.
+// How a flattened page is finished. Levels are shares of the paper's brightness.
 double pageAspect(const Quad& px, cv::Size image) {
     const double w = std::max(dist(px[0], px[1]), dist(px[3], px[2]));
     const double h = std::max(dist(px[0], px[3]), dist(px[1], px[2]));
@@ -562,17 +652,21 @@ cv::Mat flatten(const cv::Mat& bgr, const Quad& quad) {
 // See tools/camscanner-compare.
 cv::Mat applyFilter(const cv::Mat& bgr, Filter filter) {
     switch (filter) {
-        case Filter::Magic: {
-            // White balance and contrast in one step. A hard shadow stays; No Shadow is for that.
-            const cv::Mat flat = divideByBackground(bgr, litPaper(bgr), 20);
-            return unsharp(levels(flat, cvRound(255 * kWhite * kBlack), cvRound(255 * kWhite), kGamma), kSharpen);
-        }
+        case Filter::Magic:
+            return finished(divideByBackground(bgr, estimateBackground(bgr), 85), kEnhance);
+        case Filter::MagicPro:
+            return finished(divideByBackground(bgr, estimateBackground(bgr), 85), kMagicPro);
         case Filter::NoShadow: {
-            const cv::Mat bg = estimateBackground(bgr);
-            cv::Mat flat = divideByBackground(bgr, bg, 85);
-            flat = levels(flat, cvRound(kNsBlack), cvRound(kNsWhite), kNsGamma);
-            return unsharp(flat, kSharpen);
+            // The paper keeps a hint of warmth.
+            const cv::Mat page = finished(divideByBackground(bgr, estimateBackground(bgr), 85), kNoShadow);
+            cv::Mat out;
+            cv::multiply(page, cv::Scalar(0.968, 0.99, 1.0), out);
+            return out;
         }
+        case Filter::NoWatermark:
+            return withoutWatermark(bgr);
+        case Filter::NoHandwriting:
+            return finished(withoutColouredInk(divideByBackground(bgr, estimateBackground(bgr), 85)), kMagicPro);
         case Filter::Lighten: {
             std::vector<cv::Mat> ch;
             cv::split(bgr, ch);
@@ -586,7 +680,7 @@ cv::Mat applyFilter(const cv::Mat& bgr, Filter filter) {
             // A soft threshold tied to the local paper level. Hard shadows turn black, as in the original.
             const cv::Mat gray = toGray(bgr);
             const cv::Mat flat = divideByBackground(gray, litPaper(gray), 20);
-            return levels(flat, cvRound(255 * kWhite * 0.655), cvRound(255 * kWhite * 0.954), 0.8);
+            return levels(flat, cvRound(255 * kWhite * 0.655), cvRound(255 * kWhite * 0.985), 0.8);
         }
         case Filter::Eco: {
             // Like B&W, but large solid areas become outlines, which is where a print spends most of its ink.
@@ -599,7 +693,7 @@ cv::Mat applyFilter(const cv::Mat& bgr, Filter filter) {
             soft.convertTo(f, CV_32F);
             // Where the surroundings are dark too, the threshold drops below them and the inside turns white.
             cv::Mat limit;
-            cv::min(cv::Mat((mean - 90) * 3), 255 * kEcoLevel, limit);
+            cv::min(cv::Mat(mean - 40), 255 * kEcoLevel, limit);
             limit = cv::max(limit, cv::Mat((38 - mean) * 8));  // near-black areas stay solid
             const cv::Mat diff = f - limit;
             diff.convertTo(out, CV_8U, kEcoGain, 128.0);

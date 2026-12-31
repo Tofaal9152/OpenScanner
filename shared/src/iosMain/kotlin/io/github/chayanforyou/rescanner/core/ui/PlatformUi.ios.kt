@@ -2,14 +2,25 @@ package io.github.chayanforyou.rescanner.core.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import coil3.ComponentRegistry
+import io.github.chayanforyou.rescanner.data.PhotoFetcher
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
+import platform.Photos.PHAccessLevelReadWrite
+import platform.Photos.PHAuthorizationStatusAuthorized
+import platform.Photos.PHAuthorizationStatusDenied
+import platform.Photos.PHAuthorizationStatusLimited
+import platform.Photos.PHAuthorizationStatusRestricted
+import platform.Photos.PHPhotoLibrary
 import platform.PhotosUI.PHPickerConfiguration
 import platform.PhotosUI.PHPickerConfigurationSelectionOrdered
 import platform.PhotosUI.PHPickerFilter
@@ -18,11 +29,14 @@ import platform.PhotosUI.PHPickerViewController
 import platform.PhotosUI.PHPickerViewControllerDelegateProtocol
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.UIKit.UIDocumentPickerDelegateProtocol
 import platform.UIKit.UIDocumentPickerViewController
 import platform.UIKit.UIViewController
 import platform.UIKit.UIWindow
 import platform.UIKit.popoverPresentationController
+import platform.UniformTypeIdentifiers.UTTypeImage
+import platform.UniformTypeIdentifiers.UTTypePDF
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
@@ -43,6 +57,63 @@ internal fun topController(): UIViewController? {
 // UIKit derives the icon colour from what lies behind the status bar.
 @Composable
 actual fun LightStatusBarIcons(light: Boolean) = Unit
+
+/** [status] is null until the user has been asked. */
+@Composable
+internal fun rememberPermissionAccess(status: () -> Boolean?, ask: (done: () -> Unit) -> Unit): PermissionAccess {
+    var allowed by remember { mutableStateOf(status()) }
+    LifecycleResumeEffect(Unit) {
+        allowed = status()
+        onPauseOrDispose {}
+    }
+    return PermissionAccess(
+        granted = allowed == true,
+        refused = allowed == false,
+        request = { ask { dispatch_async(dispatch_get_main_queue()) { allowed = status() } } },
+        openSettings = {
+            NSURL.URLWithString(UIApplicationOpenSettingsURLString)?.let {
+                UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null)
+            }
+        },
+    )
+}
+
+@Composable
+actual fun rememberPhotoAccess(): PermissionAccess = rememberPermissionAccess(
+    status = {
+        when (PHPhotoLibrary.authorizationStatusForAccessLevel(PHAccessLevelReadWrite)) {
+            PHAuthorizationStatusAuthorized, PHAuthorizationStatusLimited -> true
+            PHAuthorizationStatusDenied, PHAuthorizationStatusRestricted -> false
+            else -> null
+        }
+    },
+    ask = { done -> PHPhotoLibrary.requestAuthorizationForAccessLevel(PHAccessLevelReadWrite) { done() } },
+)
+
+@Composable
+actual fun rememberFilePicker(onPicked: (List<String>) -> Unit): FilePicker {
+    val callback by rememberUpdatedState(onPicked)
+    val delegate = remember { OpenDelegate { callback(it) } }
+    return FilePicker(
+        browse = {
+            val picker = UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypePDF, UTTypeImage), asCopy = true)
+            picker.allowsMultipleSelection = true
+            picker.delegate = delegate
+            topController()?.presentViewController(picker, animated = true, completion = null)
+        },
+        apps = emptyList(),
+    )
+}
+
+private class OpenDelegate(private val onPicked: (List<String>) -> Unit) : NSObject(), UIDocumentPickerDelegateProtocol {
+    override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) {
+        didPickDocumentsAtURLs.filterIsInstance<NSURL>().mapNotNull { it.absoluteString }.takeIf { it.isNotEmpty() }?.let(onPicked)
+    }
+}
+
+actual fun ComponentRegistry.Builder.addPhotoLibrary() {
+    add(PhotoFetcher.Factory)
+}
 
 @Composable
 actual fun rememberImagePicker(onPicked: (List<String>) -> Unit): () -> Unit {

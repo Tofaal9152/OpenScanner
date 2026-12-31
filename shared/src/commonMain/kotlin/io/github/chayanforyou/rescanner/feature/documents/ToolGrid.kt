@@ -38,7 +38,8 @@ internal class ToolItem(
 
 internal class ToolCatalog(
     openCamera: () -> Unit,
-    pickImages: () -> Unit,
+    importImages: () -> Unit,
+    importFiles: () -> Unit,
     createFolder: () -> Unit,
     showAllTools: () -> Unit,
     private val announceUnavailable: (toolName: String) -> Unit,
@@ -49,21 +50,21 @@ internal class ToolCatalog(
     private val idCards = planned(ToolIcons.IdCards, "ID Cards")
     private val extractText = planned(ToolIcons.ExtractText, "Extract Text")
     private val book = planned(ToolIcons.Book, "Book")
-    private val importFiles = planned(ToolIcons.ImportFiles, "Import Files", Palette.ToolBlue)
-    private val importImages = ToolItem(ToolIcons.ImportPictures, "Import Images", onClick = pickImages)
+    private val importFiles = ToolItem(ToolIcons.ImportFiles, "Import Files", Palette.ToolBlue, importFiles)
+    private val importImages = ToolItem(ToolIcons.ImportPictures, "Import Images", onClick = importImages)
 
     val home = listOf(
         ToolItem(ToolIcons.SmartScan, "Smart Scan", onClick = openCamera),
         planned(ToolIcons.PdfTools, "PDF Tools", Palette.ToolRed),
-        ToolItem(ToolIcons.ImportImages, "Import Images", Palette.ToolBlue, pickImages),
-        importFiles,
+        ToolItem(ToolIcons.ImportImages, "Import Images", Palette.ToolBlue, importImages),
+        this.importFiles,
         idCards,
         extractText,
         book,
         ToolItem(ToolIcons.All, "All", onClick = showAllTools),
     )
-    val files = listOf(importFiles, importImages, ToolItem(ToolIcons.CreateFolder, "Create Folder", Palette.ToolBlue, createFolder))
-    val sections = listOf("Scan" to listOf(idCards, extractText, book), "Import" to listOf(importImages, importFiles))
+    val files = listOf(this.importFiles, this.importImages, ToolItem(ToolIcons.CreateFolder, "Create Folder", Palette.ToolBlue, createFolder))
+    val sections = listOf("Scan" to listOf(idCards, extractText, book), "Import" to listOf(this.importImages, this.importFiles))
 }
 
 internal enum class ToolGridStyle(val columnGap: Dp, val rowGap: Dp, val tintedCircles: Boolean) {

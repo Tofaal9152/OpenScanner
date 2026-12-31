@@ -7,7 +7,8 @@ DATA = HERE / "data"
 PAGES, REFERENCE, OURS = DATA / "pages", DATA / "reference", DATA / "ours"
 BUILD = HERE / "build"
 ENGINE = ROOT / "shared" / "src" / "cpp"
-FILTERS = {"original": -1, "lighten": 15, "enhance": 17, "noshadow": -10, "bw": 19, "eco": 16, "gray": 10, "invert": 110}
+FILTERS = {"original": -1, "lighten": 15, "enhance": 17, "noshadow": -10, "bw": 19, "eco": 16, "gray": 10, "invert": 110,
+           "magicpro": 1000, "nowatermark": 1001, "nohandwriting": 1002}
 
 def sdk():
     for name in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):

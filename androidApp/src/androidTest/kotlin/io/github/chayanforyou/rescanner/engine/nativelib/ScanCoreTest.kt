@@ -29,7 +29,7 @@ class ScanCoreTest {
     private val skewed = floatArrayOf(260f, 330f, 930f, 250f, 1090f, 1330f, 130f, 1240f)
     private val turned = floatArrayOf(560f, 180f, 1100f, 720f, 640f, 1400f, 90f, 830f)
 
-    private fun scene(name: String, desk: Int, corners: FloatArray, paper: Int = Color.WHITE, shadow: Boolean = false, block: Boolean = false): File {
+    private fun scene(name: String, desk: Int, corners: FloatArray, paper: Int = Color.WHITE, shadow: Boolean = false, block: Boolean = false, ink: Int = Color.rgb(30, 30, 40), paleMark: Boolean = false): File {
         val bitmap = Bitmap.createBitmap(1200, 1600, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(desk)
@@ -37,8 +37,9 @@ class ScanCoreTest {
         canvas.save()
         canvas.concat(Matrix().apply { setPolyToPoly(floatArrayOf(0f, 0f, 1000f, 0f, 1000f, 1414f, 0f, 1414f), 0, corners, 0, 4) })
         canvas.drawRect(0f, 0f, 1000f, 1414f, paint.apply { color = paper })
-        paint.color = Color.rgb(30, 30, 40)
+        paint.color = ink
         for (line in 0 until 28) canvas.drawRect(100f, 120f + line * 42, 860f - (line * 97) % 300, 132f + line * 42, paint)
+        if (paleMark) canvas.drawRect(900f, 200f, 960f, 1200f, paint.apply { color = Color.rgb(200, 200, 200) })
         if (block) canvas.drawRect(350f, 900f, 650f, 1200f, paint.apply { color = Color.rgb(60, 60, 60) })
         canvas.restore()
         if (shadow) {
@@ -162,21 +163,21 @@ class ScanCoreTest {
     }
 
     @Test
-    fun noShadowAndEcoRemoveTheShadow() {
+    fun shadowFiltersRemoveTheShadow() {
         val file = scene("shade", Color.DKGRAY, frontal, shadow = true)
         val q = normalised(frontal)
         val before = render(file, 0, q)
         assertTrue(before.luma(.95f, .03f) - before.luma(.95f, .97f) > 30, "scene has no shadow to remove")
-        for (filter in listOf(2, 6)) {
+        for (filter in listOf(2, 6, 8)) {
             val after = render(file, filter, q)
             assertTrue(abs(after.luma(.95f, .03f) - after.luma(.95f, .97f)) < 14, "filter $filter left a shadow")
         }
     }
 
     @Test
-    fun enhanceAndBlackWhiteWhitenEvenlyLitPaper() {
+    fun paperFiltersWhitenEvenlyLitPaper() {
         val file = scene("lit", Color.DKGRAY, frontal, paper = Color.rgb(205, 195, 178))
-        for (filter in listOf(1, 5)) assertTrue(render(file, filter, normalised(frontal)).luma(.95f, .97f) > 245, "filter $filter is not white")
+        for (filter in listOf(1, 5, 8)) assertTrue(render(file, filter, normalised(frontal)).luma(.95f, .97f) > 245, "filter $filter is not white")
     }
 
     @Test
@@ -188,11 +189,52 @@ class ScanCoreTest {
     }
 
     @Test
+    fun magicProDarkensFaintInkAndKeepsItsColour() {
+        val faintBlue = Color.rgb(165, 175, 215)
+        val file = scene("faint", Color.DKGRAY, frontal, ink = faintBlue)
+        val q = normalised(frontal)
+        fun ink(filter: Int): Int {
+            val page = render(file, filter, q)
+            val x = (page.width * .15f).toInt()
+            val margin = page.height / 20  // the desk may show at the edge
+            return (margin until page.height - margin).map { page.getPixel(x, it) }.minBy { Color.red(it) }
+        }
+        val pro = ink(8)
+        assertTrue(Color.red(pro) < Color.red(ink(2)) - 25, "no darker than No Shadow: ${Color.red(pro)} and ${Color.red(ink(2))}")
+        assertTrue(Color.blue(pro) > Color.red(pro) + 40, "blue ink lost its colour")
+    }
+
+    @Test
+    fun noWatermarkRemovesThePaleMarkAndKeepsTheText() {
+        val q = normalised(frontal)
+        val marked = scene("marked", Color.DKGRAY, frontal, paleMark = true)
+        assertTrue(render(marked, 0, q).luma(.93f, .5f) < 215, "scene has no watermark to remove")
+        val page = render(marked, 9, q)
+        assertTrue(page.luma(.93f, .5f) > 235, "watermark left: ${page.luma(.93f, .5f)}")
+        assertTrue(page.darkestInColumn(.15f) < 70, "text faded")
+    }
+
+    @Test
+    fun noHandwritingRemovesColouredInkAndKeepsBlack() {
+        val q = normalised(frontal)
+        for (pen in listOf(Color.rgb(40, 60, 170), Color.rgb(200, 40, 40))) {
+            val left = render(scene("pen", Color.DKGRAY, frontal, ink = pen), 10, q).darkestInColumn(.15f)
+            assertTrue(left > 200, "ink left: $left")
+        }
+        assertTrue(render(scene("print", Color.DKGRAY, frontal), 10, q).darkestInColumn(.15f) < 60, "print faded")
+    }
+
+    private fun Bitmap.darkestInColumn(fx: Float): Int {
+        val margin = height / 20
+        return (margin until height - margin).minOf { luma(fx, it / (height - 1f)) }.toInt()
+    }
+
+    @Test
     fun solidAreasStaySolidExceptInEco() {
         val file = scene("solid", Color.DKGRAY, frontal, shadow = true, block = true)
         val q = normalised(frontal)
         val fy = 1050f / 1414
-        for (filter in listOf(1, 2, 4, 5)) {
+        for (filter in listOf(1, 2, 4, 5, 8)) {
             val middle = render(file, filter, q).luma(.5f, fy)
             assertTrue(middle < 110, "filter $filter washed the block out: $middle")
         }

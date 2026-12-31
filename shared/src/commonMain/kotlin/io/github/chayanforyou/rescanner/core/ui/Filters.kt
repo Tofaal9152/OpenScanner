@@ -23,17 +23,17 @@ import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
 
 /**
- * The filters in the order they are offered. Those without a [filter] are not built yet.
+ * The filters in the order they are offered.
  * The zero-width spaces mark where a word too wide for its tile may break.
  */
-internal enum class FilterChoice(val label: String, val icon: ImageVector, val filter: ScanFilter?) {
+internal enum class FilterChoice(val label: String, val icon: ImageVector, val filter: ScanFilter) {
     Original("Original", ToolIcons.FilterOriginal, ScanFilter.Original),
     Lighten("Lighten", ToolIcons.FilterLighten, ScanFilter.Lighten),
     Enhance("Enhance", ToolIcons.FilterEnhance, ScanFilter.Magic),
-    MagicPro("Magic Pro", ToolIcons.FilterMagicPro, null),
-    NoWatermark("No Water\u200Bmark", ToolIcons.FilterNoWatermark, null),
+    MagicPro("Magic Pro", ToolIcons.FilterMagicPro, ScanFilter.MagicPro),
+    NoWatermark("No Water\u200Bmark", ToolIcons.FilterNoWatermark, ScanFilter.NoWatermark),
     NoShadow("No Shadow", ToolIcons.FilterNoShadow, ScanFilter.NoShadow),
-    NoHandwriting("No Hand\u200Bwriting", ToolIcons.FilterNoHandwriting, null),
+    NoHandwriting("No Hand\u200Bwriting", ToolIcons.FilterNoHandwriting, ScanFilter.NoHandwriting),
     BlackWhite("B&W", ToolIcons.FilterBlackWhite, ScanFilter.BlackWhite),
     Eco("Eco", ToolIcons.FilterEco, ScanFilter.Eco),
     Grayscale("Grayscale", ToolIcons.FilterGrayscale, ScanFilter.Grayscale),

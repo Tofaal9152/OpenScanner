@@ -78,7 +78,6 @@ import io.github.chayanforyou.rescanner.core.ui.ToolButton
 import io.github.chayanforyou.rescanner.core.ui.ToolSheet
 import io.github.chayanforyou.rescanner.core.ui.choice
 import io.github.chayanforyou.rescanner.core.ui.fadingSides
-import io.github.chayanforyou.rescanner.core.ui.rememberImagePicker
 import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.rescanner.core.ui.toneFilter
 import io.github.chayanforyou.rescanner.domain.model.Page
@@ -92,6 +91,7 @@ fun EnhanceScreen(
     afterImport: Boolean,
     fromCamera: Boolean,
     onAdd: () -> Unit,
+    onImportImages: () -> Unit,
     onRetake: (pageId: String) -> Unit,
     onCrop: (pageId: String) -> Unit,
     onSaved: () -> Unit,
@@ -156,10 +156,9 @@ fun EnhanceScreen(
                         state, showIcons = fromCamera, Modifier.padding(top = if (afterImport) 10.dp else 22.dp, bottom = Space.l),
                         onChoose = { send(EnhanceEvent.FilterChosen(it)) },
                         onAdjust = { adjustingTone = !adjustingTone },
-                        onUnavailable = announceUnavailable,
                     )
                     if (afterImport) {
-                        ImportTools(state, send, announceUnavailable, onRetake.takeIf { fromCamera }, onCrop, onManagePages = { managingPages = true })
+                        ImportTools(state, send, announceUnavailable, onImportImages, onRetake.takeIf { fromCamera }, onCrop, onManagePages = { managingPages = true })
                     } else {
                         SheetTitleBar("Filter", onBack, { send(EnhanceEvent.Save) }, acceptEnabled = item != null)
                     }
@@ -252,11 +251,11 @@ private fun ImportTools(
     state: EnhanceState,
     send: (EnhanceEvent) -> Unit,
     announceUnavailable: (String) -> Unit,
+    onImportImages: () -> Unit,
     onRetake: ((pageId: String) -> Unit)?,
     onCrop: (pageId: String) -> Unit,
     onManagePages: () -> Unit,
 ) {
-    val pickImages = rememberImagePicker { send(EnhanceEvent.ImagesPicked(it)) }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     val scroll = rememberScrollState()
     Row(Modifier.fillMaxWidth().height(67.dp).padding(start = Space.m, end = Space.l)) {
@@ -264,7 +263,7 @@ private fun ImportTools(
             val slot = Modifier.width(68.dp)
             val hasPage = state.item != null
             if (onRetake == null) {
-                ToolButton(RsIcons.Images, "Import", pickImages, slot)
+                ToolButton(RsIcons.Images, "Import", onImportImages, slot)
             } else {
                 ToolButton(RsIcons.Retake, "Retake", { state.item?.let { onRetake(it.page.id) } }, slot, hasPage)
             }
@@ -289,7 +288,6 @@ private fun FilterStrip(
     modifier: Modifier,
     onChoose: (ScanFilter) -> Unit,
     onAdjust: () -> Unit,
-    onUnavailable: (toolName: String) -> Unit,
 ) {
     val item = state.item
     val list = rememberLazyListState()
@@ -302,18 +300,12 @@ private fun FilterStrip(
     ) {
         items(FilterChoice.entries, key = { it.name }) { choice ->
             val filter = choice.filter
-            val chosen = filter != null && filter == item?.look?.filter
-            val onClick = {
-                when {
-                    filter == null -> onUnavailable(choice.label)
-                    chosen -> onAdjust()
-                    else -> onChoose(filter)
-                }
-            }
+            val chosen = filter == item?.look?.filter
+            val onClick = { if (chosen) onAdjust() else onChoose(filter) }
             if (showIcons) {
                 FilterIconTile(choice, chosen, onClick)
             } else {
-                val thumbnail = item?.let { state.thumbnails[PreviewKey(it.page.id, filter ?: ScanFilter.Original)] }
+                val thumbnail = item?.let { state.thumbnails[PreviewKey(it.page.id, filter)] }
                 FilterTile(choice.label, thumbnail, chosen, onClick)
             }
         }

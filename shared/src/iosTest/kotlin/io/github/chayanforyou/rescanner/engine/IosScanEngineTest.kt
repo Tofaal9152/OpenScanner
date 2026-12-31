@@ -169,7 +169,7 @@ class IosScanEngineTest {
     @Test
     fun solidAreasStaySolidExceptInEco() = runTest {
         val source = scene("solid", .3, frontal, block = true)
-        for (filter in listOf(ScanFilter.Magic, ScanFilter.NoShadow, ScanFilter.Grayscale, ScanFilter.BlackWhite, ScanFilter.Eco)) {
+        for (filter in listOf(ScanFilter.Magic, ScanFilter.MagicPro, ScanFilter.NoShadow, ScanFilter.Grayscale, ScanFilter.BlackWhite, ScanFilter.Eco)) {
             val out = path("solid_${filter.name}.jpg")
             engine.render(source, out, PageEdits(quad(frontal), filter = filter))
             val middle = red(out, .5, .75)

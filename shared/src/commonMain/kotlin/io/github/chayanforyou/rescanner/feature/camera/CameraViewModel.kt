@@ -53,7 +53,7 @@ sealed interface CameraEvent {
     data object BatchFinished : CameraEvent
     data object BatchDiscarded : CameraEvent
     data class ImagesPicked(val uris: List<String>) : CameraEvent
-    data class ImportAdvanced(val done: Int) : CameraEvent
+    data class ImportAdvanced(val progress: ImportProgress) : CameraEvent
     data object ImportFailed : CameraEvent
 }
 
@@ -78,7 +78,7 @@ internal fun reduceCamera(state: CameraState, event: CameraEvent): CameraState =
     CameraEvent.BatchFinished -> state.copy(importing = ImportProgress(0, state.photos.size))
     CameraEvent.BatchDiscarded -> state.copy(photos = emptyList())
     is CameraEvent.ImagesPicked -> state.copy(importing = ImportProgress(0, event.uris.size))
-    is CameraEvent.ImportAdvanced -> state.copy(importing = state.importing?.copy(done = event.done))
+    is CameraEvent.ImportAdvanced -> state.copy(importing = event.progress)
     CameraEvent.ImportFailed -> state.copy(importing = null, photos = emptyList())
     is CameraEvent.SettingsChanged -> state
 }
@@ -147,8 +147,8 @@ class CameraViewModel(
 
     private fun import(sources: List<String>) {
         viewModelScope.launch {
-            val result = importImages(sources, target.documentId, target.folderId) { send(CameraEvent.ImportAdvanced(it)) }
-            if (result.failed > 0) emit(CameraEffect.Message(importFailure(result.failed, sources.size)))
+            val result = importImages(sources, target.documentId, target.folderId) { done, total -> send(CameraEvent.ImportAdvanced(ImportProgress(done, total))) }
+            if (result.failed > 0) emit(CameraEffect.Message(importFailure(result.failed, result.total)))
             val documentId = result.documentId
             if (documentId != null && result.pageIds.isNotEmpty()) {
                 target.replacesPage?.let { replacePage(documentId, it, result.pageIds) }

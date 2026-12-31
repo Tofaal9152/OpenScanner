@@ -2,17 +2,17 @@
 
 Offline document scanner for Android and iOS. Kotlin Multiplatform, Compose Multiplatform, OpenCV.
 No account, no ads, no network access: the Android app does not request the `INTERNET` permission.
-The only permission it asks for is the camera.
+It asks for two permissions: the camera, and photos when you import from the gallery.
 
 ## Status
 
 | Area | Android | iOS |
 |---|---|---|
-| Import from gallery, crop, filters, page editing, PDF/JPEG export | Works | Works |
+| Import photos and PDF files, crop, filters, page editing, PDF/JPEG export | Works | Works |
 | Documents, folders, tags, search, sort, settings | Works | Works |
 | Camera: live page outline, auto capture, flash, grid, single and batch capture | Works | Built, not yet tried on a real iPhone (the Simulator has no camera) |
-| ID card, book, QR, OCR, Magic Pro, No Watermark, No Handwriting | Not built yet | Not built yet |
-| Import Files, PDF Tools, To Word, Sign, Smart Erase, Edit Text, Details | Button only | Button only |
+| ID card, book, QR, OCR | Not built yet | Not built yet |
+| PDF Tools, To Word, Sign, Smart Erase, Edit Text, Details | Button only | Button only |
 
 ## Engine
 
@@ -24,9 +24,12 @@ and adds no watermark or size limit beyond the import cap of 4608 px on the long
   corner angles, outline fit and area. If nothing scores well enough, the whole photo is used.
 - **Flattening:** perspective warp. The page's real proportions are derived from the perspective, assuming a typical
   phone focal length. Heavily cropped photos break that assumption and can come out slightly too wide or narrow.
-- **Filters:** Original, Lighten, Enhance, No Shadow, B&W, Eco, Grayscale, Invert. Names, order and look follow
-  CamScanner 7.31.5. Their constants were fitted to its on-screen output for drawn pages and 14 real photos.
-  As in CamScanner, Enhance and B&W follow slow changes in light but keep hard shadows; No Shadow and Eco remove them.
+- **Filters:** Original, Lighten, Enhance, Magic Pro, No Watermark, No Shadow, No Handwriting, B&W, Eco, Grayscale,
+  Invert. Names, order and look follow CamScanner 7.31.5. Lighten, B&W, Grayscale and Invert were fitted to its
+  on-screen output for drawn pages and 14 real photos, the others to drawn pages only.
+  B&W keeps hard shadows, as in CamScanner; Enhance, Magic Pro, No Shadow and Eco remove them.
+  CamScanner makes Magic Pro, No Watermark and No Handwriting on its servers. Ours run on the phone, so they differ:
+  No Handwriting removes coloured ink only and leaves black handwriting, and it can thin print that a pen crosses.
   Known gap: very dark coloured paper is whitened more than in CamScanner.
 - **Not handled:** curved pages. Detection is weakest when paper and background have nearly the same colour.
 

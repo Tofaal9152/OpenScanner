@@ -38,7 +38,6 @@ import io.github.chayanforyou.rescanner.core.ui.Palette
 import io.github.chayanforyou.rescanner.core.ui.ReScannerTheme
 import io.github.chayanforyou.rescanner.core.ui.RsButton
 import io.github.chayanforyou.rescanner.core.ui.Space
-import io.github.chayanforyou.rescanner.core.ui.rememberImagePicker
 import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import kotlinx.coroutines.launch
 
@@ -51,6 +50,8 @@ internal enum class CameraMenu { Flash, Filter, Settings }
 @Composable
 fun CameraScreen(
     viewModel: CameraViewModel,
+    onImportImages: () -> Unit,
+    onImportFiles: () -> Unit,
     onReviewPages: (documentId: String, pageIds: List<String>) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -58,7 +59,6 @@ fun CameraScreen(
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
     val announceUnavailable = rememberUnavailableNotice(snackbar)
-    val pickImages = rememberImagePicker { send(CameraEvent.ImagesPicked(it)) }
     val access = rememberCameraAccess()
     var camera by remember { mutableStateOf<PhotoCamera?>(null) }
     var cameraMissing by remember { mutableStateOf(false) }
@@ -112,7 +112,7 @@ fun CameraScreen(
                                 ViewfinderOverlay(state.tracker, state.settings.cameraGrid, state.capturing, photoArea)
                             }
                             cameraMissing -> EmptyState("No camera found", "You can still import photos from your library.") {
-                                RsButton("Import photos", pickImages)
+                                RsButton("Import photos", onImportImages)
                             }
                             access.refused -> EmptyState(
                                 "Camera access is off",
@@ -131,7 +131,7 @@ fun CameraScreen(
                                 Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = Space.s),
                             )
                         }
-                        CameraMenus(menu, state, send, announceUnavailable) { menu = null }
+                        CameraMenus(menu, state, send) { menu = null }
                     }
                     ShutterPanel(
                         state,
@@ -140,7 +140,8 @@ fun CameraScreen(
                             onShutter = viewModel::pressShutter,
                             onDiscardBatch = { afterDiscard = viewModel::discardBatch },
                             onFinishBatch = { send(CameraEvent.BatchFinished) },
-                            onImportImages = pickImages,
+                            onImportImages = onImportImages,
+                            onImportFiles = onImportFiles,
                             onUnavailable = announceUnavailable,
                         ),
                         Modifier.height(panelHeight),
