@@ -2,11 +2,14 @@ package io.github.chayanforyou.rescanner.feature.viewer
 
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.importFailure
 import io.github.chayanforyou.rescanner.domain.engine.ScanEngineException
 import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.usecase.EditPage
+import io.github.chayanforyou.rescanner.domain.usecase.PageImports
+import io.github.chayanforyou.rescanner.domain.usecase.WaitingPage
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -15,12 +18,14 @@ data class ViewerState(
     val loaded: Boolean = false,
     val document: Document? = null,
     val pages: List<Page> = emptyList(),
+    val waiting: List<WaitingPage> = emptyList(),
     val busy: String? = null,
 )
 
 sealed interface ViewerEvent {
     data class DocumentLoaded(val document: Document?) : ViewerEvent
     data class PagesLoaded(val pages: List<Page>) : ViewerEvent
+    data class ImportAdvanced(val pages: List<Page>, val waiting: List<WaitingPage>) : ViewerEvent
     data class Rename(val title: String) : ViewerEvent
     data class TagsChanged(val tags: List<String>) : ViewerEvent
     data object DeleteDocument : ViewerEvent
@@ -39,7 +44,8 @@ sealed interface ViewerEffect {
 
 internal fun reduceViewer(state: ViewerState, event: ViewerEvent): ViewerState = when (event) {
     is ViewerEvent.DocumentLoaded -> state.copy(document = event.document, loaded = true)
-    is ViewerEvent.PagesLoaded -> state.copy(pages = event.pages)
+    is ViewerEvent.PagesLoaded -> state.withPages(event.pages, state.waiting)
+    is ViewerEvent.ImportAdvanced -> state.withPages(event.pages, event.waiting)
     is ViewerEvent.PageDragged -> {
         val from = state.pages.indexOfFirst { it.id == event.pageId }
         val to = state.pages.indexOfFirst { it.id == event.ontoPageId }
@@ -52,10 +58,17 @@ internal fun reduceViewer(state: ViewerState, event: ViewerEvent): ViewerState =
     is ViewerEvent.DeletePage, ViewerEvent.SavingPageFailed -> state
 }
 
+/** A page can be stored a moment before it stops waiting, and must not show twice. */
+private fun ViewerState.withPages(pages: List<Page>, waiting: List<WaitingPage>): ViewerState {
+    val stored = pages.mapTo(mutableSetOf()) { it.id }
+    return copy(pages = pages, waiting = waiting.filter { it.id !in stored })
+}
+
 class ViewerViewModel(
     private val documentId: String,
     private val documents: DocumentRepository,
     private val editPage: EditPage,
+    private val pageImports: PageImports,
 ) : MviViewModel<ViewerState, ViewerEvent, ViewerEffect>(ViewerState(), ::reduceViewer) {
     init {
         documents.observeDocument(documentId).onEach {
@@ -63,6 +76,13 @@ class ViewerViewModel(
             if (it == null) emit(ViewerEffect.DocumentGone)
         }.launchIn(viewModelScope)
         documents.observePages(documentId).onEach { send(ViewerEvent.PagesLoaded(it)) }.launchIn(viewModelScope)
+        pageImports.observe(documentId).onEach { import ->
+            send(ViewerEvent.ImportAdvanced(documents.pages(documentId), import?.waiting.orEmpty()))
+            import?.failure?.let {
+                pageImports.forget(documentId)
+                emit(ViewerEffect.Message(importFailure(it.failed, it.total)))
+            }
+        }.launchIn(viewModelScope)
     }
 
     override fun handle(event: ViewerEvent) {
@@ -83,11 +103,13 @@ class ViewerViewModel(
             }
             is ViewerEvent.DeletePage -> launch {
                 // An empty document has nothing to show or export, so the last page takes it along.
-                if (current.pages.size <= 1) documents.delete(setOf(documentId)) else documents.deletePage(event.pageId)
+                if (current.pages.size + current.waiting.size <= 1) documents.delete(setOf(documentId)) else documents.deletePage(event.pageId)
             }
             else -> Unit
         }
     }
+
+    override fun onCleared() = pageImports.discardIfEmpty(documentId)
 
     private suspend fun saveOrder(orderedIds: List<String>) {
         // A page lifted and put back must not mark the document as changed.

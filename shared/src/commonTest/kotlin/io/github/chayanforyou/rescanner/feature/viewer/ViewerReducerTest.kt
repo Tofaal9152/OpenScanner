@@ -2,6 +2,7 @@ package io.github.chayanforyou.rescanner.feature.viewer
 
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
+import io.github.chayanforyou.rescanner.domain.usecase.WaitingPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -19,4 +20,12 @@ class ViewerReducerTest {
 
     @Test
     fun unknownPageChangesNothing() = assertEquals(listOf("1", "2", "3"), drag("9", "1"))
+
+    @Test
+    fun aStoredPageStopsWaiting() {
+        val importing = reduceViewer(ViewerState(), ViewerEvent.ImportAdvanced(emptyList(), listOf("1", "2").map { WaitingPage(it, "") }))
+        val stored = reduceViewer(importing, ViewerEvent.PagesLoaded(listOf(page("1"))))
+        assertEquals(listOf("1"), stored.pages.map { it.id })
+        assertEquals(listOf("2"), stored.waiting.map { it.id })
+    }
 }

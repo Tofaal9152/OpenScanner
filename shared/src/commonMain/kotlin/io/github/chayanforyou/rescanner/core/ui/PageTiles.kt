@@ -38,10 +38,14 @@ import io.github.chayanforyou.rescanner.domain.model.Page
 const val PAGE_TILE_RATIO = 160f / 228f
 
 @Composable
-fun PageTile(page: Page, index: Int, scale: ContentScale = ContentScale.Fit, overlay: @Composable BoxScope.() -> Unit = {}) {
+fun PageTile(page: Page, index: Int, scale: ContentScale = ContentScale.Fit, overlay: @Composable BoxScope.() -> Unit = {}) =
+    PageTile(page.thumbnailPath, index, scale, overlay)
+
+@Composable
+fun PageTile(path: String?, index: Int, scale: ContentScale = ContentScale.Fit, overlay: @Composable BoxScope.() -> Unit = {}) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().aspectRatio(PAGE_TILE_RATIO)) {
-            PageSheet(page.thumbnailPath, "Page ${index + 1}", Modifier.matchParentSize(), scale)
+            PageSheet(path, "Page ${index + 1}", Modifier.matchParentSize(), scale)
             overlay()
         }
         Text(

@@ -7,10 +7,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -19,6 +24,7 @@ import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import io.github.chayanforyou.rescanner.core.ui.ReScannerTheme
 import io.github.chayanforyou.rescanner.core.ui.addPhotoLibrary
+import io.github.chayanforyou.rescanner.domain.usecase.PageImports
 import io.github.chayanforyou.rescanner.feature.camera.CameraEvent
 import io.github.chayanforyou.rescanner.feature.camera.CameraScreen
 import io.github.chayanforyou.rescanner.feature.camera.CameraViewModel
@@ -37,7 +43,9 @@ import io.github.chayanforyou.rescanner.feature.settings.SettingsScreen
 import io.github.chayanforyou.rescanner.feature.viewer.DocumentScreen
 import io.github.chayanforyou.rescanner.feature.viewer.PageEditScreen
 import io.github.chayanforyou.rescanner.feature.viewer.PageScreen
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -57,7 +65,9 @@ private data class CameraRoute(
     val replacesPage: String? = null,
     /** The screen below keeps the pages it shows and only gets the new ones. */
     val returnsPages: Boolean = false,
-)
+) {
+    val makesDocument: Boolean get() = intoDocument == null && !returnsPages
+}
 
 @Serializable
 private data object SelectPhotoRoute
@@ -72,7 +82,7 @@ private data class CropRoute(val pageId: String, val afterImport: Boolean = fals
 private data class EnhanceRoute(val documentId: String, val pageIds: List<String>, val afterImport: Boolean, val fromCamera: Boolean = false)
 
 @Serializable
-private data class DocumentRoute(val documentId: String)
+private data class DocumentRoute(val documentId: String, val asGrid: Boolean = false)
 
 @Serializable
 private data class PageRoute(val documentId: String, val index: Int)
@@ -111,9 +121,37 @@ fun App() {
             if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack()
         }
 
+        val pageImports = koinInject<PageImports>()
+        val scope = rememberCoroutineScope()
+        var opening by remember { mutableStateOf(false) }
+
+        fun openImport(files: List<String>, folderId: String?, closesCamera: Boolean) {
+            if (opening) return
+            opening = true
+            scope.launch {
+                try {
+                    val documentId = pageImports.start(files, folderId)
+                    nav.popBackStack()
+                    if (closesCamera) nav.popBackStack()
+                    nav.navigate(DocumentRoute(documentId, asGrid = true))
+                } finally {
+                    opening = false
+                }
+            }
+        }
+
+        /** Several files for a new document open as its page grid at once; the screen below handles all else. */
         fun returnFiles(entry: NavBackStackEntry, files: List<String>) {
-            nav.previousBackStackEntry?.savedStateHandle?.set(PICKED_FILES, files)
-            back(entry)
+            val below = nav.previousBackStackEntry ?: return
+            val folder = if (below.destination.hasRoute<FolderRoute>()) below.toRoute<FolderRoute>() else null
+            val camera = if (below.destination.hasRoute<CameraRoute>()) below.toRoute<CameraRoute>() else null
+            val forNewDocument = folder != null || camera?.makesDocument == true || below.destination.hasRoute<HomeRoute>()
+            if (files.size > 1 && forNewDocument) {
+                openImport(files, folder?.folderId ?: camera?.folderId, closesCamera = camera != null)
+            } else {
+                below.savedStateHandle[PICKED_FILES] = files
+                back(entry)
+            }
         }
 
         fun NavBackStackEntry.importImages() = once { nav.navigate(SelectPhotoRoute) }
@@ -217,9 +255,10 @@ fun App() {
                 )
             }
             composable<DocumentRoute> { entry ->
-                val documentId = entry.toRoute<DocumentRoute>().documentId
+                val (documentId, asGrid) = entry.toRoute<DocumentRoute>()
                 DocumentScreen(
                     koinViewModel { parametersOf(documentId) },
+                    startsAsGrid = asGrid,
                     onOpenPage = { entry.once { nav.navigate(PageRoute(documentId, it)) } },
                     onEdit = { entry.once { nav.navigate(PageEditRoute(documentId, index = 0)) } },
                     onAddPages = { entry.once { nav.navigate(CameraRoute(intoDocument = documentId)) } },

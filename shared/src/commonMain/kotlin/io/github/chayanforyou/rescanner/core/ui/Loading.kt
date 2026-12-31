@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,12 +41,17 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 
 private const val DOTS = 14
 private const val DOT_MILLIS = 100
+private const val PETALS = 8
+private const val PETAL_TURN_MILLIS = 2400
 private const val LOADER_DELAY_MILLIS = 500L
 private const val PAGE_DIM = 0.39f
 
@@ -63,6 +69,38 @@ fun DotSpinner(modifier: Modifier = Modifier) {
                 drawRoundRect(
                     color, Offset(center.x - dot.width / 2, 0f), dot, CornerRadius(dot.width / 2),
                     alpha = (1f - (age - 4).coerceAtLeast(0) / (DOTS - 4f)).coerceIn(0.2f, 1f),
+                )
+            }
+        }
+    }
+}
+
+/** Covers a page that is still being imported with its unprocessed photo. */
+@Composable
+fun BoxScope.ImportingPage(source: String) {
+    Box(Modifier.matchParentSize().clip(MaterialTheme.shapes.extraSmall), contentAlignment = Alignment.Center) {
+        AsyncImage(source, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+        Box(Modifier.fillMaxSize().background(Palette.Black.copy(alpha = 0.5f)))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            PetalSpinner()
+            Text(
+                "Processing images…\nPlease do NOT quit the app", Modifier.padding(top = 9.dp),
+                color = Palette.White.copy(alpha = 0.87f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PetalSpinner() {
+    val turn by rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(PETAL_TURN_MILLIS, easing = LinearEasing)))
+    Canvas(Modifier.size(30.dp)) {
+        val petal = Size(4.8.dp.toPx(), 9.4.dp.toPx())
+        repeat(PETALS) { index ->
+            rotate(turn - index * 360f / PETALS) {
+                drawRoundRect(
+                    Palette.White, Offset(center.x - petal.width / 2, 0f), petal, CornerRadius(petal.width / 2),
+                    alpha = 0.9f - 0.8f * index / (PETALS - 1),
                 )
             }
         }

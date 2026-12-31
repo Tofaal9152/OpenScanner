@@ -48,7 +48,7 @@ object RsIcons {
     val Previous by icon(filled = "M15 9v6a.8.8 0 0 1-1.2.7L8.9 12.7a.8.8 0 0 1 0-1.4L13.8 8.3A.8.8 0 0 1 15 9z")
     val Tone by icon("M4.5 12h3.5M16 12h3.5", filled = "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z")
     val More by icon(filled = "M12 4a1.7 1.7 0 1 0 0 3.4A1.7 1.7 0 0 0 12 4zM12 10.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zM12 16.6a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z")
-    val PageList by icon("M4 4v16M20 4v16M4 12h16")
+    val PageList by icon("M5.2 5v6.8a1 1 0 0 0 1 1h11.6a1 1 0 0 0 1-1V5M5.2 19v-2.8a1 1 0 0 1 1-1h11.6a1 1 0 0 1 1 1V19", lineWidth = 1.5f)
     val Pages by icon("M3.7 4h12.3v17H3.7zM16 5.5h4.3v14H16")
     val OpenList by icon(filled = "M4 3.5h16a1.6 1.6 0 0 1 1.4 2.4l-7.9 13.7a1.7 1.7 0 0 1-3 0L2.6 5.9A1.6 1.6 0 0 1 4 3.5z")
     val Next by icon(filled = "M9 9v6a.8.8 0 0 0 1.2.7l4.9-3a.8.8 0 0 0 0-1.4L10.2 8.3A.8.8 0 0 0 9 9z")

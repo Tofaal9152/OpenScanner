@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.rescanner.core.ui.BusyOverlay
 import io.github.chayanforyou.rescanner.core.ui.ConfirmDialog
+import io.github.chayanforyou.rescanner.core.ui.ImportingPage
 import io.github.chayanforyou.rescanner.core.ui.PAGE_TILE_RATIO
 import io.github.chayanforyou.rescanner.core.ui.PageChip
 import io.github.chayanforyou.rescanner.core.ui.PageSheet
@@ -64,6 +65,7 @@ import io.github.chayanforyou.rescanner.core.ui.ToolButton
 import io.github.chayanforyou.rescanner.core.ui.dashes
 import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.rescanner.domain.model.Page
+import io.github.chayanforyou.rescanner.domain.usecase.WaitingPage
 
 private enum class PageLayout(val columns: Int) { List(1), Grid(2) }
 
@@ -72,6 +74,7 @@ private enum class DocumentDialog { Rename, Tags, Delete }
 @Composable
 fun DocumentScreen(
     viewModel: ViewerViewModel,
+    startsAsGrid: Boolean,
     onOpenPage: (index: Int) -> Unit,
     onEdit: () -> Unit,
     onAddPages: () -> Unit,
@@ -82,7 +85,7 @@ fun DocumentScreen(
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
     val announceUnavailable = rememberUnavailableNotice(snackbar)
-    var layout by rememberSaveable { mutableStateOf(PageLayout.List) }
+    var layout by rememberSaveable { mutableStateOf(if (startsAsGrid) PageLayout.Grid else PageLayout.List) }
     var dialog by remember { mutableStateOf<DocumentDialog?>(null) }
     ViewerEffects(viewModel, snackbar, onDocumentGone = onBack)
 
@@ -112,7 +115,7 @@ fun DocumentScreen(
             }
         },
     ) { padding ->
-        PageGrid(state.pages, layout, send, onOpenPage, onAddPages, Modifier.padding(padding))
+        PageGrid(state.pages, state.waiting, layout, send, onOpenPage, onAddPages, Modifier.padding(padding))
     }
 
     state.busy?.let { BusyOverlay(it) }
@@ -132,6 +135,7 @@ fun DocumentScreen(
 @Composable
 private fun PageGrid(
     pages: List<Page>,
+    waiting: List<WaitingPage>,
     layout: PageLayout,
     send: (ViewerEvent) -> Unit,
     onOpen: (Int) -> Unit,
@@ -155,8 +159,16 @@ private fun PageGrid(
                 clickLabel = "Open page",
                 onClick = { onOpen(index) },
             ) {
-                if (layout == PageLayout.List) PageInList(page, index, pages.size) else PageTile(page, index, ContentScale.Crop)
+                if (layout == PageLayout.List) PageInList(page, index, pages.size + waiting.size) else PageTile(page, index, ContentScale.Crop)
             }
+        }
+        itemsIndexed(waiting, key = { _, page -> page.id }) { index, page ->
+            if (layout == PageLayout.List) {
+                Box(Modifier.fillMaxWidth().aspectRatio(PAGE_TILE_RATIO)) {
+                    PageSheet(null, null, Modifier.fillMaxSize())
+                    ImportingPage(page.source)
+                }
+            } else PageTile(path = null, pages.size + index) { ImportingPage(page.source) }
         }
         // Shown alone first, this tile would keep its place and leave the list scrolled past the pages.
         if (pages.isNotEmpty()) item(key = "add") { AddPagesTile(layout, onAddPages) }
