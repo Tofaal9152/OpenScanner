@@ -68,6 +68,9 @@ internal const val PDF_PAGE_SIDE = 2900
 data class SourcePage(val uri: String, val isPhoto: Boolean)
 
 interface ImageImporter {
+    /** The file name without its ending, or null when the source is not a PDF. */
+    suspend fun pdfTitle(sourceUri: String): String?
+
     /** A PDF gives one entry per page and may be copied to [workingCopy], which must stay until they are imported. */
     suspend fun pagesOf(sourceUri: String, workingCopy: String): List<SourcePage>
 

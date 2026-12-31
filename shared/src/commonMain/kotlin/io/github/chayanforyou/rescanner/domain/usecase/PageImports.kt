@@ -2,6 +2,7 @@ package io.github.chayanforyou.rescanner.domain.usecase
 
 import io.github.chayanforyou.rescanner.domain.repository.AppClock
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
+import io.github.chayanforyou.rescanner.domain.repository.ImageImporter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -19,10 +20,13 @@ import kotlinx.coroutines.launch
 /** [failure] is set once an import that lost some pages has ended. */
 data class PageImport(val job: Job, val waiting: List<WaitingPage>, val failure: ImportResult? = null)
 
-/** Imports several images into a new document that can be opened, and left, while they are still coming in. */
+data class OpenedImport(val documentId: String, val asGrid: Boolean)
+
+/** Imports several images or a PDF into a new document that can be opened, and left, while they are still coming in. */
 class PageImports(
     private val documents: DocumentRepository,
     private val importImages: ImportImages,
+    private val importer: ImageImporter,
     private val clock: AppClock,
     dispatcher: CoroutineDispatcher,
 ) {
@@ -33,14 +37,15 @@ class PageImports(
 
     fun forget(documentId: String) = imports.update { it - documentId }
 
-    /** Returns the id of the new document. */
-    suspend fun start(sources: List<String>, folderId: String?): String {
-        val documentId = documents.createDocument(clock.newDocumentTitle(), folderId)
+    /** Returns null for a single photo, which is reviewed before it becomes a document. */
+    suspend fun start(sources: List<String>, folderId: String?): OpenedImport? {
+        val pdfTitle = sources.singleOrNull()?.let { importer.pdfTitle(it) ?: return null }
+        val documentId = documents.createDocument(pdfTitle?.ifBlank { null } ?: clock.newDocumentTitle(), folderId)
         val job = scope.launch(start = CoroutineStart.LAZY) { import(sources, documentId) }
         imports.update { it + (documentId to PageImport(job, sources.mapIndexed { index, source -> WaitingPage("$index", source) })) }
         job.start()
         scope.launch { stopWhenDeleted(documentId, job) }
-        return documentId
+        return OpenedImport(documentId, asGrid = pdfTitle == null)
     }
 
     /** Called when a document is left. One that got no page from its import has nothing to show later. */

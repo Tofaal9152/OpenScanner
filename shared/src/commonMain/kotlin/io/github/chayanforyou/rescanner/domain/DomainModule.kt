@@ -16,5 +16,5 @@ val domainModule = module {
     factory { RenderPreview(get(), get()) }
     factory { ExportDocument(get(), get(), get()) }
     factory { ImportImages(get(), get(), get(), get(), get(), get(), get(), get()) }
-    single { PageImports(get(), get(), get(), get()) }
+    single { PageImports(get(), get(), get(), get(), get()) }
 }

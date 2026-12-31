@@ -125,33 +125,33 @@ fun App() {
         val scope = rememberCoroutineScope()
         var opening by remember { mutableStateOf(false) }
 
-        fun openImport(files: List<String>, folderId: String?, closesCamera: Boolean) {
+        fun openImport(files: List<String>, folderId: String?, closesCamera: Boolean, onSinglePhoto: () -> Unit) {
             if (opening) return
             opening = true
             scope.launch {
                 try {
-                    val documentId = pageImports.start(files, folderId)
+                    val import = pageImports.start(files, folderId) ?: return@launch onSinglePhoto()
                     nav.popBackStack()
                     if (closesCamera) nav.popBackStack()
-                    nav.navigate(DocumentRoute(documentId, asGrid = true))
+                    nav.navigate(DocumentRoute(import.documentId, import.asGrid))
                 } finally {
                     opening = false
                 }
             }
         }
 
-        /** Several files for a new document open as its page grid at once; the screen below handles all else. */
+        /** Several files or a PDF for a new document open as its pages at once; the screen below handles all else. */
         fun returnFiles(entry: NavBackStackEntry, files: List<String>) {
             val below = nav.previousBackStackEntry ?: return
             val folder = if (below.destination.hasRoute<FolderRoute>()) below.toRoute<FolderRoute>() else null
             val camera = if (below.destination.hasRoute<CameraRoute>()) below.toRoute<CameraRoute>() else null
             val forNewDocument = folder != null || camera?.makesDocument == true || below.destination.hasRoute<HomeRoute>()
-            if (files.size > 1 && forNewDocument) {
-                openImport(files, folder?.folderId ?: camera?.folderId, closesCamera = camera != null)
-            } else {
+            fun handDown() {
                 below.savedStateHandle[PICKED_FILES] = files
                 back(entry)
             }
+            if (forNewDocument) openImport(files, folder?.folderId ?: camera?.folderId, closesCamera = camera != null, onSinglePhoto = ::handDown)
+            else handDown()
         }
 
         fun NavBackStackEntry.importImages() = once { nav.navigate(SelectPhotoRoute) }

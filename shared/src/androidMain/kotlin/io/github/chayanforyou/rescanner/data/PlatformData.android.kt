@@ -12,6 +12,7 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.exifinterface.media.ExifInterface
@@ -48,6 +49,17 @@ actual val platformDataModule: Module = module {
 
 internal class AndroidImageImporter(context: Context, private val io: CoroutineDispatcher) : ImageImporter {
     private val resolver: ContentResolver = context.contentResolver
+
+    override suspend fun pdfTitle(sourceUri: String): String? = withContext(io) {
+        val uri = Uri.parse(sourceUri)
+        val name = try {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        } catch (_: RuntimeException) {
+            null  // The app that owns the file decides what this throws.
+        }.orEmpty()
+        val isPdf = resolver.getType(uri) == "application/pdf" || name.endsWith(".pdf", ignoreCase = true)
+        if (isPdf) name.substringBeforeLast('.') else null
+    }
 
     override suspend fun pagesOf(sourceUri: String, workingCopy: String): List<SourcePage> = withContext(io) {
         val uri = Uri.parse(sourceUri)

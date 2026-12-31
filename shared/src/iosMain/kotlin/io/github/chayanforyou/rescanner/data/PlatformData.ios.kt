@@ -54,8 +54,13 @@ private fun directory(kind: NSSearchPathDirectory): String =
 
 @OptIn(ExperimentalForeignApi::class)
 internal class IosImageImporter(private val io: CoroutineDispatcher) : ImageImporter {
+    override suspend fun pdfTitle(sourceUri: String): String? =
+        pdfUrl(sourceUri)?.lastPathComponent?.substringBeforeLast('.')
+
+    private fun pdfUrl(sourceUri: String): NSURL? = NSURL.URLWithString(sourceUri)?.takeIf { it.pathExtension?.lowercase() == "pdf" }
+
     override suspend fun pagesOf(sourceUri: String, workingCopy: String): List<SourcePage> = withContext(io) {
-        val pdf = NSURL.URLWithString(sourceUri)?.takeIf { it.pathExtension?.lowercase() == "pdf" }?.let { PDFDocument(it) }
+        val pdf = pdfUrl(sourceUri)?.let { PDFDocument(it) }
         if (pdf == null) listOf(SourcePage(sourceUri, isPhoto = true))
         else List(pdf.pageCount.toInt()) { SourcePage("$sourceUri#$PDF_PAGE$it", isPhoto = false) }
     }

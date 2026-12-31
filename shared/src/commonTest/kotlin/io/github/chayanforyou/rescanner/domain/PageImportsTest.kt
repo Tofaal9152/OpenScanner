@@ -17,6 +17,7 @@ import io.github.chayanforyou.rescanner.domain.repository.ImageStore
 import io.github.chayanforyou.rescanner.domain.repository.SettingsRepository
 import io.github.chayanforyou.rescanner.domain.repository.SourcePage
 import io.github.chayanforyou.rescanner.domain.usecase.ImportImages
+import io.github.chayanforyou.rescanner.domain.usecase.OpenedImport
 import io.github.chayanforyou.rescanner.domain.usecase.PageImports
 import io.github.chayanforyou.rescanner.domain.usecase.RenderPage
 import kotlinx.coroutines.delay
@@ -50,13 +51,13 @@ class PageImportsTest {
             override fun newDocumentTitle() = "New"
         }
         val importImages = ImportImages(documents, FakeImporter, FakeImages, FakeEngine, RenderPage(FakeEngine, FakeImages), FakeSettings, ids, clock)
-        return PageImports(documents, importImages, clock, StandardTestDispatcher(testScheduler))
+        return PageImports(documents, importImages, FakeImporter, clock, StandardTestDispatcher(testScheduler))
     }
 
     @Test
     fun pagesStopWaitingOneByOne() = runTest {
         val imports = pageImports()
-        val id = imports.start(listOf("a", "b"), folderId = null)
+        val id = imports.start(listOf("a", "b"), folderId = null)!!.documentId
         assertEquals(listOf("a", "b"), imports.observe(id).first()?.waiting?.map { it.source })
         advanceTimeBy(PAGE_MILLIS)
         runCurrent()
@@ -67,9 +68,18 @@ class PageImportsTest {
     }
 
     @Test
+    fun aPdfOpensAsAListNamedAfterItsFile() = runTest {
+        val opened = pageImports().start(listOf("Contract.pdf"), folderId = null)
+        assertEquals(OpenedImport("document of Contract", asGrid = false), opened)
+    }
+
+    @Test
+    fun aSinglePhotoIsNotOpened() = runTest { assertNull(pageImports().start(listOf("a"), folderId = null)) }
+
+    @Test
     fun leavingDuringAnImportKeepsItsPages() = runTest {
         val imports = pageImports()
-        val id = imports.start(listOf("a", "b"), folderId = null)
+        val id = imports.start(listOf("a", "b"), folderId = null)!!.documentId
         imports.discardIfEmpty(id)
         advanceUntilIdle()
         assertEquals(2, documents.pages(id).size)
@@ -78,7 +88,7 @@ class PageImportsTest {
     @Test
     fun deletingTheDocumentStopsItsImport() = runTest {
         val imports = pageImports()
-        val id = imports.start(listOf("a", "b", "c"), folderId = null)
+        val id = imports.start(listOf("a", "b", "c"), folderId = null)!!.documentId
         advanceTimeBy(PAGE_MILLIS)
         runCurrent()
         documents.delete(setOf(id))
@@ -90,7 +100,7 @@ class PageImportsTest {
     @Test
     fun aDocumentThatGotNoPageGoesWhenItIsLeft() = runTest {
         val imports = pageImports()
-        val id = imports.start(listOf(UNREADABLE, UNREADABLE), folderId = null)
+        val id = imports.start(listOf(UNREADABLE, UNREADABLE), folderId = null)!!.documentId
         advanceUntilIdle()
         assertEquals(2, imports.observe(id).first()?.failure?.failed)
         imports.discardIfEmpty(id)
@@ -108,7 +118,7 @@ private class FakeDocuments : DocumentRepository {
         stored.map { all -> all[id]?.let { Document(id, "New", null, 0, 0, it.size, null, emptyList()) } }
     override fun observePages(documentId: String) = stored.map { it[documentId].orEmpty() }
     override suspend fun pages(documentId: String) = stored.value[documentId].orEmpty()
-    override suspend fun createDocument(title: String, folderId: String?): String = "document".also { stored.value += it to emptyList() }
+    override suspend fun createDocument(title: String, folderId: String?): String = "document of $title".also { stored.value += it to emptyList() }
     override suspend fun delete(ids: Set<String>) { stored.value -= ids }
     override suspend fun appendPage(page: Page) {
         appended++
@@ -127,6 +137,7 @@ private class FakeDocuments : DocumentRepository {
 }
 
 private object FakeImporter : ImageImporter {
+    override suspend fun pdfTitle(sourceUri: String) = if (sourceUri.endsWith(".pdf")) sourceUri.removeSuffix(".pdf") else null
     override suspend fun pagesOf(sourceUri: String, workingCopy: String) = listOf(SourcePage(sourceUri, isPhoto = true))
     override suspend fun import(sourceUri: String, targetPath: String) {
         delay(PAGE_MILLIS)
