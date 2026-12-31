@@ -2,8 +2,9 @@ package io.github.chayanforyou.rescanner.feature.camera
 
 import io.github.chayanforyou.rescanner.domain.engine.CameraFrame
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.readBytes
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.readValue
+import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.AVFoundation.*
 import platform.CoreFoundation.CFRetain
@@ -33,6 +34,7 @@ import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_queue_create
+import platform.posix.memcpy
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -185,7 +187,10 @@ private class FrameReader(private val onFrame: (read: () -> CameraFrame) -> Unit
             try {
                 val rowBytes = CVPixelBufferGetBytesPerRow(image).toInt()
                 val height = CVPixelBufferGetHeight(image).toInt()
-                val pixels = checkNotNull(CVPixelBufferGetBaseAddress(image)).readBytes(rowBytes * height)
+                val source = checkNotNull(CVPixelBufferGetBaseAddress(image))
+                val pixels = ByteArray(rowBytes * height)
+                // readBytes copies one byte at a time, which took over a second per frame on an iPhone 11.
+                pixels.usePinned { memcpy(it.addressOf(0), source, pixels.size.toULong()) }
                 CameraFrame(pixels, CVPixelBufferGetWidth(image).toInt(), height, rowBytes, quarterTurns = 0, blueFirst = true)
             } finally {
                 CVPixelBufferUnlockBaseAddress(image, kCVPixelBufferLock_ReadOnly)
