@@ -1,0 +1,18 @@
+package io.github.chayanforyou.rescanner.domain
+
+import io.github.chayanforyou.rescanner.domain.usecase.EditPage
+import io.github.chayanforyou.rescanner.domain.usecase.ExportDocument
+import io.github.chayanforyou.rescanner.domain.usecase.ImportImages
+import io.github.chayanforyou.rescanner.domain.usecase.RenderPage
+import io.github.chayanforyou.rescanner.domain.usecase.RenderPreview
+import io.github.chayanforyou.rescanner.domain.usecase.ReplacePage
+import org.koin.dsl.module
+
+val domainModule = module {
+    factory { RenderPage(get(), get()) }
+    factory { EditPage(get(), get()) }
+    factory { ReplacePage(get()) }
+    factory { RenderPreview(get(), get()) }
+    factory { ExportDocument(get(), get(), get()) }
+    factory { ImportImages(get(), get(), get(), get(), get(), get(), get(), get()) }
+}

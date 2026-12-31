@@ -1,0 +1,100 @@
+package io.github.chayanforyou.rescanner.feature.viewer
+
+import androidx.lifecycle.viewModelScope
+import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.domain.engine.ScanEngineException
+import io.github.chayanforyou.rescanner.domain.model.Document
+import io.github.chayanforyou.rescanner.domain.model.Page
+import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
+import io.github.chayanforyou.rescanner.domain.usecase.EditPage
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+
+data class ViewerState(
+    val loaded: Boolean = false,
+    val document: Document? = null,
+    val pages: List<Page> = emptyList(),
+    val busy: String? = null,
+)
+
+sealed interface ViewerEvent {
+    data class DocumentLoaded(val document: Document?) : ViewerEvent
+    data class PagesLoaded(val pages: List<Page>) : ViewerEvent
+    data class Rename(val title: String) : ViewerEvent
+    data class TagsChanged(val tags: List<String>) : ViewerEvent
+    data object DeleteDocument : ViewerEvent
+    data class PageDragged(val pageId: String, val ontoPageId: String) : ViewerEvent
+    data object DragEnded : ViewerEvent
+    data class RotatePage(val pageId: String) : ViewerEvent
+    data class DeletePage(val pageId: String) : ViewerEvent
+    data object SavingPageFailed : ViewerEvent
+    data class Busy(val message: String?) : ViewerEvent
+}
+
+sealed interface ViewerEffect {
+    data object DocumentGone : ViewerEffect
+    data class Message(val text: String) : ViewerEffect
+}
+
+internal fun reduceViewer(state: ViewerState, event: ViewerEvent): ViewerState = when (event) {
+    is ViewerEvent.DocumentLoaded -> state.copy(document = event.document, loaded = true)
+    is ViewerEvent.PagesLoaded -> state.copy(pages = event.pages)
+    is ViewerEvent.PageDragged -> {
+        val from = state.pages.indexOfFirst { it.id == event.pageId }
+        val to = state.pages.indexOfFirst { it.id == event.ontoPageId }
+        if (from < 0 || to < 0) state
+        else state.copy(pages = state.pages.toMutableList().apply { add(to, removeAt(from)) })
+    }
+    is ViewerEvent.Busy -> state.copy(busy = event.message)
+    is ViewerEvent.RotatePage -> state.copy(busy = "Turning page")
+    is ViewerEvent.Rename, is ViewerEvent.TagsChanged, ViewerEvent.DeleteDocument, ViewerEvent.DragEnded,
+    is ViewerEvent.DeletePage, ViewerEvent.SavingPageFailed -> state
+}
+
+class ViewerViewModel(
+    private val documentId: String,
+    private val documents: DocumentRepository,
+    private val editPage: EditPage,
+) : MviViewModel<ViewerState, ViewerEvent, ViewerEffect>(ViewerState(), ::reduceViewer) {
+    init {
+        documents.observeDocument(documentId).onEach {
+            send(ViewerEvent.DocumentLoaded(it))
+            if (it == null) emit(ViewerEffect.DocumentGone)
+        }.launchIn(viewModelScope)
+        documents.observePages(documentId).onEach { send(ViewerEvent.PagesLoaded(it)) }.launchIn(viewModelScope)
+    }
+
+    override fun handle(event: ViewerEvent) {
+        when (event) {
+            is ViewerEvent.Rename -> launch { documents.rename(documentId, event.title) }
+            is ViewerEvent.TagsChanged -> launch { documents.setTags(documentId, event.tags) }
+            ViewerEvent.SavingPageFailed -> emit(ViewerEffect.Message("The page could not be saved there"))
+            ViewerEvent.DeleteDocument -> launch { documents.delete(setOf(documentId)) }
+            ViewerEvent.DragEnded -> launch { saveOrder(current.pages.map { it.id }) }
+            is ViewerEvent.RotatePage -> launch {
+                try {
+                    editPage(event.pageId) { it.copy(quarterTurns = (it.quarterTurns + 1).mod(4)) }
+                } catch (_: ScanEngineException) {
+                    emit(ViewerEffect.Message("The page could not be turned"))
+                } finally {
+                    send(ViewerEvent.Busy(null))
+                }
+            }
+            is ViewerEvent.DeletePage -> launch {
+                // An empty document has nothing to show or export, so the last page takes it along.
+                if (current.pages.size <= 1) documents.delete(setOf(documentId)) else documents.deletePage(event.pageId)
+            }
+            else -> Unit
+        }
+    }
+
+    private suspend fun saveOrder(orderedIds: List<String>) {
+        // A page lifted and put back must not mark the document as changed.
+        if (documents.pages(documentId).map { it.id } != orderedIds) documents.reorderPages(documentId, orderedIds)
+    }
+
+    private fun launch(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
+}

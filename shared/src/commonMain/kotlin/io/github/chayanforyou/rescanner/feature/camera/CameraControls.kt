@@ -1,0 +1,335 @@
+package io.github.chayanforyou.rescanner.feature.camera
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import io.github.chayanforyou.rescanner.core.common.count
+import io.github.chayanforyou.rescanner.core.ui.FilterChoice
+import io.github.chayanforyou.rescanner.core.ui.FilterIconTile
+import io.github.chayanforyou.rescanner.core.ui.Palette
+import io.github.chayanforyou.rescanner.core.ui.RsIconButton
+import io.github.chayanforyou.rescanner.core.ui.RsIcons
+import io.github.chayanforyou.rescanner.core.ui.RsSwitch
+import io.github.chayanforyou.rescanner.core.ui.Space
+import io.github.chayanforyou.rescanner.core.ui.ToolButton
+import io.github.chayanforyou.rescanner.domain.model.AppSettings
+import io.github.chayanforyou.rescanner.domain.model.ScanFilter
+
+private fun FlashMode.icon(): ImageVector = when (this) {
+    FlashMode.On -> RsIcons.FlashOn
+    FlashMode.Off -> RsIcons.FlashOff
+    FlashMode.Auto -> RsIcons.FlashAuto
+    FlashMode.Torch -> RsIcons.Torch
+}
+
+@Composable
+internal fun CameraTopBar(
+    flash: FlashMode,
+    open: CameraMenu?,
+    onToggleMenu: (CameraMenu) -> Unit,
+    onResolution: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        Row(Modifier.fillMaxWidth().height(40.dp).padding(start = Space.xs, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            RsIconButton(RsIcons.Close, "Close camera", onClose, Modifier.size(40.dp))
+            Spacer(Modifier.weight(1f))
+            val button = Modifier.size(40.dp)
+            RsIconButton(flash.icon(), "Flash: ${flash.label}", { onToggleMenu(CameraMenu.Flash) }, Modifier.padding(end = 19.dp).then(button))
+            RsIconButton(RsIcons.AutoFilter, "Filter", { onToggleMenu(CameraMenu.Filter) }, Modifier.padding(end = 18.dp).then(button))
+            RsIconButton(RsIcons.HighResolution, "Resolution", onResolution, Modifier.padding(end = 16.dp).then(button))
+            RsIconButton(RsIcons.More, if (open == CameraMenu.Settings) "Hide settings" else "Settings", { onToggleMenu(CameraMenu.Settings) }, button)
+        }
+    }
+}
+
+@Composable
+internal fun CameraMenus(
+    open: CameraMenu?,
+    state: CameraState,
+    send: (CameraEvent) -> Unit,
+    onUnavailable: (toolName: String) -> Unit,
+    onClose: () -> Unit,
+) {
+    if (open == null) return
+    Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close", onClick = onClose)) {
+        when (open) {
+            CameraMenu.Flash -> FlashMenu(state.flash) { send(CameraEvent.FlashSelected(it)); onClose() }
+            CameraMenu.Filter -> FilterMenu(state.settings.defaultFilter) {
+                val filter = it.filter
+                if (filter == null) onUnavailable(it.label) else send(CameraEvent.SettingsChanged(state.settings.copy(defaultFilter = filter)))
+                onClose()
+            }
+            CameraMenu.Settings -> SettingsPanel(state.settings, { send(CameraEvent.SettingsChanged(it)) }, onClose)
+        }
+    }
+}
+
+@Composable
+private fun FlashMenu(selected: FlashMode, onSelect: (FlashMode) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(Palette.Black).padding(horizontal = Space.s, vertical = Space.m)) {
+        FlashMode.entries.forEach { flash ->
+            val on = flash == selected
+            Box(
+                Modifier.weight(1f).height(44.dp).clip(MaterialTheme.shapes.small)
+                    .background(if (on) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
+                    .selectable(on, role = Role.RadioButton) { onSelect(flash) },
+                contentAlignment = Alignment.Center,
+            ) { Text(flash.label, color = if (on) Palette.CameraMark else Palette.White, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+}
+
+private const val FILTERS_PER_ROW = 6
+
+@Composable
+private fun FilterMenu(selected: ScanFilter, onSelect: (FilterChoice) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(Palette.Black).padding(horizontal = 5.dp).padding(top = 29.dp, bottom = Space.m),
+        verticalArrangement = Arrangement.spacedBy(Space.l),
+    ) {
+        FilterChoice.entries.chunked(FILTERS_PER_ROW).forEach { choices ->
+            Row(Modifier.fillMaxWidth()) {
+                choices.forEach { choice ->
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                        FilterIconTile(choice, choice.filter == selected) { onSelect(choice) }
+                    }
+                }
+                val empty = FILTERS_PER_ROW - choices.size
+                if (empty > 0) Spacer(Modifier.weight(empty.toFloat()))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPanel(settings: AppSettings, onChange: (AppSettings) -> Unit, onClose: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = Space.l)
+            .background(Palette.Black.copy(alpha = 0.85f), MaterialTheme.shapes.extraLarge)
+            .padding(horizontal = Space.xl).padding(top = 20.dp).verticalScroll(rememberScrollState()),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
+            Icon(RsIcons.Gear, null, Modifier.size(20.dp))
+            Text("Settings", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.titleLarge)
+            RsIconButton(
+                RsIcons.Close, "Close settings", onClose,
+                Modifier.size(32.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape).padding(Space.s),
+            )
+        }
+        SettingToggle("Auto Capture", settings.autoCapture) { onChange(settings.copy(autoCapture = it)) }
+        SettingToggle("Grid", settings.cameraGrid) { onChange(settings.copy(cameraGrid = it)) }
+        SettingToggle("Auto Crop", settings.autoCrop) { onChange(settings.copy(autoCrop = it)) }
+    }
+}
+
+@Composable
+private fun SettingToggle(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(66.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(if (on) "On" else "Off", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
+        }
+        RsSwitch(on)
+    }
+}
+
+/** Single or Batch, over the bottom of the live picture. */
+@Composable
+internal fun CaptureModeSwitch(selected: CaptureMode, onSelect: (CaptureMode) -> Unit, modifier: Modifier) {
+    Row(modifier.height(32.dp).background(Palette.Night0.copy(alpha = 0.85f), CircleShape).padding(2.dp)) {
+        CaptureMode.entries.forEach { mode ->
+            val on = mode == selected
+            Box(
+                Modifier.fillMaxHeight().clip(CircleShape).background(if (on) Palette.White.copy(alpha = 0.3f) else Color.Transparent)
+                    .selectable(on, role = Role.RadioButton) { onSelect(mode) }.padding(horizontal = Space.l),
+                contentAlignment = Alignment.Center,
+            ) { Text(mode.label, color = Palette.White, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+internal class ShutterActions(
+    val onShutter: () -> Unit,
+    val onDiscardBatch: () -> Unit,
+    val onFinishBatch: () -> Unit,
+    val onImportImages: () -> Unit,
+    val onUnavailable: (toolName: String) -> Unit,
+)
+
+@Composable
+internal fun ShutterPanel(state: CameraState, shutterEnabled: Boolean, actions: ShutterActions, modifier: Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        ModeStrip(showOthers = state.choosing, actions.onUnavailable)
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), Arrangement.Center) {
+                when {
+                    state.choosing -> ToolButton(
+                        RsIcons.AllFeatures, "All Features", { actions.onUnavailable("All Features") }, ToolSlot.width(72.dp), tint = Palette.White,
+                    )
+                    state.photos.isNotEmpty() -> RsIconButton(RsIcons.Undo, "Discard scans", actions.onDiscardBatch, enabled = !state.busy)
+                }
+            }
+            ShutterButton(shutterEnabled, state.capturing, actions.onShutter)
+            Row(Modifier.weight(1f), Arrangement.SpaceEvenly) {
+                when {
+                    state.choosing -> {
+                        val slot = ToolSlot.width(56.dp)
+                        ToolButton(RsIcons.ImportImages, "Import Images", actions.onImportImages, slot, tint = Palette.White, maxLines = 2)
+                        ToolButton(RsIcons.ImportFile, "Import Files", { actions.onUnavailable("Import Files") }, slot, tint = Palette.White, maxLines = 2)
+                    }
+                    state.photos.isNotEmpty() && state.mode == CaptureMode.Batch -> CompleteButton(!state.busy, actions.onFinishBatch)
+                }
+            }
+        }
+    }
+}
+
+// As tall as two lines of label need, so that both kinds of label start level.
+private val ToolSlot = Modifier.height(68.dp)
+
+@Composable
+private fun CompleteButton(enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(56.dp, 32.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primary)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text("Complete", color = Palette.White, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+}
+
+@Composable
+private fun ShutterButton(enabled: Boolean, capturing: Boolean, onClick: () -> Unit) {
+    val glow by animateFloatAsState(if (capturing) 1.7f else 1f)
+    Box(contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(64.dp).graphicsLayer { scaleX = glow; scaleY = glow }
+                .background(Palette.ToolTeal.copy(alpha = if (capturing) 0.3f else 0f), CircleShape),
+        )
+        Box(
+            Modifier.size(64.dp).graphicsLayer { alpha = if (enabled || capturing) 1f else 0.5f }
+                .border(4.dp, Palette.ToolTeal, CircleShape).padding(Space.s)
+                .clip(CircleShape).background(Palette.Grey2)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = "Take photo" },
+        )
+    }
+}
+
+@Composable
+internal fun BatchThumbnail(photos: List<String>, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Row(
+        modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "Review ${count(photos.size, "page")}" },
+    ) {
+        Box(Modifier.padding(top = 10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                AsyncImage(photos.last(), null, Modifier.size(44.dp), contentScale = ContentScale.Crop)
+                Text(
+                    "Modify", Modifier.width(44.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small),
+                    color = Palette.White, style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp), textAlign = TextAlign.Center,
+                )
+            }
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(10.dp, (-10).dp).size(20.dp)
+                    .background(Palette.ToolRed, CircleShape).border(1.dp, Palette.White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Text("${photos.size}", style = MaterialTheme.typography.bodySmall) }
+        }
+        Icon(RsIcons.ChevronRight, null, Modifier.padding(top = 30.dp).size(16.dp))
+    }
+}
+
+private val ModeStripHeight = 28.dp
+private const val SCAN_MODE = "Scan"
+
+/** The mode in use sits under the mark in the middle, and the others stand to its left and right. */
+@Composable
+private fun ModeStrip(showOthers: Boolean, onUnavailable: (toolName: String) -> Unit) {
+    val before = listOf("Extract Text", "To Word", "Sign")
+    val names = before + SCAN_MODE + listOf("Smart Erase", "ID Cards", "Book")
+    Box(Modifier.fillMaxWidth().height(ModeStripHeight).clipToBounds()) {
+        Layout(
+            content = {
+                names.forEach { name ->
+                    val selected = name == SCAN_MODE
+                    if (selected || showOthers) ModeLabel(name, selected) { if (!selected) onUnavailable(name) }
+                }
+            },
+        ) { measurables, constraints ->
+            val labels = measurables.map { it.measure(Constraints.fixedHeight(constraints.maxHeight)) }
+            val selected = if (showOthers) before.size else 0
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                val starts = labels.runningFold(0) { x, label -> x + label.width }
+                val shift = (constraints.maxWidth - labels[selected].width) / 2 - starts[selected]
+                labels.forEachIndexed { i, label -> label.place(starts[i] + shift, 0) }
+            }
+        }
+        Box(
+            Modifier.align(Alignment.TopCenter).size(28.dp, 3.dp)
+                .background(Palette.CameraMark, RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)),
+        )
+    }
+}
+
+@Composable
+private fun ModeLabel(name: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 13.dp).padding(top = Space.s),
+        contentAlignment = Alignment.Center,
+    ) {
+        val style = MaterialTheme.typography.run { if (selected) bodyMedium else bodySmall }
+        // Every label takes the room of the larger size, so the gaps between them stay even.
+        Text(name, Modifier.alpha(0f).clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        Text(name, color = if (selected) MaterialTheme.colorScheme.primary else Palette.Grey3, style = style, maxLines = 1)
+    }
+}

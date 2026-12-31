@@ -1,0 +1,4 @@
+headers = rescanner_c.h
+headerFilter = rescanner_c.h
+package = io.github.chayanforyou.rescanner.engine.core
+staticLibraries = librescanner_core.a

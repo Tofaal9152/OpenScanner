@@ -1,0 +1,166 @@
+package io.github.chayanforyou.rescanner.feature.camera
+
+import androidx.lifecycle.viewModelScope
+import io.github.chayanforyou.rescanner.core.common.ImportProgress
+import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.importFailure
+import io.github.chayanforyou.rescanner.domain.engine.CameraFrame
+import io.github.chayanforyou.rescanner.domain.engine.ScanEngine
+import io.github.chayanforyou.rescanner.domain.engine.ScanEngineException
+import io.github.chayanforyou.rescanner.domain.model.AppSettings
+import io.github.chayanforyou.rescanner.domain.model.Quad
+import io.github.chayanforyou.rescanner.domain.repository.IdGenerator
+import io.github.chayanforyou.rescanner.domain.repository.ImageStore
+import io.github.chayanforyou.rescanner.domain.repository.SettingsRepository
+import io.github.chayanforyou.rescanner.domain.usecase.ImportImages
+import io.github.chayanforyou.rescanner.domain.usecase.ReplacePage
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+
+enum class CaptureMode(val label: String) { Single("Single"), Batch("Batch") }
+
+enum class FlashMode(val label: String) { On("On"), Off("Off"), Auto("Auto"), Torch("Stay On") }
+
+/** Where scanned pages go. Without a document, a new one is made in the folder. */
+data class ScanTarget(val documentId: String? = null, val folderId: String? = null, val replacesPage: String? = null)
+
+data class CameraState(
+    val mode: CaptureMode = CaptureMode.Single,
+    val flash: FlashMode = FlashMode.Off,
+    val settings: AppSettings = AppSettings(),
+    val tracker: PageTracker = PageTracker(),
+    val photos: List<String> = emptyList(),
+    val capturing: Boolean = false,
+    val importing: ImportProgress? = null,
+) {
+    val busy: Boolean get() = capturing || importing != null
+
+    /** Until the first photo the way of scanning can still be changed. */
+    val choosing: Boolean get() = photos.isEmpty() && !busy
+}
+
+sealed interface CameraEvent {
+    data class SettingsLoaded(val settings: AppSettings) : CameraEvent
+    data class SettingsChanged(val settings: AppSettings) : CameraEvent
+    data class ModeSelected(val mode: CaptureMode) : CameraEvent
+    data class FlashSelected(val flash: FlashMode) : CameraEvent
+    data class FrameChecked(val page: Quad?, val aspect: Float) : CameraEvent
+    data object ShutterPressed : CameraEvent
+    data class PhotoTaken(val path: String) : CameraEvent
+    data object PhotoFailed : CameraEvent
+    data object BatchFinished : CameraEvent
+    data object BatchDiscarded : CameraEvent
+    data class ImagesPicked(val uris: List<String>) : CameraEvent
+    data class ImportAdvanced(val done: Int) : CameraEvent
+    data object ImportFailed : CameraEvent
+}
+
+sealed interface CameraEffect {
+    data class TakePhoto(val targetPath: String) : CameraEffect
+    data class ReviewPages(val documentId: String, val pageIds: List<String>) : CameraEffect
+    data class Message(val text: String) : CameraEffect
+}
+
+internal fun reduceCamera(state: CameraState, event: CameraEvent): CameraState = when (event) {
+    is CameraEvent.SettingsLoaded -> state.copy(settings = event.settings)
+    is CameraEvent.ModeSelected -> if (state.choosing) state.copy(mode = event.mode) else state
+    is CameraEvent.FlashSelected -> state.copy(flash = event.flash)
+    is CameraEvent.FrameChecked -> state.copy(tracker = state.tracker.seen(event.page, event.aspect))
+    CameraEvent.ShutterPressed -> state.copy(capturing = true, tracker = state.tracker.captured())
+    is CameraEvent.PhotoTaken -> state.copy(
+        capturing = false,
+        photos = state.photos + event.path,
+        importing = if (state.mode == CaptureMode.Single) ImportProgress(0, 1) else null,
+    )
+    CameraEvent.PhotoFailed -> state.copy(capturing = false)
+    CameraEvent.BatchFinished -> state.copy(importing = ImportProgress(0, state.photos.size))
+    CameraEvent.BatchDiscarded -> state.copy(photos = emptyList())
+    is CameraEvent.ImagesPicked -> state.copy(importing = ImportProgress(0, event.uris.size))
+    is CameraEvent.ImportAdvanced -> state.copy(importing = state.importing?.copy(done = event.done))
+    CameraEvent.ImportFailed -> state.copy(importing = null, photos = emptyList())
+    is CameraEvent.SettingsChanged -> state
+}
+
+class CameraViewModel(
+    private val target: ScanTarget,
+    private val engine: ScanEngine,
+    private val importImages: ImportImages,
+    private val replacePage: ReplacePage,
+    private val images: ImageStore,
+    private val settings: SettingsRepository,
+    private val ids: IdGenerator,
+) : MviViewModel<CameraState, CameraEvent, CameraEffect>(
+    CameraState(mode = if (target.documentId == null || target.replacesPage != null) CaptureMode.Single else CaptureMode.Batch), ::reduceCamera,
+) {
+    private val frameCheck = Mutex()
+
+    init {
+        settings.settings.onEach { send(CameraEvent.SettingsLoaded(it)) }.launchIn(viewModelScope)
+    }
+
+    fun pressShutter() {
+        if (!current.busy) send(CameraEvent.ShutterPressed)
+    }
+
+    /** Called on the camera's thread for every frame. Frames that arrive during a check are skipped without being read. */
+    fun checkFrame(read: () -> CameraFrame) {
+        if (current.busy || !frameCheck.tryLock()) return
+        val frame = try {
+            read()
+        } catch (e: RuntimeException) {
+            frameCheck.unlock()
+            throw e
+        }
+        viewModelScope.launch {
+            try {
+                val page = engine.detectPage(frame).takeIf { it.found }?.quad
+                send(CameraEvent.FrameChecked(page, frame.uprightAspect))
+                if (current.settings.autoCapture && current.tracker.readyToCapture) pressShutter()
+            } catch (_: ScanEngineException) {
+                send(CameraEvent.FrameChecked(null, frame.uprightAspect))
+            } finally {
+                frameCheck.unlock()
+            }
+        }
+    }
+
+    override fun handle(event: CameraEvent) {
+        when (event) {
+            is CameraEvent.SettingsChanged -> settings.update { event.settings }
+            CameraEvent.ShutterPressed -> emit(CameraEffect.TakePhoto(images.previewPath("photo_${ids.newId()}.jpg")))
+            is CameraEvent.PhotoTaken -> if (current.mode == CaptureMode.Single) importPhotos()
+            CameraEvent.PhotoFailed -> emit(CameraEffect.Message("The photo could not be taken"))
+            CameraEvent.BatchFinished -> importPhotos()
+            is CameraEvent.ImagesPicked -> import(event.uris)
+            else -> Unit
+        }
+    }
+
+    fun discardBatch() {
+        deletePhotos()
+        send(CameraEvent.BatchDiscarded)
+    }
+
+    private fun importPhotos() = import(current.photos.map { "file://$it" })
+
+    private fun import(sources: List<String>) {
+        viewModelScope.launch {
+            val result = importImages(sources, target.documentId, target.folderId) { send(CameraEvent.ImportAdvanced(it)) }
+            if (result.failed > 0) emit(CameraEffect.Message(importFailure(result.failed, sources.size)))
+            val documentId = result.documentId
+            if (documentId != null && result.pageIds.isNotEmpty()) {
+                target.replacesPage?.let { replacePage(documentId, it, result.pageIds) }
+                emit(CameraEffect.ReviewPages(documentId, result.pageIds))
+            } else {
+                deletePhotos()
+                send(CameraEvent.ImportFailed)
+            }
+        }
+    }
+
+    private fun deletePhotos() = current.photos.forEach(images::delete)
+
+    override fun onCleared() = deletePhotos()
+}

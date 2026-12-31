@@ -1,0 +1,66 @@
+#include "rescanner_c.h"
+
+#include <cstdio>
+#include <exception>
+
+#include "scan_core.h"
+
+namespace {
+
+template <typename F>
+int guarded(char* error, int errorSize, F&& body) {
+    try {
+        body();
+        return 1;
+    } catch (const std::exception& e) {
+        std::snprintf(error, errorSize, "%s", e.what());
+    } catch (...) {
+        std::snprintf(error, errorSize, "Unknown native error");
+    }
+    return 0;
+}
+
+void copyOut(const rescanner::Detection& d, float out[9]) {
+    for (int i = 0; i < 4; ++i) {
+        out[i * 2] = d.quad[i].x;
+        out[i * 2 + 1] = d.quad[i].y;
+    }
+    out[8] = d.confidence;
+}
+
+}  // namespace
+
+int rs_detect(const char* path, float out[9], char* error, int errorSize) {
+    return guarded(error, errorSize, [&] { copyOut(rescanner::detectPageFile(path), out); });
+}
+
+int rs_detect_frame(const unsigned char* pixels, int width, int height, int rowBytes, int quarterTurns, int blueFirst,
+                    float out[9], char* error, int errorSize) {
+    return guarded(error, errorSize, [&] {
+        copyOut(rescanner::detectPageFrame(pixels, width, height, rowBytes, quarterTurns, blueFirst != 0), out);
+    });
+}
+
+int rs_render(const char* in, const char* out, const float quad[8], int quarterTurns, int filter, int brightness,
+              int contrast, int maxSide, int quality, int* width, int* height, char* error, int errorSize) {
+    return guarded(error, errorSize, [&] {
+        rescanner::Edits edits{};
+        for (int i = 0; i < 4; ++i) edits.quad[i] = {quad[i * 2], quad[i * 2 + 1]};
+        edits.quarterTurns = quarterTurns;
+        edits.filter = static_cast<rescanner::Filter>(filter);
+        edits.brightness = brightness;
+        edits.contrast = contrast;
+        const cv::Size size = rescanner::renderFile(in, out, edits, maxSide, quality);
+        *width = size.width;
+        *height = size.height;
+    });
+}
+
+int rs_recompress(const char* in, const char* out, int maxSide, int quality, int* width, int* height, char* error,
+                  int errorSize) {
+    return guarded(error, errorSize, [&] {
+        const cv::Size size = rescanner::recompressFile(in, out, maxSide, quality);
+        *width = size.width;
+        *height = size.height;
+    });
+}

@@ -1,0 +1,58 @@
+package io.github.chayanforyou.rescanner.domain.usecase
+
+import io.github.chayanforyou.rescanner.domain.engine.ScanEngine
+import io.github.chayanforyou.rescanner.domain.model.Page
+import io.github.chayanforyou.rescanner.domain.model.PageEdits
+import io.github.chayanforyou.rescanner.domain.model.ScanFilter
+import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
+import io.github.chayanforyou.rescanner.domain.repository.ImageStore
+
+/** Rebuilds a page's processed image and thumbnail. Each render gets fresh paths so image caches never go stale. */
+class RenderPage(private val engine: ScanEngine, private val images: ImageStore) {
+    suspend operator fun invoke(page: Page): Page {
+        val processed = images.newRenderPath(page.documentId, page.id)
+        val thumbnail = images.newThumbnailPath(page.documentId, page.id)
+        val size = engine.render(page.originalPath, processed, page.edits)
+        engine.recompress(processed, thumbnail, THUMBNAIL_SIDE, 80)
+        return page.copy(
+            processedPath = processed,
+            thumbnailPath = thumbnail,
+            width = size.width,
+            height = size.height,
+        )
+    }
+
+    private companion object {
+        const val THUMBNAIL_SIDE = 480
+    }
+}
+
+class EditPage(private val documents: DocumentRepository, private val renderPage: RenderPage) {
+    suspend operator fun invoke(pageId: String, change: (PageEdits) -> PageEdits) {
+        val page = documents.page(pageId) ?: return
+        val edits = change(page.edits)
+        if (edits == page.edits) return
+        documents.updatePage(renderPage(page.copy(edits = edits)))
+    }
+}
+
+/** Small renders of one page, used by the filter strip and the live preview. */
+class RenderPreview(private val engine: ScanEngine, private val images: ImageStore) {
+    /** Tone sliders are left out: the UI applies them live with the same formula the engine uses. */
+    suspend operator fun invoke(page: Page, filter: ScanFilter, maxSide: Int): String {
+        val edits = page.edits.copy(filter = filter, brightness = 0, contrast = 0)
+        val path = images.previewPath("${page.id}_${edits.hashCode().toUInt()}_$maxSide.jpg")
+        if (images.size(path) <= 0L) engine.render(page.originalPath, path, edits, maxSide, 85)
+        return path
+    }
+}
+
+/** Puts freshly imported pages where an older page was, and removes that page. */
+class ReplacePage(private val documents: DocumentRepository) {
+    suspend operator fun invoke(documentId: String, oldPageId: String, newPageIds: List<String>) {
+        val kept = documents.pages(documentId).map { it.id } - newPageIds.toSet()
+        if (oldPageId !in kept) return
+        documents.reorderPages(documentId, kept.flatMap { if (it == oldPageId) newPageIds + it else listOf(it) })
+        documents.deletePage(oldPageId)
+    }
+}

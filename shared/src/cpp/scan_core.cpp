@@ -1,0 +1,664 @@
+#include "scan_core.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <stdexcept>
+#include <vector>
+
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
+
+namespace rescanner {
+namespace {
+
+constexpr int kDetectSide = 640;
+constexpr double kMinAreaFraction = 0.08;
+constexpr double kBorderSupport = 0.55;
+constexpr double kStepShare = 0.7;
+constexpr double kStepFull = 25;
+constexpr double kSupportShare = 0.55;
+constexpr double kWorstShare = 0.1;
+constexpr double kSharpen = 0.8;
+constexpr double kEdgeStep = 0.02;
+constexpr double kPaperBlur = 3.0;
+constexpr double kWhite = 0.9;
+constexpr double kBlack = 0.3;
+constexpr double kGamma = 1.0;
+constexpr double kNsBlack = 60;
+constexpr double kEcoLevel = 0.72;
+constexpr double kEcoGain = 3.5;
+constexpr double kNsWhite = 230;
+constexpr double kNsGamma = 1.0;
+
+const Quad kFullFrame = {cv::Point2f(0, 0), cv::Point2f(1, 0), cv::Point2f(1, 1), cv::Point2f(0, 1)};
+
+float dist(const cv::Point2f& a, const cv::Point2f& b) { return std::hypot(a.x - b.x, a.y - b.y); }
+
+cv::Mat limitSide(const cv::Mat& src, int maxSide) {
+    const int side = std::max(src.cols, src.rows);
+    if (maxSide <= 0 || side <= maxSide) return src;
+    const double s = static_cast<double>(maxSide) / side;
+    cv::Mat out;
+    cv::resize(src, out, cv::Size(std::max(1, cvRound(src.cols * s)), std::max(1, cvRound(src.rows * s))), 0, 0,
+               cv::INTER_AREA);
+    return out;
+}
+
+// Clockwise from the corner nearest the origin. Sorting by angle stays correct for strongly rotated pages,
+// where the usual min/max of x+y and x-y can pick one corner twice.
+Quad orderCorners(std::vector<cv::Point2f> pts) {
+    cv::Point2f c(0, 0);
+    for (const auto& p : pts) c += p;
+    c *= 0.25f;
+    std::sort(pts.begin(), pts.end(), [&](const cv::Point2f& a, const cv::Point2f& b) {
+        return std::atan2(a.y - c.y, a.x - c.x) < std::atan2(b.y - c.y, b.x - c.x);
+    });
+    int first = 0;
+    for (int i = 1; i < 4; ++i) {
+        if (pts[i].x + pts[i].y < pts[first].x + pts[first].y) first = i;
+    }
+    Quad q;
+    for (int i = 0; i < 4; ++i) q[i] = pts[(first + i) % 4];
+    return q;
+}
+
+// Edges of the photo with their direction. Text is closed away first, so what is left is mostly outlines.
+struct EdgeField {
+    cv::Mat mask, gx, gy, colour;
+};
+
+EdgeField outlineEdges(const cv::Mat& bgr) {
+    cv::Mat closed, lab;
+    cv::morphologyEx(bgr, closed, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_RECT, {9, 9}));
+    cv::cvtColor(closed, lab, cv::COLOR_BGR2Lab);
+    std::vector<cv::Mat> channels;
+    cv::split(lab, channels);
+    EdgeField f{cv::Mat::zeros(bgr.size(), CV_8U), cv::Mat::zeros(bgr.size(), CV_32F), cv::Mat::zeros(bgr.size(), CV_32F), {}};
+    cv::GaussianBlur(lab, f.colour, {5, 5}, 0);
+    cv::Mat strongest = cv::Mat::zeros(bgr.size(), CV_32F);
+    for (const auto& ch : channels) {
+        cv::Mat e, gx, gy, m;
+        cv::Canny(ch, e, 8, 24);
+        f.mask |= e;
+        cv::Sobel(ch, gx, CV_32F, 1, 0);
+        cv::Sobel(ch, gy, CV_32F, 0, 1);
+        cv::magnitude(gx, gy, m);
+        const cv::Mat stronger = m > strongest;
+        gx.copyTo(f.gx, stronger);
+        gy.copyTo(f.gy, stronger);
+        m.copyTo(strongest, stronger);
+    }
+    return f;
+}
+
+bool onBorder(const cv::Point2f& p, cv::Size s) { return p.x <= 2 || p.y <= 2 || p.x >= s.width - 3 || p.y >= s.height - 3; }
+
+float colourStep(const cv::Mat& lab, const cv::Point2f& p, const cv::Point2f& offset) {
+    const auto at = [&](const cv::Point2f& q) {
+        return lab.at<cv::Vec3b>(std::clamp(cvRound(q.y), 0, lab.rows - 1), std::clamp(cvRound(q.x), 0, lab.cols - 1));
+    };
+    const cv::Vec3b a = at(p + offset), b = at(p - offset);
+    return std::hypot(static_cast<float>(a[0] - b[0]), static_cast<float>(a[1] - b[1]), static_cast<float>(a[2] - b[2]));
+}
+
+// Share of a side that lies on an edge running the same way. Text and patterns crossing it do not count.
+// A side along the photo border counts for a fixed part: a page may be cut off there, but the border is no evidence.
+float sideSupport(const cv::Point2f& a, const cv::Point2f& b, const EdgeField& f) {
+    const float len = dist(a, b);
+    if (len < 1) return 0;
+    const cv::Point2f along = (b - a) / len, across(-along.y, along.x);
+    const int steps = std::max(8, static_cast<int>(len / 3));
+    float hits = 0;
+    for (int s = 0; s <= steps; ++s) {
+        const cv::Point2f p = a + (b - a) * (static_cast<float>(s) / steps);
+        if (onBorder(p, f.mask.size())) {
+            hits += static_cast<float>(kBorderSupport);
+            continue;
+        }
+        for (int d = -2; d <= 2; ++d) {
+            const int x = cvRound(p.x + across.x * d), y = cvRound(p.y + across.y * d);
+            if (x < 0 || y < 0 || x >= f.mask.cols || y >= f.mask.rows || !f.mask.at<uchar>(y, x)) continue;
+            const float gx = f.gx.at<float>(y, x), gy = f.gy.at<float>(y, x);
+            if (std::abs(gx * across.x + gy * across.y) < 0.9f * std::hypot(gx, gy)) continue;
+            // Paper continues on both sides of a ruled or folded line, but not across the edge of a page.
+            hits += static_cast<float>(1 - kStepShare + kStepShare * std::min(1.0, colourStep(f.colour, p, across * 6) / kStepFull));
+            break;
+        }
+    }
+    return hits / (steps + 1);
+}
+
+// 1 when every corner is square, falling off as they skew.
+float squareness(const Quad& q) {
+    float worst = 0;
+    for (int i = 0; i < 4; ++i) {
+        const cv::Point2f u = q[(i + 3) % 4] - q[i], v = q[(i + 1) % 4] - q[i];
+        const float len = std::hypot(u.x, u.y) * std::hypot(v.x, v.y);
+        if (len < 1) return 0;
+        worst = std::max(worst, std::abs(u.dot(v)) / len);
+    }
+    return std::max(0.f, 1 - worst);
+}
+
+void collect(const cv::Mat& mask, std::vector<Quad>& found) {
+    std::vector<std::vector<cv::Point>> contours;
+    cv::findContours(mask, contours, cv::RETR_LIST, cv::CHAIN_APPROX_SIMPLE);
+    const double imageArea = static_cast<double>(mask.total());
+    for (const auto& contour : contours) {
+        if (contour.size() < 4) continue;
+        std::vector<cv::Point> hull;
+        cv::convexHull(contour, hull);
+        const double hullArea = cv::contourArea(hull);
+        if (hullArea < imageArea * kMinAreaFraction) continue;
+
+        // Loosen the tolerance until the outline collapses to four corners.
+        std::vector<cv::Point> poly;
+        const double perimeter = cv::arcLength(hull, true);
+        for (double eps = 0.015; eps <= 0.08; eps += 0.01) {
+            cv::approxPolyDP(hull, poly, eps * perimeter, true);
+            if (poly.size() <= 4) break;
+        }
+        if (poly.size() != 4 || !cv::isContourConvex(poly)) continue;
+
+        const double area = cv::contourArea(poly);
+        const float areaShare = static_cast<float>(area / imageArea);
+        if (areaShare < kMinAreaFraction || areaShare > 0.985f) continue;
+
+        const Quad quad = orderCorners({poly.begin(), poly.end()});
+        if (squareness(quad) < 0.35f) continue;
+        found.push_back(quad);
+    }
+}
+
+using Line = std::array<cv::Point2f, 2>;
+
+cv::Point2f crossing(const Line& p, const Line& q) {
+    const cv::Point2f r = p[1] - p[0], s = q[1] - q[0];
+    const float d = r.cross(s);
+    if (std::abs(d) < 1e-3f) return {-1e6f, -1e6f};
+    return p[0] + r * ((q[0] - p[0]).cross(s) / d);
+}
+
+// Long straight outlines, stretched to the photo's edges, plus the photo's own two edges.
+// [flat] picks the ones closer to horizontal.
+std::vector<Line> sideCandidates(const std::vector<cv::Vec4i>& segments, cv::Size size, bool flat) {
+    const float reach = static_cast<float>((flat ? size.width : size.height) - 1);
+    const float depth = static_cast<float>((flat ? size.height : size.width) - 1);
+    std::vector<std::array<float, 3>> found;  // offset at both ends, length
+    for (const auto& s : segments) {
+        cv::Point2f a(s[0], s[1]), b(s[2], s[3]);
+        if ((std::abs(b.x - a.x) >= std::abs(b.y - a.y)) != flat) continue;
+        if (!flat) std::swap(a.x, a.y), std::swap(b.x, b.y);
+        const float slope = (b.y - a.y) / (b.x - a.x), start = a.y - a.x * slope;
+        found.push_back({start, start + slope * reach, dist(a, b)});
+    }
+    std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a[2] > b[2]; });
+    std::vector<std::array<float, 3>> kept = {{0, 0, 0}, {depth, depth, 0}};
+    for (const auto& c : found) {
+        const bool known = std::any_of(kept.begin(), kept.end(), [&](const auto& k) {
+            return std::abs(k[0] - c[0]) < 4 && std::abs(k[1] - c[1]) < 4;
+        });
+        if (!known) kept.push_back(c);
+        if (kept.size() >= 18) break;
+    }
+    std::vector<Line> lines;
+    for (const auto& k : kept) {
+        lines.push_back(flat ? Line{cv::Point2f(0, k[0]), cv::Point2f(reach, k[1])}
+                             : Line{cv::Point2f(k[0], 0), cv::Point2f(k[1], reach)});
+    }
+    return lines;
+}
+
+// Every plausible page made of two flat and two upright candidates.
+void collectFromLines(const EdgeField& edges, std::vector<Quad>& found) {
+    const cv::Size size = edges.mask.size();
+    const int side = std::max(size.width, size.height);
+    std::vector<cv::Vec4i> segments;
+    cv::HoughLinesP(edges.mask, segments, 1, CV_PI / 180, side / 8, side / 7.0, side / 40.0);
+    const auto flat = sideCandidates(segments, size, true), upright = sideCandidates(segments, size, false);
+    const auto inside = [&](cv::Point2f& p) {
+        const float slack = side * 0.02f;
+        if (p.x < -slack || p.y < -slack || p.x > size.width - 1 + slack || p.y > size.height - 1 + slack) return false;
+        p.x = std::clamp(p.x, 0.f, size.width - 1.f);
+        p.y = std::clamp(p.y, 0.f, size.height - 1.f);
+        return true;
+    };
+    for (const auto& top : flat) {
+        for (const auto& bottom : flat) {
+            if (bottom[0].y + bottom[1].y - top[0].y - top[1].y < size.height * 0.5f) continue;
+            for (const auto& left : upright) {
+                Quad q;
+                q[0] = crossing(top, left);
+                q[3] = crossing(bottom, left);
+                if (!inside(q[0]) || !inside(q[3])) continue;
+                for (const auto& right : upright) {
+                    if (right[0].x + right[1].x - left[0].x - left[1].x < size.width * 0.5f) continue;
+                    q[1] = crossing(top, right);
+                    q[2] = crossing(bottom, right);
+                    if (!inside(q[1]) || !inside(q[2]) || squareness(q) < 0.6f) continue;
+                    found.push_back(q);
+                }
+            }
+        }
+    }
+}
+
+float scoreQuad(const Quad& q, const EdgeField& edges) {
+    const float area = static_cast<float>(cv::contourArea(std::vector<cv::Point2f>(q.begin(), q.end())) / edges.mask.total());
+    float total = 0, worst = 1;
+    for (int i = 0; i < 4; ++i) {
+        const float s = sideSupport(q[i], q[(i + 1) % 4], edges);
+        total += s / 4;
+        worst = std::min(worst, s);
+    }
+    return static_cast<float>(kSupportShare * total + kWorstShare * worst + 0.1 * squareness(q) +
+                              (0.9 - kSupportShare - kWorstShare) * std::sqrt(area));
+}
+
+// Small closing removes text but keeps large solid areas (photos, stamps, colour blocks), which would then be taken
+// for shadow and washed out. A wide closing sees past them: whatever is much darker there and stands clear of the
+// border is printed, so its background is filled in from the paper around it. Shadows reach the border or are wider.
+void fillPrintedAreas(cv::Mat& bg) {
+    const int side = std::max(bg.cols, bg.rows);
+    const int wide = std::max(31, side / 4) | 1;
+    cv::Mat paper;
+    cv::morphologyEx(bg, paper, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_RECT, {wide, wide}));
+
+    std::vector<cv::Mat> now, clean;
+    cv::split(bg, now);
+    cv::split(paper, clean);
+    cv::Mat printed = cv::Mat::zeros(bg.size(), CV_8U);
+    for (size_t i = 0; i < now.size(); ++i) {
+        cv::Mat limit;
+        clean[i].convertTo(limit, CV_8U, 0.8);
+        printed |= now[i] < limit;
+    }
+
+    cv::Mat labels, stats, centroids;
+    const int count = cv::connectedComponentsWithStats(printed, labels, stats, centroids, 8, CV_32S);
+    cv::Mat hole = cv::Mat::zeros(bg.size(), CV_8U);
+    bool any = false;
+    for (int i = 1; i < count; ++i) {
+        const int x = stats.at<int>(i, cv::CC_STAT_LEFT), y = stats.at<int>(i, cv::CC_STAT_TOP);
+        const int w = stats.at<int>(i, cv::CC_STAT_WIDTH), h = stats.at<int>(i, cv::CC_STAT_HEIGHT);
+        if (x <= 1 || y <= 1 || x + w >= bg.cols - 1 || y + h >= bg.rows - 1) continue;
+        hole.setTo(255, labels == i);
+        any = true;
+    }
+    if (!any) return;
+    cv::dilate(hole, hole, cv::getStructuringElement(cv::MORPH_ELLIPSE, {7, 7}));
+
+    // Weighted blur over paper pixels only. The faint wide-closing term covers spots with no paper in reach.
+    cv::Mat weight, values, base, sum, total;
+    cv::Mat(255 - hole).convertTo(weight, CV_32F, 1 / 255.0);
+    bg.convertTo(values, CV_32F);
+    paper.convertTo(base, CV_32F);
+    std::vector<cv::Mat> lanes(bg.channels(), weight);
+    cv::Mat weights;
+    cv::merge(lanes, weights);
+    const double sigma = side / 24.0;
+    cv::GaussianBlur(values.mul(weights), sum, {0, 0}, sigma);
+    cv::GaussianBlur(weights, total, {0, 0}, sigma);
+    cv::Mat filled;
+    cv::divide(sum + base * 0.002, total + cv::Scalar::all(0.002), filled);
+    filled.convertTo(filled, CV_8U);
+    filled.copyTo(bg, hole);
+}
+
+// Paper brightness without the ink: closing removes thin dark strokes, the blur removes what is left.
+cv::Mat estimateBackground(const cv::Mat& src) {
+    const cv::Mat small = limitSide(src, 400);
+    cv::Mat bg;
+    const int k = std::max(9, std::max(small.cols, small.rows) / 22) | 1;
+    cv::morphologyEx(small, bg, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_ELLIPSE, {k, k}));
+    fillPrintedAreas(bg);
+    cv::medianBlur(bg, bg, std::min(k, 31) | 1);
+    cv::GaussianBlur(bg, bg, {0, 0}, k / 3.0);
+    cv::resize(bg, bg, src.size(), 0, 0, cv::INTER_LINEAR);
+    return bg;
+}
+
+// CamScanner weighs red and blue the other way round (0.11 R, 0.59 G, 0.30 B). It shows on coloured paper.
+cv::Mat toGray(const cv::Mat& bgr) {
+    cv::Mat gray;
+    cv::cvtColor(bgr, gray, cv::COLOR_RGB2GRAY);
+    return gray;
+}
+
+// Histogram of one channel, in fractions of the image. A reduced copy is enough and keeps full pages fast.
+std::array<double, 256> histogram(const cv::Mat& channel) {
+    std::array<double, 256> h{};
+    const cv::Mat small = limitSide(channel, 400);
+    for (int y = 0; y < small.rows; ++y) {
+        const uchar* row = small.ptr<uchar>(y);
+        for (int x = 0; x < small.cols; ++x) h[row[x]] += 1;
+    }
+    for (double& v : h) v /= static_cast<double>(small.total());
+    return h;
+}
+
+int percentile(const std::array<double, 256>& h, double share) {
+    double sum = 0;
+    for (int i = 0; i < 256; ++i) {
+        sum += h[i];
+        if (sum >= share) return i;
+    }
+    return 255;
+}
+
+// Brightness of the paper under its own light. Gradual falloff is followed, but whatever lies behind a sharp edge
+// (a hard shadow, a printed block, the desk) counts as content and takes the level of the paper around it.
+cv::Mat litPaper(const cv::Mat& src) {
+    const cv::Mat small = limitSide(src, 200);
+    const int side = std::max(small.cols, small.rows);
+    const int k = std::max(5, side / 22) | 1;
+    cv::Mat bg;
+    cv::morphologyEx(small, bg, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_ELLIPSE, {k, k}));
+    cv::medianBlur(bg, bg, 5);
+
+    // Walk outwards from the brightest paper in steps of nearly equal brightness.
+    const cv::Mat gray = bg.channels() == 1 ? bg : toGray(bg);
+    cv::Mat level;
+    gray.convertTo(level, CV_32F, 1, 1);
+    cv::log(level, level);
+    const int seed = cvRound(percentile(histogram(gray), 0.9) * 0.92);
+    cv::Mat values;
+    bg.convertTo(values, CV_32F);
+    cv::Mat total = cv::Mat::zeros(values.size(), values.type());
+    // How steep a shadow edge may be is a matter of degree, so the answer is averaged over a range of steps.
+    for (const double share : {0.7, 1.0, 1.4}) {
+        const cv::Scalar step(kEdgeStep * share);
+        cv::Mat reached = cv::Mat::zeros(gray.rows + 2, gray.cols + 2, CV_8U);
+        for (int y = 0; y < gray.rows; ++y) {
+            for (int x = 0; x < gray.cols; ++x) {
+                if (gray.at<uchar>(y, x) < seed || reached.at<uchar>(y + 1, x + 1)) continue;
+                cv::floodFill(level, reached, {x, y}, cv::Scalar(), nullptr, step, step,
+                              4 | cv::FLOODFILL_MASK_ONLY | (255 << 8));
+            }
+        }
+        cv::Mat lit;
+        cv::erode(reached(cv::Rect(1, 1, gray.cols, gray.rows)), lit, cv::getStructuringElement(cv::MORPH_RECT, {3, 3}));
+        cv::Mat weight, weights, near, nearSum, far, farSum;
+        lit.convertTo(weight, CV_32F, 1 / 255.0, 1e-4);
+        cv::merge(std::vector<cv::Mat>(bg.channels(), weight), weights);
+        const cv::Mat weighted = values.mul(weights);
+        cv::GaussianBlur(weighted, near, {0, 0}, kPaperBlur);
+        cv::GaussianBlur(weights, nearSum, {0, 0}, kPaperBlur);
+        cv::GaussianBlur(weighted, far, {0, 0}, side / 8.0);
+        cv::GaussianBlur(weights, farSum, {0, 0}, side / 8.0);
+        cv::divide(far, farSum, far);
+        cv::divide(near + far * 0.05, nearSum + cv::Scalar::all(0.05), near);
+        total += near / 3;
+    }
+    cv::Mat near;
+    total.convertTo(near, CV_8U);
+    cv::resize(near, near, src.size(), 0, 0, cv::INTER_CUBIC);
+    return near;
+}
+
+// [floor] is the darkest background taken at face value. It limits the gain, which keeps noise in deep shadow down.
+cv::Mat divideByBackground(const cv::Mat& src, const cv::Mat& bg, double floor = 24) {
+    cv::Mat safe, out;
+    cv::max(bg, cv::Scalar::all(floor), safe);
+    cv::divide(src, safe, out, 255.0);
+    return out;
+}
+
+// Maps [black, white] to [0, 255] with a gamma in between.
+cv::Mat levels(const cv::Mat& src, int black, int white, double gamma) {
+    cv::Mat lut(1, 256, CV_8U);
+    for (int i = 0; i < 256; ++i) {
+        const double t = std::clamp((i - black) / static_cast<double>(white - black), 0.0, 1.0);
+        lut.at<uchar>(i) = cv::saturate_cast<uchar>(255 * std::pow(t, gamma));
+    }
+    cv::Mat out;
+    cv::LUT(src, lut, out);
+    return out;
+}
+
+cv::Mat unsharp(const cv::Mat& src, double amount) {
+    cv::Mat blur, out;
+    cv::GaussianBlur(src, blur, {0, 0}, 2.5);
+    cv::addWeighted(src, 1 + amount, blur, -amount, 0, out);
+    return out;
+}
+
+// Real width/height ratio of the page, recovered from its perspective (Zhang & He, whiteboard scanning).
+// Side lengths alone make a page photographed at an angle up to a third too wide. The focal length is assumed
+// rather than solved for: a typical phone main camera sits near 0.75 x the long edge, and with that the ratio is
+// within 1% for most shots, while solving for it breaks down whenever the camera tilts around a single axis.
+double pageAspect(const Quad& px, cv::Size image) {
+    const double w = std::max(dist(px[0], px[1]), dist(px[3], px[2]));
+    const double h = std::max(dist(px[0], px[3]), dist(px[1], px[2]));
+    const double simple = w / std::max(1.0, h);
+
+    const double u0 = image.width / 2.0, v0 = image.height / 2.0;
+    const cv::Vec3d m1(px[0].x - u0, px[0].y - v0, 1), m2(px[1].x - u0, px[1].y - v0, 1);
+    const cv::Vec3d m3(px[3].x - u0, px[3].y - v0, 1), m4(px[2].x - u0, px[2].y - v0, 1);
+    const double d2 = m2.cross(m4).dot(m3), d3 = m3.cross(m4).dot(m2);
+    if (std::abs(d2) < 1e-6 || std::abs(d3) < 1e-6) return simple;
+    const cv::Vec3d n2 = m2 * (m1.cross(m4).dot(m3) / d2) - m1;
+    const cv::Vec3d n3 = m3 * (m1.cross(m4).dot(m2) / d3) - m1;
+    const double f = 0.75 * std::max(image.width, image.height);
+    const auto length = [f](const cv::Vec3d& n) { return std::sqrt((n[0] * n[0] + n[1] * n[1]) / (f * f) + n[2] * n[2]); };
+    const double ratio = length(n2) / std::max(1e-9, length(n3));
+    // A result far from the visible proportions means bad corners, not a surprising page.
+    return (ratio > simple * 0.5 && ratio < simple * 2.0) ? ratio : simple;
+}
+
+cv::Mat load(const std::string& path) {
+    cv::Mat img = cv::imread(path, cv::IMREAD_COLOR);
+    if (img.empty()) throw std::runtime_error("Could not read image");
+    return img;
+}
+
+void save(const std::string& path, const cv::Mat& img, int quality) {
+    if (!cv::imwrite(path, img, {cv::IMWRITE_JPEG_QUALITY, std::clamp(quality, 1, 100)})) {
+        throw std::runtime_error("Could not write image");
+    }
+}
+
+cv::Mat turned(const cv::Mat& img, int quarterTurns) {
+    cv::Mat out;
+    switch (((quarterTurns % 4) + 4) % 4) {
+        case 1: cv::rotate(img, out, cv::ROTATE_90_CLOCKWISE); return out;
+        case 2: cv::rotate(img, out, cv::ROTATE_180); return out;
+        case 3: cv::rotate(img, out, cv::ROTATE_90_COUNTERCLOCKWISE); return out;
+        default: return img;
+    }
+}
+
+}  // namespace
+
+Detection detectPage(const cv::Mat& bgr) {
+    const cv::Mat small = limitSide(bgr, kDetectSide);
+    cv::Mat smooth, lab;
+    cv::bilateralFilter(small, smooth, 7, 40, 7);
+    cv::cvtColor(smooth, lab, cv::COLOR_BGR2Lab);
+    std::vector<cv::Mat> channels;
+    cv::split(lab, channels);
+    cv::Mat hsv, sat;
+    cv::cvtColor(smooth, hsv, cv::COLOR_BGR2HSV);
+    cv::extractChannel(hsv, sat, 1);
+    channels.push_back(sat);
+
+    const cv::Mat k3 = cv::getStructuringElement(cv::MORPH_RECT, {3, 3});
+    const cv::Mat k5 = cv::getStructuringElement(cv::MORPH_RECT, {5, 5});
+    const cv::Mat k15 = cv::getStructuringElement(cv::MORPH_RECT, {15, 15});
+
+    // Edges are taken from colour as well as lightness, so a white page on a pale tinted desk still separates.
+    std::vector<Quad> candidates;
+    for (const auto& ch : channels) {
+        cv::Scalar mean, dev;
+        cv::meanStdDev(ch, mean, dev);
+        const double high = std::clamp(dev[0] * 1.6, 18.0, 120.0);
+        cv::Mat e, closed;
+        cv::Canny(ch, e, high * 0.4, high);
+        cv::dilate(e, e, k3);
+        cv::morphologyEx(e, closed, cv::MORPH_CLOSE, k5);
+        collect(closed, candidates);
+    }
+    for (const auto& ch : channels) {
+        cv::Mat mask;
+        cv::threshold(ch, mask, 0, 255, cv::THRESH_BINARY | cv::THRESH_OTSU);
+        for (int invert = 0; invert < 2; ++invert) {
+            cv::Mat m = mask;
+            if (invert) cv::bitwise_not(mask, m);
+            cv::Mat clean;
+            cv::morphologyEx(m, clean, cv::MORPH_CLOSE, k15);  // fill text
+            cv::morphologyEx(clean, clean, cv::MORPH_OPEN, k15);  // cut bridges to the background
+            collect(clean, candidates);
+        }
+    }
+
+    // Contours need an unbroken outline. Pages cut off by the photo, held in a hand or lying in an open book have
+    // none, so sides are also picked one by one from straight lines. Both kinds are judged alike, on a coarse copy.
+    const cv::Mat coarse = limitSide(bgr, kDetectSide / 2);
+    const EdgeField edges = outlineEdges(coarse);
+    const float sx = (coarse.cols - 1) / (small.cols - 1.f), sy = (coarse.rows - 1) / (small.rows - 1.f);
+    for (auto& q : candidates) {
+        for (auto& p : q) p = {p.x * sx, p.y * sy};
+    }
+    collectFromLines(edges, candidates);
+
+    const float w = coarse.cols - 1.f, h = coarse.rows - 1.f;
+    const Quad frame = {cv::Point2f(0, 0), cv::Point2f(w, 0), cv::Point2f(w, h), cv::Point2f(0, h)};
+    Quad best = frame;
+    float score = scoreQuad(frame, edges);
+    for (const auto& q : candidates) {
+        const float s = scoreQuad(q, edges);
+        if (s > score) {
+            score = s;
+            best = q;
+        }
+    }
+    if (best == frame) return {kFullFrame, 0};
+    for (auto& p : best) p = {std::clamp(p.x / w, 0.f, 1.f), std::clamp(p.y / h, 0.f, 1.f)};
+    return {best, std::min(score, 1.f)};
+}
+
+cv::Mat flatten(const cv::Mat& bgr, const Quad& quad) {
+    if (quad == kFullFrame) return bgr;
+    Quad px;
+    for (int i = 0; i < 4; ++i) px[i] = {quad[i].x * (bgr.cols - 1), quad[i].y * (bgr.rows - 1)};
+
+    double w = std::max(dist(px[0], px[1]), dist(px[3], px[2]));
+    double h = std::max(dist(px[0], px[3]), dist(px[1], px[2]));
+    const double aspect = pageAspect(px, bgr.size());
+    if (w / h < aspect) w = h * aspect; else h = w / aspect;
+    const double shrink = std::min(1.0, 5000.0 / std::max(w, h));
+    const cv::Size size(std::max(8, cvRound(w * shrink)), std::max(8, cvRound(h * shrink)));
+
+    const Quad target = {cv::Point2f(0, 0), cv::Point2f(size.width - 1, 0),
+                         cv::Point2f(size.width - 1, size.height - 1), cv::Point2f(0, size.height - 1)};
+    const cv::Mat m = cv::getPerspectiveTransform(px.data(), target.data());
+    cv::Mat out;
+    cv::warpPerspective(bgr, out, m, size, cv::INTER_CUBIC, cv::BORDER_REPLICATE);
+    return out;
+}
+
+// The constants were fitted to the visible output of CamScanner 7.31.5 on real photos and drawn test pages.
+// See tools/camscanner-compare.
+cv::Mat applyFilter(const cv::Mat& bgr, Filter filter) {
+    switch (filter) {
+        case Filter::Magic: {
+            // White balance and contrast in one step. A hard shadow stays; No Shadow is for that.
+            const cv::Mat flat = divideByBackground(bgr, litPaper(bgr), 20);
+            return unsharp(levels(flat, cvRound(255 * kWhite * kBlack), cvRound(255 * kWhite), kGamma), kSharpen);
+        }
+        case Filter::NoShadow: {
+            const cv::Mat bg = estimateBackground(bgr);
+            cv::Mat flat = divideByBackground(bgr, bg, 85);
+            flat = levels(flat, cvRound(kNsBlack), cvRound(kNsWhite), kNsGamma);
+            return unsharp(flat, kSharpen);
+        }
+        case Filter::Lighten: {
+            std::vector<cv::Mat> ch;
+            cv::split(bgr, ch);
+            const cv::Mat brightest = cv::max(cv::max(ch[0], ch[1]), ch[2]);
+            const int white = std::max(20, cvRound(percentile(histogram(brightest), 0.995) * 0.945));
+            return levels(bgr, std::min(30, cvRound(white * 0.13)), white, 0.85);
+        }
+        case Filter::Grayscale:
+            return toGray(bgr);
+        case Filter::BlackWhite: {
+            // A soft threshold tied to the local paper level. Hard shadows turn black, as in the original.
+            const cv::Mat gray = toGray(bgr);
+            const cv::Mat flat = divideByBackground(gray, litPaper(gray), 20);
+            return levels(flat, cvRound(255 * kWhite * 0.655), cvRound(255 * kWhite * 0.954), 0.8);
+        }
+        case Filter::Eco: {
+            // Like B&W, but large solid areas become outlines, which is where a print spends most of its ink.
+            const cv::Mat gray = toGray(bgr);
+            const cv::Mat flat = divideByBackground(gray, estimateBackground(gray));
+            cv::Mat soft, mean, f, out;
+            cv::GaussianBlur(flat, soft, {0, 0}, 0.8);
+            const int block = std::max(15, std::max(gray.cols, gray.rows) / 45) | 1;
+            cv::boxFilter(soft, mean, CV_32F, {block, block}, {-1, -1}, true, cv::BORDER_REPLICATE);
+            soft.convertTo(f, CV_32F);
+            // Where the surroundings are dark too, the threshold drops below them and the inside turns white.
+            cv::Mat limit;
+            cv::min(cv::Mat((mean - 90) * 3), 255 * kEcoLevel, limit);
+            limit = cv::max(limit, cv::Mat((38 - mean) * 8));  // near-black areas stay solid
+            const cv::Mat diff = f - limit;
+            diff.convertTo(out, CV_8U, kEcoGain, 128.0);
+            return out;
+        }
+        case Filter::Invert: {
+            cv::Mat out;
+            cv::bitwise_not(bgr, out);
+            return out;
+        }
+        case Filter::Original:
+            break;
+    }
+    return bgr;
+}
+
+cv::Mat adjustTone(const cv::Mat& img, int brightness, int contrast) {
+    if (brightness == 0 && contrast == 0) return img;
+    // Must stay identical to ToneAdjust.kt, which draws the live slider preview.
+    const double c = 1 + std::clamp(contrast, -100, 100) / (contrast > 0 ? 100.0 : 200.0);
+    const double b = std::clamp(brightness, -100, 100) * 0.9;
+    cv::Mat out;
+    img.convertTo(out, -1, c, 128 - 128 * c + b);
+    return out;
+}
+
+Detection detectPageFrame(const unsigned char* pixels, int width, int height, int rowBytes, int quarterTurns,
+                          bool blueFirst) {
+    const cv::Mat frame(height, width, CV_8UC4, const_cast<unsigned char*>(pixels), rowBytes);
+    cv::Mat bgr;
+    cv::cvtColor(limitSide(frame, kDetectSide), bgr, blueFirst ? cv::COLOR_BGRA2BGR : cv::COLOR_RGBA2BGR);
+    return detectPage(turned(bgr, quarterTurns));
+}
+
+Detection detectPageFile(const std::string& path) { return detectPage(load(path)); }
+
+cv::Size renderFile(const std::string& in, const std::string& out, const Edits& edits, int maxSide, int quality) {
+    cv::Mat src;
+    if (maxSide > 0) {
+        // Previews work on a reduced source. Twice the target leaves enough detail for a crop of half the frame,
+        // and letting the JPEG decoder do the shrinking is several times faster than decoding every pixel.
+        src = cv::imread(in, cv::IMREAD_REDUCED_COLOR_4);
+        if (std::max(src.cols, src.rows) < maxSide * 2) src = load(in);
+        src = limitSide(src, maxSide * 2);
+    } else {
+        src = load(in);
+    }
+    cv::Mat img = limitSide(flatten(src, edits.quad), maxSide);
+    img = adjustTone(applyFilter(turned(img, edits.quarterTurns), edits.filter), edits.brightness, edits.contrast);
+    save(out, img, quality);
+    return img.size();
+}
+
+cv::Size recompressFile(const std::string& in, const std::string& out, int maxSide, int quality) {
+    cv::Mat src = cv::imread(in, cv::IMREAD_ANYCOLOR);  // keeps grayscale pages single-channel
+    if (src.empty()) throw std::runtime_error("Could not read image");
+    const cv::Mat img = limitSide(src, maxSide);
+    save(out, img, quality);
+    return img.size();
+}
+
+}  // namespace rescanner

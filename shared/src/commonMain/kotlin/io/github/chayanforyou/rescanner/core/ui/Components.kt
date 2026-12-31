@@ -1,0 +1,523 @@
+package io.github.chayanforyou.rescanner.core.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import coil3.compose.AsyncImage
+import io.github.chayanforyou.rescanner.domain.model.Page
+import kotlinx.coroutines.launch
+
+@Composable
+fun RsTopBar(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    backIcon: ImageVector = RsIcons.Back,
+    onRename: (() -> Unit)? = null,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier.fillMaxWidth().background(background).statusBarsPadding()
+            .height(56.dp).padding(horizontal = Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) RsIconButton(backIcon, if (backIcon == RsIcons.Close) "Close" else "Back", onBack)
+        Row(
+            Modifier.weight(1f).padding(start = if (onBack == null || backIcon == RsIcons.Close) Space.m else Space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title,
+                Modifier.weight(1f, fill = false).then(if (onRename != null) Modifier.dashedUnderline() else Modifier),
+                style = MaterialTheme.typography.barTitle,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+            )
+            if (onRename != null) RsIconButton(RsIcons.Edit, "Rename", onRename, Modifier.size(36.dp))
+        }
+        actions()
+    }
+}
+
+@Composable
+private fun Modifier.dashedUnderline(): Modifier {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    return drawBehind {
+        val y = size.height + 1.dp.toPx()
+        drawLine(color, Offset(0f, y), Offset(size.width, y), 1.3.dp.toPx(), pathEffect = dashes())
+    }
+}
+
+internal fun DrawScope.dashes(): PathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 2.dp.toPx()))
+
+@Composable
+fun ToolSheet(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+            .navigationBarsPadding(),
+        content = content,
+    )
+}
+
+@Composable
+fun SheetTitleBar(title: String, onDiscard: () -> Unit, onAccept: () -> Unit, acceptEnabled: Boolean) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Row(Modifier.fillMaxWidth().height(51.dp).padding(start = Space.xs, end = Space.xs, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        RsIconButton(RsIcons.Close, "Discard", onDiscard)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        RsIconButton(RsIcons.Check, "Accept", onAccept, enabled = acceptEnabled)
+    }
+}
+
+@Composable
+fun PageChip(modifier: Modifier = Modifier, height: Dp = 28.dp, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier.height(height).background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small)
+            .padding(horizontal = if (height < 28.dp) Space.xs else Space.s),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+fun rememberUnavailableNotice(snackbar: SnackbarHostState): (toolName: String) -> Unit {
+    val scope = rememberCoroutineScope()
+    return remember(snackbar, scope) { { toolName -> scope.launch { snackbar.showSnackbar("$toolName is not available yet") } } }
+}
+
+@Composable
+fun RsIconButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    IconButton(onClick, modifier, enabled = enabled) { Icon(icon, contentDescription = label) }
+}
+
+enum class ButtonSize(internal val height: Dp, internal val sidePadding: Dp) {
+    Large(44.dp, Space.xl), Bar(31.dp, Space.m)
+}
+
+/** [accent] marks the one action a screen is about; everything else stays quiet. */
+@Composable
+fun RsButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    accent: Boolean = false,
+    outlined: Boolean = false,
+    enabled: Boolean = true,
+    size: ButtonSize = ButtonSize.Large,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val fill = when {
+        outlined -> Color.Transparent
+        accent -> scheme.tertiary
+        else -> scheme.primary
+    }
+    val ink = when {
+        outlined -> scheme.onSurface
+        accent -> scheme.onTertiary
+        else -> scheme.onPrimary
+    }
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        color = if (enabled) fill else scheme.secondaryContainer,
+        contentColor = if (enabled) ink else scheme.onSurfaceVariant,
+        border = if (outlined) BorderStroke(1.dp, scheme.secondaryContainer) else null,
+    ) {
+        Row(
+            Modifier.heightIn(min = size.height).padding(horizontal = size.sidePadding),
+            horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) Icon(icon, contentDescription = null, Modifier.size(20.dp))
+            Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
+}
+
+/** Fades the sides of a scrolling row where more of it is hidden. */
+fun Modifier.fadingSides(scroll: ScrollState, width: Dp = 24.dp): Modifier =
+    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        val edge = width.toPx()
+        if (scroll.canScrollBackward) {
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, edge), blendMode = BlendMode.DstIn)
+        }
+        if (scroll.canScrollForward) {
+            drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - edge, size.width), blendMode = BlendMode.DstIn)
+        }
+    }
+
+/** The filled tick that ends a tool row. */
+@Composable
+fun AcceptButton(description: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Surface(
+        onClick, modifier.size(56.dp, 32.dp), enabled,
+        shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primary,
+    ) { Icon(RsIcons.Check, description, Modifier.padding(Space.xs)) }
+}
+
+/** Shows a setting's state. The row around it handles the touch. */
+@Composable
+fun RsSwitch(on: Boolean) {
+    val place by animateFloatAsState(if (on) 1f else 0f)
+    val thumb = if (on) MaterialTheme.colorScheme.primary else Palette.Grey2
+    Box(Modifier.size(34.dp, 20.dp), contentAlignment = Alignment.CenterStart) {
+        val track = if (on) thumb.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+        Box(Modifier.fillMaxWidth().height(14.dp).background(track, CircleShape))
+        Box(Modifier.offset(x = 14.dp * place).size(20.dp).shadow(1.dp, CircleShape).background(thumb, CircleShape))
+    }
+}
+
+@Composable
+fun ToolButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    maxLines: Int = 1,
+) {
+    val color = if (enabled) tint else tint.copy(alpha = 0.38f)
+    Column(
+        modifier
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(top = Space.s),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = color)
+        Text(label, color = color, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = maxLines)
+    }
+}
+
+@Composable
+fun PageSheet(path: String?, description: String?, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop) {
+    Box(
+        modifier
+            .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.extraSmall)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraSmall),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (path == null) {
+            Icon(RsIcons.Page, contentDescription = description, tint = MaterialTheme.colorScheme.outline)
+        } else {
+            AsyncImage(
+                model = path,
+                contentDescription = description,
+                contentScale = scale,
+                alignment = if (scale == ContentScale.Crop) Alignment.TopCenter else Alignment.Center,
+                modifier = Modifier.fillMaxSize().padding(1.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun SelectionBox(selected: Boolean, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(2.dp)
+    Box(
+        modifier.size(20.dp).padding(2.dp)
+            .then(if (selected) Modifier.background(scheme.primary, shape) else Modifier.border(1.dp, scheme.secondaryContainer, shape)),
+        contentAlignment = Alignment.Center,
+    ) { if (selected) Icon(RsIcons.Check, null, Modifier.size(14.dp), tint = scheme.onPrimary) }
+}
+
+@Composable
+fun SearchBox(iconSize: Dp, color: Color, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier.background(color, MaterialTheme.shapes.small).padding(start = Space.m),
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(RsIcons.Search, null, Modifier.size(iconSize), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        content()
+    }
+}
+
+@Composable
+fun <T> SegmentedChoice(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(modifier.fillMaxWidth().background(scheme.secondaryContainer, MaterialTheme.shapes.medium).padding(Space.xs)) {
+        options.forEach { (value, label) ->
+            val on = value == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .background(if (on) scheme.primary else Color.Transparent, MaterialTheme.shapes.small)
+                    .selectable(on, role = Role.RadioButton) { onSelect(value) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    color = if (on) scheme.onPrimary else scheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun EmptyState(title: String, body: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
+    Column(
+        modifier.fillMaxWidth().padding(Space.xxl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(
+            body,
+            Modifier.widthIn(max = 320.dp).padding(bottom = Space.l),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
+        action()
+    }
+}
+
+/** Covers the screen and swallows touches while work that must not be interrupted runs. */
+@Composable
+fun BusyOverlay(message: String) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Black.copy(alpha = 0.55f))
+            .clickable(remember { MutableInteractionSource() }, indication = null) {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Row(
+                Modifier.padding(horizontal = Space.xl, vertical = Space.l),
+                horizontalArrangement = Arrangement.spacedBy(Space.l),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                Text(message, style = MaterialTheme.typography.titleSmall)
+            }
+        }
+    }
+}
+
+@Composable
+fun ConfirmDialog(title: String, body: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismiss) {
+        Surface(Modifier.width(320.dp), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 20.dp)) {
+                Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                if (body != null) {
+                    Text(
+                        body, Modifier.fillMaxWidth().padding(top = Space.m), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                    )
+                }
+                Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                    val scheme = MaterialTheme.colorScheme
+                    DialogButton("Cancel", scheme.onSurface, scheme.secondaryContainer, onDismiss)
+                    DialogButton(confirm, scheme.error, scheme.error.copy(alpha = 0.3f)) { onDismiss(); onConfirm() }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.DialogButton(text: String, color: Color, background: Color, onClick: () -> Unit) {
+    Box(
+        Modifier.weight(1f).heightIn(min = 41.dp).clip(MaterialTheme.shapes.small).background(background)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = color, style = MaterialTheme.typography.titleSmall) }
+}
+
+@Composable
+fun TextInputDialog(
+    title: String,
+    initial: String,
+    confirm: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    hint: String? = null,
+    allowEmpty: Boolean = false,
+) {
+    var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    val focus = remember { FocusRequester() }
+    val valid = allowEmpty || value.text.isNotBlank()
+    val submit = {
+        if (valid) {
+            onDismiss()
+            onConfirm(value.text.trim())
+        }
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value,
+                onValueChange = { value = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                singleLine = true,
+                supportingText = hint?.let { { Text(it) } },
+                keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+            )
+        },
+        confirmButton = { TextButton(onClick = submit, enabled = valid) { Text(confirm) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+fun RenameDocumentDialog(title: String, onRename: (String) -> Unit, onDismiss: () -> Unit) =
+    TextInputDialog("Rename document", title, "Rename", onRename, onDismiss)
+
+@Composable
+fun TagsDialog(tags: List<String>, onSave: (List<String>) -> Unit, onDismiss: () -> Unit) = TextInputDialog(
+    "Tags", tags.joinToString(", "), "Save", { onSave(it.split(',')) }, onDismiss,
+    hint = "Separate tags with commas", allowEmpty = true,
+)
+
+@Composable
+fun DeletePagesDialog(count: Int, totalCount: Int, onDelete: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog(
+    if (count == 1) "Delete this page?" else "Delete $count pages?",
+    if (count == totalCount) "No page is left then, so the document is deleted too." else "This cannot be undone.",
+    "Delete", onDelete, onDismiss,
+)
+
+@Composable
+fun DeletablePage(
+    path: String,
+    description: String,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    colorFilter: ColorFilter? = null,
+) {
+    var pageRatio by remember { mutableStateOf<Float?>(null) }
+    Box(modifier.fillMaxSize().padding(Space.l), contentAlignment = Alignment.Center) {
+        // Until the image is loaded its shape is unknown and it fills the space.
+        Box(pageRatio?.let { Modifier.aspectRatio(it) } ?: Modifier.fillMaxSize()) {
+            AsyncImage(
+                model = path,
+                contentDescription = description,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+                colorFilter = colorFilter,
+                onSuccess = { loaded -> pageRatio = loaded.painter.intrinsicSize.run { if (height > 0) width / height else null } },
+            )
+            if (pageRatio != null) DeleteBadge(onDelete)
+        }
+    }
+}
+
+@Composable
+private fun DeleteBadge(onDelete: () -> Unit) {
+    IconButton(onDelete) {
+        Box(Modifier.size(24.dp).background(Palette.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(RsIcons.Trash, "Delete page", Modifier.size(18.dp), tint = Palette.White)
+        }
+    }
+}
+
+@Composable
+fun RoundToolButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.clickable(role = Role.Button, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.background, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp))
+        }
+        Text(label, Modifier.padding(top = Space.xs), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}

@@ -1,0 +1,23 @@
+#pragma once
+
+// C surface of scan_core for Kotlin/Native. Every call returns 1 on success; on failure it returns 0
+// and writes a message to `error`. No C++ exception leaves these functions.
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// out: x,y for four corners clockwise from top-left, then the confidence.
+int rs_detect(const char* path, float out[9], char* error, int errorSize);
+
+int rs_detect_frame(const unsigned char* pixels, int width, int height, int rowBytes, int quarterTurns, int blueFirst,
+                    float out[9], char* error, int errorSize);
+
+int rs_render(const char* in, const char* out, const float quad[8], int quarterTurns, int filter, int brightness,
+              int contrast, int maxSide, int quality, int* width, int* height, char* error, int errorSize);
+
+int rs_recompress(const char* in, const char* out, int maxSide, int quality, int* width, int* height, char* error,
+                  int errorSize);
+
+#ifdef __cplusplus
+}
+#endif
