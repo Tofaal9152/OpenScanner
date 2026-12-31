@@ -2,8 +2,9 @@ package io.github.chayanforyou.rescanner.feature.viewer
 
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.attempt
 import io.github.chayanforyou.rescanner.core.common.importFailure
-import io.github.chayanforyou.rescanner.domain.engine.ScanEngineException
+import io.github.chayanforyou.rescanner.core.common.moved
 import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
@@ -48,10 +49,9 @@ internal fun reduceViewer(state: ViewerState, event: ViewerEvent): ViewerState =
     is ViewerEvent.PagesLoaded -> state.withPages(event.pages, state.waiting)
     is ViewerEvent.ImportAdvanced -> state.withPages(event.pages, event.waiting)
     is ViewerEvent.PageDragged -> {
-        val from = state.pages.indexOfFirst { it.id == event.pageId }
-        val to = state.pages.indexOfFirst { it.id == event.ontoPageId }
-        if (from < 0 || to < 0) state
-        else state.copy(pages = state.pages.toMutableList().apply { add(to, removeAt(from)) })
+        val dragged = state.pages.find { it.id == event.pageId }
+        val onto = state.pages.find { it.id == event.ontoPageId }
+        if (dragged == null || onto == null) state else state.copy(pages = state.pages.moved(dragged, onto))
     }
     is ViewerEvent.Busy -> state.copy(busy = event.message)
     is ViewerEvent.RotatePage -> state.copy(busy = "Turning page")
@@ -95,9 +95,9 @@ class ViewerViewModel(
             ViewerEvent.DragEnded -> launch { saveOrder(current.pages.map { it.id }) }
             is ViewerEvent.RotatePage -> launch {
                 try {
-                    editPage(event.pageId) { it.copy(quarterTurns = (it.quarterTurns + 1).mod(4)) }
-                } catch (_: ScanEngineException) {
-                    emit(ViewerEffect.Message("The page could not be turned"))
+                    attempt({ editPage(event.pageId) { it.copy(quarterTurns = (it.quarterTurns + 1).mod(4)) } }) {
+                        emit(ViewerEffect.Message("The page could not be turned"))
+                    }
                 } finally {
                     send(ViewerEvent.Busy(null))
                 }

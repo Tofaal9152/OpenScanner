@@ -1,12 +1,12 @@
 package io.github.chayanforyou.rescanner.feature.documents
 
 import androidx.lifecycle.viewModelScope
-import io.github.chayanforyou.rescanner.core.common.moved
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.attempt
+import io.github.chayanforyou.rescanner.core.common.moved
 import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.usecase.MergeDocuments
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -60,11 +60,9 @@ class MergeViewModel(
         if (event !is MergeEvent.Merge) return
         val (ids, keepOriginals) = current.chosen.map { it.id } to current.keepOriginals
         viewModelScope.launch {
-            try {
+            attempt({
                 emit(MergeEffect.Merged(withContext(Dispatchers.Default) { mergeDocuments(ids, folderId, keepOriginals) }))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
+            }) {
                 send(MergeEvent.MergeFailed)
                 emit(MergeEffect.Message("The documents could not be merged. Check free storage and try again."))
             }

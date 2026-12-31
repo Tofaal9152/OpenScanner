@@ -3,8 +3,8 @@ package io.github.chayanforyou.rescanner.feature.enhance
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.ImportProgress
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.attempt
 import io.github.chayanforyou.rescanner.core.common.importFailure
-import io.github.chayanforyou.rescanner.domain.engine.ScanEngineException
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
@@ -47,10 +47,10 @@ data class EnhanceState(
 ) {
     val item: EnhanceItem? get() = items.getOrNull(index)
 
-    /** Takes over stored pages, keeping looks not saved yet and dropping previews of pages whose outline changed. */
+    /** Takes over stored pages, keeping looks not saved yet and dropping previews of pages that no longer look like them. */
     fun withPages(pages: List<Page>): EnhanceState {
         val known = items.associateBy { it.page.id }
-        val reshaped = pages.filter { page -> known[page.id]?.page?.hasSameOutline(page) == false }.mapTo(mutableSetOf()) { it.id }
+        val reshaped = pages.filter { page -> known[page.id]?.page?.isDrawnLike(page) == false }.mapTo(mutableSetOf()) { it.id }
         return copy(
             items = pages.map { page -> EnhanceItem(page, known[page.id]?.look ?: page.edits.look) },
             index = index.coerceIn(0, pages.lastIndex.coerceAtLeast(0)),
@@ -69,8 +69,9 @@ private fun Page.turned(quarterTurns: Int) = copy(edits = edits.turned(quarterTu
 
 private fun PageEdits.turned(by: Int) = copy(quarterTurns = (quarterTurns + by).mod(4))
 
-private fun Page.hasSameOutline(other: Page) =
-    edits.quad == other.edits.quad && edits.quarterTurns == other.edits.quarterTurns
+/** Whether previews of this page fit the other version too; the looks have previews of their own. */
+private fun Page.isDrawnLike(other: Page) =
+    edits.quad == other.edits.quad && edits.quarterTurns == other.edits.quarterTurns && edits.marks == other.edits.marks
 
 sealed interface EnhanceEvent {
     data class DocumentLoaded(val title: String, val pageCount: Int) : EnhanceEvent
@@ -200,12 +201,12 @@ class EnhanceViewModel(
         sharpening?.cancel()
         val item = current.item ?: return
         rendering = viewModelScope.launch {
-            try {
+            attempt({
                 if (!current.revealed) renderLargePreview(item.page, ScanFilter.Original)
                 renderLargePreview(item.page, item.look.filter)
                 ScanFilter.entries.forEach { renderThumbnail(item.page, it) }
                 renderLargePreview(item.page, ScanFilter.Original)
-            } catch (_: ScanEngineException) {
+            }) {
                 emit(EnhanceEffect.Message("The preview could not be drawn"))
             }
         }
@@ -220,10 +221,10 @@ class EnhanceViewModel(
         val item = current.item ?: return
         sharpening?.cancel()
         sharpening = viewModelScope.launch {
-            try {
+            attempt({
                 val path = renderPreview(item.page, item.look.filter, ZOOMED_SIDE)
                 send(EnhanceEvent.PreviewReady(PreviewKey(item.page.id, item.look.filter), path))
-            } catch (_: ScanEngineException) {
+            }) {
                 // The preview already shown stays.
             }
         }
@@ -298,9 +299,7 @@ class EnhanceViewModel(
     private fun launchWork(failureMessage: String, work: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                editing.withLock { work() }
-            } catch (_: ScanEngineException) {
-                emit(EnhanceEffect.Message(failureMessage))
+                attempt({ editing.withLock { work() } }) { emit(EnhanceEffect.Message(failureMessage)) }
             } finally {
                 send(EnhanceEvent.WorkEnded)
             }

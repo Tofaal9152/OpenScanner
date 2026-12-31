@@ -428,7 +428,8 @@ internal fun BusyCover(modifier: Modifier = Modifier, visible: Boolean = true, c
 }
 
 @Composable
-fun BusyOverlay(message: String, delayMillis: Long = 0) {
+fun BusyOverlay(message: String, delayMillis: Long = 0, blocksBack: Boolean = false) {
+    if (blocksBack) BackAction {}
     var shown by remember { mutableStateOf(delayMillis == 0L) }
     LaunchedEffect(Unit) {
         delay(delayMillis)

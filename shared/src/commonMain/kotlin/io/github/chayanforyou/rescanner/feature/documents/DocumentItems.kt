@@ -42,7 +42,6 @@ import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.core.ui.ToolIcons
 import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.model.Folder
-import io.github.chayanforyou.rescanner.domain.model.Page
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

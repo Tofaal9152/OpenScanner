@@ -3,6 +3,7 @@ package io.github.chayanforyou.rescanner.feature.camera
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.ImportProgress
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.attempt
 import io.github.chayanforyou.rescanner.core.common.importFailure
 import io.github.chayanforyou.rescanner.domain.engine.CameraFrame
 import io.github.chayanforyou.rescanner.domain.engine.ScanEngine
@@ -17,7 +18,6 @@ import io.github.chayanforyou.rescanner.domain.usecase.CopyCards
 import io.github.chayanforyou.rescanner.domain.usecase.ImportImages
 import io.github.chayanforyou.rescanner.domain.usecase.PhotoContent
 import io.github.chayanforyou.rescanner.domain.usecase.ReplacePage
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -180,11 +180,9 @@ class CameraViewModel(
     }
 
     private suspend fun importCard(photos: List<String>) {
-        val sheet = try {
+        val sheet = attempt({
             copyCards(photos, current.card)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
+        }) {
             emit(CameraEffect.Message("The card could not be copied. Try again."))
             giveUp()
             return

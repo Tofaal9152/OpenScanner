@@ -1,7 +1,9 @@
 package io.github.chayanforyou.rescanner.feature.enhance
 
+import io.github.chayanforyou.rescanner.domain.model.BrushMark
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
+import io.github.chayanforyou.rescanner.domain.model.PageMarks
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,5 +45,14 @@ class EnhanceReducerTest {
         assertEquals(emptyMap(), turned.previews)
         assertEquals(mapOf(key to "small"), turned.thumbnails)
         assertEquals(turned.items, reduceEnhance(turned, EnhanceEvent.Loaded(turned.items.map { it.page })).items)
+    }
+
+    @Test
+    fun signingAPageDropsItsPreviews() {
+        val unsigned = page("a")
+        val signed = unsigned.copy(edits = PageEdits(marks = PageMarks(listOf(BrushMark(emptyList())))))
+        val key = PreviewKey("a", ScanFilter.Original)
+        val state = EnhanceState().withPages(listOf(unsigned)).copy(previews = mapOf(key to "old"))
+        assertEquals(emptyMap(), state.withPages(listOf(signed)).previews)
     }
 }

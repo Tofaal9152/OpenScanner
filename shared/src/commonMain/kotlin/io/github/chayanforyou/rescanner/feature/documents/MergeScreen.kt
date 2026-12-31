@@ -82,10 +82,7 @@ fun MergeScreen(viewModel: MergeViewModel, onMerged: (documentId: String) -> Uni
             onClose = { adding = false },
         )
     }
-    if (state.merging) {
-        BackAction {}
-        BusyOverlay("Merging…", delayMillis = 300)
-    }
+    if (state.merging) BusyOverlay("Merging…", delayMillis = 300, blocksBack = true)
 }
 
 @Composable

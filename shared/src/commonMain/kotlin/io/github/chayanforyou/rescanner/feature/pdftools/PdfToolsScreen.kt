@@ -10,10 +10,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.rescanner.core.ui.EmptyState
 import io.github.chayanforyou.rescanner.core.ui.RsTopBar
 import io.github.chayanforyou.rescanner.core.ui.Space
@@ -40,7 +40,7 @@ fun PdfToolsScreen(onOpen: (PdfTool) -> Unit, onBack: () -> Unit) {
 /** Every tool starts with the document it works on. */
 @Composable
 fun PickDocumentScreen(tool: PdfTool, documents: DocumentRepository, onPicked: (documentId: String) -> Unit, onBack: () -> Unit) {
-    val all by remember { documents.observeDocuments() }.collectAsState(null)
+    val all by remember { documents.observeDocuments() }.collectAsStateWithLifecycle(null)
     val usable = all?.filter { it.pageCount > 0 }?.sortedByDescending { it.updatedAt }
     Scaffold(topBar = { RsTopBar(tool.label, onBack) }) { padding ->
         if (usable?.isEmpty() == true) EmptyState("No documents yet", "Scan or import a document first.", Modifier.padding(padding))

@@ -2,10 +2,10 @@ package io.github.chayanforyou.rescanner.feature.pdftools
 
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.attempt
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.usecase.CopyPages
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,12 +44,10 @@ class ExtractViewModel(
         if (event !is ExtractEvent.Extract) return
         val pages = current.run { pages.filter { it.id in chosen } }
         viewModelScope.launch {
-            try {
+            attempt({
                 val folderId = documents.document(documentId)?.folderId
                 emit(ExtractEffect.Extracted(withContext(Dispatchers.Default) { copyPages(pages, folderId) }))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
+            }) {
                 send(ExtractEvent.ExtractFailed)
                 emit(ExtractEffect.Message("The pages could not be copied. Check free storage and try again."))
             }

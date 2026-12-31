@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,7 +57,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -115,6 +113,7 @@ fun EnhanceScreen(
     onImportImages: () -> Unit,
     onRetake: (pageId: String) -> Unit,
     onCrop: (pageId: String) -> Unit,
+    onSign: (pageId: String) -> Unit,
     onSaved: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -203,7 +202,7 @@ fun EnhanceScreen(
                         onAdjust = { adjustingTone = !adjustingTone },
                     )
                     if (afterImport) {
-                        ImportTools(state, send, announceUnavailable, onImportImages, onRetake.takeIf { fromCamera }, onCrop, onManagePages = { managingPages = true })
+                        ImportTools(state, send, announceUnavailable, onImportImages, onRetake.takeIf { fromCamera }, onCrop, onSign, onManagePages = { managingPages = true })
                     } else {
                         SheetTitleBar("Filter", onBack, { send(EnhanceEvent.Save) }, acceptEnabled = item != null)
                     }
@@ -320,16 +319,18 @@ private fun ImportTools(
     onImportImages: () -> Unit,
     onRetake: ((pageId: String) -> Unit)?,
     onCrop: (pageId: String) -> Unit,
+    onSign: (pageId: String) -> Unit,
     onManagePages: () -> Unit,
 ) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     val scroll = rememberScrollState()
-    // Cropping reads the stored page, so a turn still being stored has to end first.
-    var cropWaiting by remember { mutableStateOf(false) }
-    LaunchedEffect(cropWaiting, state.turning) {
-        if (cropWaiting && !state.turning) {
-            cropWaiting = false
-            state.item?.let { onCrop(it.page.id) }
+    // Other screens read the stored page, so a turn still being stored has to end first.
+    var waitingScreen by remember { mutableStateOf<((pageId: String) -> Unit)?>(null) }
+    LaunchedEffect(waitingScreen, state.turning) {
+        val open = waitingScreen
+        if (open != null && !state.turning) {
+            waitingScreen = null
+            state.item?.let { open(it.page.id) }
         }
     }
     Row(Modifier.fillMaxWidth().height(67.dp).padding(start = Space.m, end = Space.l)) {
@@ -342,9 +343,9 @@ private fun ImportTools(
                 ToolButton(RsIcons.Retake, "Retake", { state.item?.let { onRetake(it.page.id) } }, slot, hasPage)
             }
             ToolButton(RsIcons.RotateLeft, "Left", { send(EnhanceEvent.TurnShownPage(quarterTurns = -1)) }, slot, hasPage)
-            ToolButton(RsIcons.Crop, "Crop", { cropWaiting = true }, slot, hasPage)
+            ToolButton(RsIcons.Crop, "Crop", { waitingScreen = onCrop }, slot, hasPage)
             ToolButton(RsIcons.TextScan, "Extract Text", { announceUnavailable("Extract Text") }, slot)
-            ToolButton(RsIcons.Sign, "Sign", { announceUnavailable("Sign") }, slot)
+            ToolButton(RsIcons.Sign, "Sign", { waitingScreen = onSign }, slot, hasPage)
             ToolButton(RsIcons.ManagePages, "Manage Pages", onManagePages, slot, hasPage, maxLines = 2)
         }
         AcceptButton(

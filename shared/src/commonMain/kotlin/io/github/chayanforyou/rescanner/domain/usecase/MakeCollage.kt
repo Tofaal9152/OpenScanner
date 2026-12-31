@@ -6,7 +6,7 @@ import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.repository.IdGenerator
 import io.github.chayanforyou.rescanner.domain.repository.ImageStore
 
-/** Puts the pages of a document on A4 sheets, several to a sheet, and stores the sheets as a new document. */
+/** Puts the pages of a document on A4 sheets, several to a sheet, and stores the sheets as a new document. Returns null if any sheet is lost. */
 class MakeCollage(
     private val documents: DocumentRepository,
     private val images: ImageStore,
@@ -19,7 +19,10 @@ class MakeCollage(
         try {
             sheets.forEach { (path, placed) -> painter.paintSheet(path, placed) }
             val folderId = documents.document(documentId)?.folderId
-            return importImages(sheets.map { "file://${it.first}" }, folderId = folderId, content = PhotoContent.FinishedSheet).documentId
+            val stored = importImages(sheets.map { "file://${it.first}" }, folderId = folderId, content = PhotoContent.FinishedSheet)
+            if (stored.failed == 0) return stored.documentId
+            stored.documentId?.let { documents.delete(setOf(it)) }
+            return null
         } finally {
             sheets.forEach { images.delete(it.first) }
         }

@@ -2,8 +2,8 @@ package io.github.chayanforyou.rescanner.feature.crop
 
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.attempt
 import io.github.chayanforyou.rescanner.domain.engine.ScanEngine
-import io.github.chayanforyou.rescanner.domain.engine.ScanEngineException
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.Quad
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
@@ -74,9 +74,9 @@ class CropViewModel(
     private fun detect() {
         val page = current.item?.page ?: return
         viewModelScope.launch {
-            val found = try {
+            val found = attempt({
                 engine.detectPage(page.originalPath)
-            } catch (_: ScanEngineException) {
+            }) {
                 null
             }
             send(CropEvent.Detected(found?.quad?.takeIf { found.found }))
@@ -86,12 +86,12 @@ class CropViewModel(
 
     private fun save() {
         viewModelScope.launch {
-            try {
+            attempt({
                 current.item?.takeIf { it.changed }?.let { item ->
                     editPage(item.page.id) { it.copy(quad = item.quad, quarterTurns = item.turns) }
                 }
                 emit(CropEffect.Saved)
-            } catch (_: ScanEngineException) {
+            }) {
                 send(CropEvent.SaveFailed)
                 emit(CropEffect.Message("The crop could not be saved. Check free storage and try again."))
             }

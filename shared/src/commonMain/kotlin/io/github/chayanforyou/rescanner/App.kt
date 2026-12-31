@@ -279,6 +279,7 @@ fun App() {
                     onImportImages = entry::importImages,
                     onRetake = { entry.once { nav.navigate(CameraRoute(route.documentId, replacesPage = it, returnsPages = true)) } },
                     onCrop = { entry.once { nav.navigate(CropRoute(it, route.afterImport)) } },
+                    onSign = { entry.once { nav.navigate(MarkupRoute(route.documentId, MarkupTool.Sign, it)) } },
                     onSaved = {
                         back(entry)
                         // Pages added from an open document return to it instead of stacking a second copy.

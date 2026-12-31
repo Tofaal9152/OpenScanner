@@ -2,6 +2,7 @@ package io.github.chayanforyou.rescanner.feature.markup
 
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.attempt
 import io.github.chayanforyou.rescanner.core.ui.MakeMarkFills
 import io.github.chayanforyou.rescanner.core.ui.MarkFills
 import io.github.chayanforyou.rescanner.domain.model.BrushMark
@@ -18,7 +19,6 @@ import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.repository.SignatureRepository
 import io.github.chayanforyou.rescanner.domain.usecase.EditPage
 import io.github.chayanforyou.rescanner.domain.usecase.RenderPreview
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 enum class MarkupTool(val title: String) {
@@ -83,7 +83,7 @@ sealed interface MarkupEffect {
 }
 
 internal fun reduceMarkup(state: MarkupState, event: MarkupEvent): MarkupState = when (event) {
-    is MarkupEvent.Loaded -> state.copy(title = event.title, pages = event.pages, selected = event.pages.watermarkPlace().takeIf { state.tool == MarkupTool.Watermark })
+    is MarkupEvent.Loaded -> state.copy(title = event.title, pages = event.pages, selected = event.pages.firstOrNull()?.watermarkPlace().takeIf { state.tool == MarkupTool.Watermark })
     is MarkupEvent.ImageReady -> state.copy(
         pages = state.pages.map { if (it.page.id == event.pageId) it.copy(imagePath = event.path, fills = event.fills) else it },
     )
@@ -111,13 +111,12 @@ internal fun reduceMarkup(state: MarkupState, event: MarkupEvent): MarkupState =
     MarkupEvent.SavingFailed -> state.copy(saving = false)
 }
 
-private fun List<MarkedPage>.watermarkPlace(): MarkPlace? = firstNotNullOfOrNull { page ->
-    page.marks.indexOfFirst(::isWatermark).takeIf { it >= 0 }?.let { MarkPlace(page.page.id, it) }
-}
+private fun MarkedPage.watermarkPlace(): MarkPlace? = marks.indexOfFirst(::isWatermark).takeIf { it >= 0 }?.let { MarkPlace(page.id, it) }
 
 /** The page in sight stands for the others that are open. */
 private fun MarkupState.watermarkOnAllPages(): MarkupState {
     val watermark = pages.first().marks.filter(::isWatermark)
+    if (watermark.isEmpty() && !changed) return this
     return copy(pages = pages.take(1) + pages.drop(1).map { it.copy(marks = it.marks.filterNot(::isWatermark) + watermark) })
 }
 
@@ -179,13 +178,11 @@ class MarkupViewModel(
         stored = pages.associate { it.page.id to it.marks }
         send(MarkupEvent.Loaded(documents.document(documentId)?.title.orEmpty(), pages))
         pages.forEach { marked ->
-            try {
+            attempt({
                 val path = renderPreview.withoutMarks(marked.page)
                 val fills = makeFills(path, marked.marks + inkMark(emptyList(), current.tool))
                 send(MarkupEvent.ImageReady(marked.page.id, path, fills))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
+            }) {
                 emit(MarkupEffect.Message("The page could not be opened"))
             }
         }
@@ -200,14 +197,12 @@ class MarkupViewModel(
     }
 
     private fun save() = viewModelScope.launch {
-        try {
+        attempt({
             current.pages.filter { it.marks != stored[it.page.id] }.forEach { marked ->
                 editPage(marked.page.id) { it.copy(marks = PageMarks(marked.marks, it.quarterTurns)) }
             }
             emit(MarkupEffect.Saved)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
+        }) {
             send(MarkupEvent.SavingFailed)
             emit(MarkupEffect.Message("The page could not be saved. Check free storage and try again."))
         }

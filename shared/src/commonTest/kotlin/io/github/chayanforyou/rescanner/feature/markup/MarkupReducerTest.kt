@@ -85,4 +85,12 @@ class MarkupReducerTest {
         val state = MarkupState(MarkupTool.Watermark).after(MarkupEvent.Loaded("Doc", listOf(page("a", old), page("b", text, old))), MarkupEvent.SelectedChanged(new), MarkupEvent.Save)
         assertEquals(listOf(listOf<Mark>(new), listOf(text, new)), state.pages.map { it.marks })
     }
+
+    @Test
+    fun aWatermarkOnAnotherPageIsNotTakenForOneOnThePageInSight() {
+        val watermark = text.copy(isWatermark = true)
+        val state = MarkupState(MarkupTool.Watermark).after(MarkupEvent.Loaded("Doc", listOf(page("a", text), page("b", watermark))))
+        assertNull(state.selected)
+        assertEquals(listOf<Mark>(watermark), state.after(MarkupEvent.Save).pages[1].marks)
+    }
 }

@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.chayanforyou.rescanner.core.ui.AcceptButton
-import io.github.chayanforyou.rescanner.core.ui.BackAction
 import io.github.chayanforyou.rescanner.core.ui.BusyOverlay
 import io.github.chayanforyou.rescanner.core.ui.PageChip
 import io.github.chayanforyou.rescanner.core.ui.Palette
@@ -86,10 +85,7 @@ fun CollageScreen(viewModel: CollageViewModel, onSaved: (documentId: String) -> 
                     }
                 }
             }
-            if (state.saving) {
-                BackAction {}
-                BusyOverlay("Saving…")
-            }
+            if (state.saving) BusyOverlay("Saving…", blocksBack = true)
         }
     }
 }

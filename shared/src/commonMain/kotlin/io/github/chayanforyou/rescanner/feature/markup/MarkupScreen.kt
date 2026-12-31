@@ -98,10 +98,7 @@ fun MarkupScreen(viewModel: MarkupViewModel, onClose: () -> Unit) {
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }
-            if (state.saving) {
-                BackAction {}
-                BusyOverlay("Saving…")
-            }
+            if (state.saving) BusyOverlay("Saving…", blocksBack = true)
         }
         if (confirmingLeave) {
             ConfirmDialog("Unsaved Changes", "Leaving will discard the unsaved changes.", "Discard", onClose, { confirmingLeave = false })
@@ -284,30 +281,28 @@ private fun TextTool(state: MarkupState, send: (MarkupEvent) -> Unit, onLeave: (
     var rewording by remember { mutableStateOf(false) }
     val marked = state.pages.firstOrNull() ?: return
     val selected = state.selectedMark
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f)) {
-            PageTool(
-                state.tool.title, onLeave, onSave,
-                page = {
-                    MarkupPage(
-                        marked, state.tool, selectedIndex = state.selected?.index,
-                        frameActions = FrameActions({ send(MarkupEvent.SelectedChanged(it)) }, { editing = false; send(MarkupEvent.SelectedRemoved) }, { editing = true }),
-                        onTap = { at, hit ->
-                            editing = false
-                            send(MarkupEvent.MarkSelected(hit?.let { MarkPlace(marked.page.id, it) }))
-                            if (hit == null && state.selected == null) newTextAt = at
-                        },
-                    )
-                },
-            ) {
-                Text(
-                    "Tap anywhere on the image to add text.", Modifier.fillMaxWidth().padding(vertical = Space.l),
-                    style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+    Box(Modifier.fillMaxSize()) {
+        PageTool(
+            state.tool.title, onLeave, onSave,
+            page = {
+                MarkupPage(
+                    marked, state.tool, selectedIndex = state.selected?.index,
+                    frameActions = FrameActions({ send(MarkupEvent.SelectedChanged(it)) }, { editing = false; send(MarkupEvent.SelectedRemoved) }, { editing = true }),
+                    onTap = { at, hit ->
+                        editing = false
+                        send(MarkupEvent.MarkSelected(hit?.let { MarkPlace(marked.page.id, it) }))
+                        if (hit == null && state.selected == null) newTextAt = at
+                    },
                 )
-            }
-            if (editing && selected != null) Box(Modifier.align(Alignment.BottomCenter)) {
-                MarkPanel(selected, { send(MarkupEvent.SelectedChanged(it)) }, onEditText = { rewording = true }, onApplyToAll = null, onClose = { editing = false })
-            }
+            },
+        ) {
+            Text(
+                "Tap anywhere on the image to add text.", Modifier.fillMaxWidth().padding(vertical = Space.l),
+                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+            )
+        }
+        if (editing && selected != null) Box(Modifier.align(Alignment.BottomCenter)) {
+            MarkPanel(selected, { send(MarkupEvent.SelectedChanged(it)) }, onEditText = { rewording = true }, onApplyToAll = null, onClose = { editing = false })
         }
     }
     newTextAt?.let { at ->

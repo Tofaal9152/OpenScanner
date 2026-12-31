@@ -2,12 +2,12 @@ package io.github.chayanforyou.rescanner.feature.collage
 
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.attempt
 import io.github.chayanforyou.rescanner.domain.model.CollageLayout
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PlacedImage
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.usecase.MakeCollage
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
 data class CollageState(
@@ -49,11 +49,9 @@ class CollageViewModel(
     override fun handle(event: CollageEvent) {
         if (event !is CollageEvent.Save) return
         viewModelScope.launch {
-            val collage = try {
+            val collage = attempt({
                 makeCollage(documentId, current.layout)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
+            }) {
                 null
             }
             if (collage != null) {

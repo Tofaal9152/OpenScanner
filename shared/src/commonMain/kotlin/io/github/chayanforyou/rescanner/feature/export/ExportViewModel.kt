@@ -2,6 +2,7 @@ package io.github.chayanforyou.rescanner.feature.export
 
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
+import io.github.chayanforyou.rescanner.core.common.attempt
 import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.model.ExportFormat
 import io.github.chayanforyou.rescanner.domain.model.ExportQuality
@@ -11,7 +12,6 @@ import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.repository.SettingsRepository
 import io.github.chayanforyou.rescanner.domain.usecase.ExportDocument
 import io.github.chayanforyou.rescanner.domain.usecase.ExportRequest
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,12 +73,10 @@ class ExportViewModel(
         val request = ExportRequest(documentId, current.format, current.pageSize, current.quality)
         viewModelScope.launch {
             try {
-                val files = withContext(Dispatchers.Default) { exportDocument(request) { send(ExportEvent.Advanced(it)) } }
-                emit(ExportEffect.Deliver(files, event.destination))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                emit(ExportEffect.Message("The export failed. Check free storage and try again."))
+                attempt({
+                    val files = withContext(Dispatchers.Default) { exportDocument(request) { send(ExportEvent.Advanced(it)) } }
+                    emit(ExportEffect.Deliver(files, event.destination))
+                }) { emit(ExportEffect.Message("The export failed. Check free storage and try again.")) }
             } finally {
                 send(ExportEvent.Ended)
             }
