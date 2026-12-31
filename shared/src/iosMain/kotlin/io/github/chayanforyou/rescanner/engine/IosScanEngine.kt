@@ -74,7 +74,7 @@ internal class IosScanEngine : ScanEngine {
         check(
             rs_render(
                 sourcePath, targetPath, quad.refTo(0), edits.quarterTurns, edits.filter.nativeId,
-                edits.brightness, edits.contrast, maxSide, jpegQuality, width.ptr, height.ptr, error, ERROR_SIZE,
+                edits.brightness, edits.contrast, edits.details, maxSide, jpegQuality, width.ptr, height.ptr, error, ERROR_SIZE,
             ),
             error,
         )

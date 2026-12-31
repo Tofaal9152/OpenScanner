@@ -41,6 +41,7 @@ private enum class ToneControl(
 ) {
     Contrast("Contrast", RsIcons.Contrast, Look::contrast, EnhanceEvent::ContrastChanged),
     Brightness("Brightness", RsIcons.Brightness, Look::brightness, EnhanceEvent::BrightnessChanged),
+    Details("Details", RsIcons.Details, Look::details, EnhanceEvent::DetailsChanged),
 }
 
 // Levels run from -100 to 100 inside the app; the slider shows them as 0 to 100 with 50 as neutral.
@@ -53,7 +54,6 @@ private fun percentToLevel(percent: Int) = percent * 2 - 100
 internal fun TonePanel(
     look: Look,
     send: (EnhanceEvent) -> Unit,
-    announceUnavailable: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -86,7 +86,6 @@ internal fun TonePanel(
                         tint = if (control == selected) scheme.primary else scheme.onSurface,
                     )
                 }
-                ToolButton(RsIcons.Details, "Details", { announceUnavailable("Details") }, slot)
             }
             RsIconButton(RsIcons.Check, "Accept", onClose, Modifier.size(64.dp, 56.dp))
         }

@@ -44,9 +44,9 @@ class EditPage(private val documents: DocumentRepository, private val renderPage
 
 /** Small renders of one page, used by the filter strip and the live preview. */
 class RenderPreview(private val engine: ScanEngine, private val images: ImageStore, private val painter: MarkPainter) {
-    /** Tone sliders are left out: the UI applies them live with the same formula the engine uses. */
-    suspend operator fun invoke(page: Page, filter: ScanFilter, maxSide: Int): String {
-        val edits = page.edits.copy(filter = filter, brightness = 0, contrast = 0)
+    /** Brightness and contrast are left out: the UI applies them live with the same formula the engine uses. */
+    suspend operator fun invoke(page: Page, filter: ScanFilter, details: Int, maxSide: Int): String {
+        val edits = page.edits.copy(filter = filter, brightness = 0, contrast = 0, details = details)
         val path = images.previewPath("${page.id}_${edits.hashCode().toUInt()}_$maxSide.jpg")
         if (images.size(path) <= 0L) {
             val size = engine.render(page.originalPath, path, edits, maxSide, 85)

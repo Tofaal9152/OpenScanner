@@ -13,7 +13,7 @@ int rs_detect_frame(const unsigned char* pixels, int width, int height, int rowB
                     float out[9], char* error, int errorSize);
 
 int rs_render(const char* in, const char* out, const float quad[8], int quarterTurns, int filter, int brightness,
-              int contrast, int maxSide, int quality, int* width, int* height, char* error, int errorSize);
+              int contrast, int details, int maxSide, int quality, int* width, int* height, char* error, int errorSize);
 
 int rs_clear_paper(const char* in, const char* out, char* error, int errorSize);
 

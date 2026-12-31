@@ -27,11 +27,13 @@ struct Edits {
     Filter filter;
     int brightness;  // -100..100
     int contrast;    // -100..100
+    int details;     // -100..100, from soft to sharp
 };
 
 Detection detectPage(const cv::Mat& bgr);
 cv::Mat flatten(const cv::Mat& bgr, const Quad& quad);
 cv::Mat applyFilter(const cv::Mat& bgr, Filter filter);
+cv::Mat adjustDetails(const cv::Mat& img, int details);
 cv::Mat adjustTone(const cv::Mat& img, int brightness, int contrast);
 
 // File based entry points. They throw std::runtime_error or cv::Exception on failure.

@@ -34,7 +34,7 @@ internal class OpenCvScanEngine : ScanEngine {
         val quad = edits.quad.corners.flatMap { listOf(it.x, it.y) }.toFloatArray()
         NativeScanCore.render(
             sourcePath, targetPath, quad, edits.quarterTurns, edits.filter.nativeId,
-            edits.brightness, edits.contrast, maxSide, jpegQuality,
+            edits.brightness, edits.contrast, edits.details, maxSide, jpegQuality,
         ).toSize()
     }
 

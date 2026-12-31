@@ -210,7 +210,7 @@ fun EnhanceScreen(
             }
             state.item?.takeIf { adjustingTone && afterImport }?.let { item ->
                 Box(contentAlignment = Alignment.BottomCenter) {
-                    key(item.page.id) { TonePanel(item.look, send, announceUnavailable, onClose = { adjustingTone = false }) }
+                    key(item.page.id) { TonePanel(item.look, send, onClose = { adjustingTone = false }) }
                 }
             }
             if (managingPages) {
@@ -242,7 +242,7 @@ private fun PagePreview(
     modifier: Modifier = Modifier,
 ) {
     val shownFilter = if (showingOriginal) ScanFilter.Original else item.look.filter
-    val ready = state.previews[PreviewKey(item.page.id, shownFilter)]?.let {
+    val ready = state.previews[PreviewKey(item.page.id, shownFilter, if (showingOriginal) 0 else item.look.details)]?.let {
         ShownPreview(it, item.page.edits.quarterTurns, if (showingOriginal) null else toneFilter(item.look.brightness, item.look.contrast))
     }
     // Until the new look is ready the page keeps the one before, so nothing flashes empty.

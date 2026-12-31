@@ -42,7 +42,7 @@ int rs_detect_frame(const unsigned char* pixels, int width, int height, int rowB
 }
 
 int rs_render(const char* in, const char* out, const float quad[8], int quarterTurns, int filter, int brightness,
-              int contrast, int maxSide, int quality, int* width, int* height, char* error, int errorSize) {
+              int contrast, int details, int maxSide, int quality, int* width, int* height, char* error, int errorSize) {
     return guarded(error, errorSize, [&] {
         rescanner::Edits edits{};
         for (int i = 0; i < 4; ++i) edits.quad[i] = {quad[i * 2], quad[i * 2 + 1]};
@@ -50,6 +50,7 @@ int rs_render(const char* in, const char* out, const float quad[8], int quarterT
         edits.filter = static_cast<rescanner::Filter>(filter);
         edits.brightness = brightness;
         edits.contrast = contrast;
+        edits.details = details;
         const cv::Size size = rescanner::renderFile(in, out, edits, maxSide, quality);
         *width = size.width;
         *height = size.height;

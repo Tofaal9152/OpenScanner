@@ -72,7 +72,7 @@ JNI_FN(jfloatArray, detectFrame)(JNIEnv* env, jobject, jbyteArray pixels, jint w
 }
 
 JNI_FN(jlong, render)(JNIEnv* env, jobject, jstring in, jstring out, jfloatArray quad, jint turns, jint filter,
-                      jint brightness, jint contrast, jint maxSide, jint quality) {
+                      jint brightness, jint contrast, jint details, jint maxSide, jint quality) {
     return guarded(env, [&]() -> jlong {
         if (env->GetArrayLength(quad) != 8) throw std::runtime_error("Quad needs 8 values");
         jfloat q[8];
@@ -83,6 +83,7 @@ JNI_FN(jlong, render)(JNIEnv* env, jobject, jstring in, jstring out, jfloatArray
         edits.filter = static_cast<rescanner::Filter>(filter);
         edits.brightness = brightness;
         edits.contrast = contrast;
+        edits.details = details;
         return packSize(rescanner::renderFile(toString(env, in), toString(env, out), edits, maxSide, quality));
     });
 }

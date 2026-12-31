@@ -72,9 +72,9 @@ class ScanCoreTest {
         }
     }
 
-    private fun render(file: File, filter: Int, quad: FloatArray, turns: Int = 0, maxSide: Int = 0): Bitmap {
+    private fun render(file: File, filter: Int, quad: FloatArray, turns: Int = 0, maxSide: Int = 0, details: Int = 0): Bitmap {
         val out = File(dir, "out_$filter.jpg")
-        val size = NativeScanCore.render(file.path, out.path, quad, turns, filter, 0, 0, maxSide, 92)
+        val size = NativeScanCore.render(file.path, out.path, quad, turns, filter, 0, 0, details, maxSide, 92)
         return BitmapFactory.decodeFile(out.path).also {
             assertEquals(it.width, (size ushr 32).toInt())
             assertEquals(it.height, size.toInt())
@@ -261,5 +261,12 @@ class ScanCoreTest {
     fun unreadableFileThrowsInsteadOfCrashing() {
         val junk = File(dir, "junk.jpg").apply { writeText("nope") }
         assertFailsWith<RuntimeException> { NativeScanCore.detect(junk.path) }
+    }
+
+    @Test
+    fun detailsSharpenOrSoftenThePrint() {
+        val file = scene("details", Color.DKGRAY, frontal, ink = Color.GRAY)
+        val (soft, plain, sharp) = listOf(-100, 0, 100).map { render(file, 0, normalised(frontal), details = it).darkestInColumn(.15f) }
+        assertTrue(soft > plain + 5 && sharp < plain - 5, "soft $soft, plain $plain, sharp $sharp")
     }
 }

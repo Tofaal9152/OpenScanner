@@ -25,11 +25,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-data class Look(val filter: ScanFilter, val brightness: Int = 0, val contrast: Int = 0)
+data class Look(val filter: ScanFilter, val brightness: Int = 0, val contrast: Int = 0, val details: Int = 0)
 
 data class EnhanceItem(val page: Page, val look: Look)
 
-data class PreviewKey(val pageId: String, val filter: ScanFilter)
+data class PreviewKey(val pageId: String, val filter: ScanFilter, val details: Int = 0)
 
 data class EnhanceState(
     val title: String = "",
@@ -63,7 +63,7 @@ data class EnhanceState(
         copy(items = items.mapIndexed { i, it -> if (i == index) it.copy(look = change(it.look)) else it })
 }
 
-private val PageEdits.look get() = Look(filter, brightness, contrast)
+private val PageEdits.look get() = Look(filter, brightness, contrast, details)
 
 private fun Page.turned(quarterTurns: Int) = copy(edits = edits.turned(quarterTurns))
 
@@ -90,6 +90,7 @@ sealed interface EnhanceEvent {
     data class FilterChosen(val filter: ScanFilter) : EnhanceEvent
     data class BrightnessChanged(val value: Int) : EnhanceEvent
     data class ContrastChanged(val value: Int) : EnhanceEvent
+    data class DetailsChanged(val value: Int) : EnhanceEvent
     data object ApplyToAll : EnhanceEvent
     data class PreviewReady(val key: PreviewKey, val path: String) : EnhanceEvent
     data class ThumbnailReady(val key: PreviewKey, val path: String) : EnhanceEvent
@@ -111,6 +112,7 @@ internal fun reduceEnhance(state: EnhanceState, event: EnhanceEvent): EnhanceSta
     is EnhanceEvent.FilterChosen -> state.updateItem { it.copy(filter = event.filter) }
     is EnhanceEvent.BrightnessChanged -> state.updateItem { it.copy(brightness = event.value.coerceIn(-100, 100)) }
     is EnhanceEvent.ContrastChanged -> state.updateItem { it.copy(contrast = event.value.coerceIn(-100, 100)) }
+    is EnhanceEvent.DetailsChanged -> state.updateItem { it.copy(details = event.value.coerceIn(-100, 100)) }
     EnhanceEvent.ApplyToAll -> state.item?.let { source ->
         state.copy(items = state.items.map { it.copy(look = source.look) })
     } ?: state
@@ -180,6 +182,7 @@ class EnhanceViewModel(
                 render()
             }
             is EnhanceEvent.PageShown, is EnhanceEvent.FilterChosen, EnhanceEvent.ApplyToAll -> render()
+            is EnhanceEvent.DetailsChanged -> render(pauseMillis = SLIDER_PAUSE_MILLIS)
             EnhanceEvent.Save -> save()
             is EnhanceEvent.TurnPages -> turnPages(event.pageIds, event.quarterTurns)
             is EnhanceEvent.TurnShownPage -> {
@@ -196,14 +199,15 @@ class EnhanceViewModel(
     }
 
     /** Large preview first, then the strip, then the original for comparing. A newer request replaces an older one. */
-    private fun render() {
+    private fun render(pauseMillis: Long = 0) {
         rendering?.cancel()
         sharpening?.cancel()
         val item = current.item ?: return
         rendering = viewModelScope.launch {
             attempt({
+                delay(pauseMillis)
                 if (!current.revealed) renderLargePreview(item.page, ScanFilter.Original)
-                renderLargePreview(item.page, item.look.filter)
+                renderLargePreview(item.page, item.look.filter, item.look.details)
                 ScanFilter.entries.forEach { renderThumbnail(item.page, it) }
                 renderLargePreview(item.page, ScanFilter.Original)
             }) {
@@ -212,9 +216,9 @@ class EnhanceViewModel(
         }
     }
 
-    private suspend fun renderLargePreview(page: Page, filter: ScanFilter) {
-        val key = PreviewKey(page.id, filter)
-        if (key !in current.previews) send(EnhanceEvent.PreviewReady(key, renderPreview(page, filter, PREVIEW_SIDE)))
+    private suspend fun renderLargePreview(page: Page, filter: ScanFilter, details: Int = 0) {
+        val key = PreviewKey(page.id, filter, details)
+        if (key !in current.previews) send(EnhanceEvent.PreviewReady(key, renderPreview(page, filter, details, PREVIEW_SIDE)))
     }
 
     private fun sharpen() {
@@ -222,8 +226,8 @@ class EnhanceViewModel(
         sharpening?.cancel()
         sharpening = viewModelScope.launch {
             attempt({
-                val path = renderPreview(item.page, item.look.filter, ZOOMED_SIDE)
-                send(EnhanceEvent.PreviewReady(PreviewKey(item.page.id, item.look.filter), path))
+                val path = renderPreview(item.page, item.look.filter, item.look.details, ZOOMED_SIDE)
+                send(EnhanceEvent.PreviewReady(PreviewKey(item.page.id, item.look.filter, item.look.details), path))
             }) {
                 // The preview already shown stays.
             }
@@ -232,7 +236,7 @@ class EnhanceViewModel(
 
     private suspend fun renderThumbnail(page: Page, filter: ScanFilter) {
         val key = PreviewKey(page.id, filter)
-        if (key !in current.thumbnails) send(EnhanceEvent.ThumbnailReady(key, renderPreview(page, filter, THUMBNAIL_SIDE)))
+        if (key !in current.thumbnails) send(EnhanceEvent.ThumbnailReady(key, renderPreview(page, filter, details = 0, THUMBNAIL_SIDE)))
     }
 
     private fun save() {
@@ -240,7 +244,7 @@ class EnhanceViewModel(
         launchWork("The pages could not be saved. Check free storage and try again.") {
             current.items.forEach { item ->
                 editPage(item.page.id) {
-                    it.copy(filter = item.look.filter, brightness = item.look.brightness, contrast = item.look.contrast)
+                    it.copy(filter = item.look.filter, brightness = item.look.brightness, contrast = item.look.contrast, details = item.look.details)
                 }
             }
             emit(EnhanceEffect.Saved)
@@ -311,5 +315,6 @@ class EnhanceViewModel(
         const val ZOOMED_SIDE = 2800
         const val THUMBNAIL_SIDE = 220
         const val TURN_PAUSE_MILLIS = 400L
+        const val SLIDER_PAUSE_MILLIS = 120L
     }
 }

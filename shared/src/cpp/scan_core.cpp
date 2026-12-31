@@ -715,6 +715,16 @@ cv::Mat applyFilter(const cv::Mat& bgr, Filter filter) {
     return bgr;
 }
 
+cv::Mat adjustDetails(const cv::Mat& img, int details) {
+    if (details == 0) return img;
+    // The blur grows with the image, so that a small preview looks like the full page.
+    cv::Mat soft, out;
+    cv::GaussianBlur(img, soft, {}, std::max(0.6, std::max(img.cols, img.rows) / 1400.0));
+    const double amount = std::clamp(details, -100, 100) / (details > 0 ? 60.0 : 100.0);
+    cv::addWeighted(img, 1 + amount, soft, -amount, 0, out);
+    return out;
+}
+
 cv::Mat adjustTone(const cv::Mat& img, int brightness, int contrast) {
     if (brightness == 0 && contrast == 0) return img;
     // Must stay identical to ToneAdjust.kt, which draws the live slider preview.
@@ -747,7 +757,8 @@ cv::Size renderFile(const std::string& in, const std::string& out, const Edits& 
         src = load(in);
     }
     cv::Mat img = limitSide(flatten(src, edits.quad), maxSide);
-    img = adjustTone(applyFilter(turned(img, edits.quarterTurns), edits.filter), edits.brightness, edits.contrast);
+    img = adjustDetails(applyFilter(turned(img, edits.quarterTurns), edits.filter), edits.details);
+    img = adjustTone(img, edits.brightness, edits.contrast);
     save(out, img, quality);
     return img.size();
 }

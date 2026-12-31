@@ -21,6 +21,7 @@ object NativeScanCore {
         filter: Int,
         brightness: Int,
         contrast: Int,
+        details: Int,
         maxSide: Int,
         quality: Int,
     ): Long
