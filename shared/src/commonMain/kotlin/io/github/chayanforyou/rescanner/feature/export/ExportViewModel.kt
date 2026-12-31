@@ -54,11 +54,14 @@ internal fun reduceExport(state: ExportState, event: ExportEvent): ExportState =
 
 class ExportViewModel(
     private val documentId: String,
+    format: ExportFormat,
+    /** Without one, the quality of the settings is used. */
+    quality: ExportQuality?,
     documents: DocumentRepository,
     settings: SettingsRepository,
     private val exportDocument: ExportDocument,
 ) : MviViewModel<ExportState, ExportEvent, ExportEffect>(
-    settings.settings.value.let { ExportState(pageSize = it.pageSize, quality = it.quality) },
+    settings.settings.value.let { ExportState(format = format, pageSize = it.pageSize, quality = quality ?: it.quality) },
     ::reduceExport,
 ) {
     init {

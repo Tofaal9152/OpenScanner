@@ -80,6 +80,7 @@ object RsIcons {
     val Resize by icon("M10 4H4v6M4 4l6.5 6.5M14 20h6v-6M20 20l-6.5-6.5", lineWidth = 2.4f)
     val Calendar by icon("M4 5.5h16v15H4zM8 3v4.5M16 3v4.5M4 10.5h16M7.5 14h2M11 14h2M14.5 14h2M7.5 17.3h2M11 17.3h2")
     val Sliders by icon("M3 8h8.5M17 8h4M3 16h4M12.5 16H21M14.2 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9.8 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z")
+    val Compress by icon("M4 4h16M4 20h16M12 6.5v4M9.8 8.8L12 11l2.2-2.2M12 17.5v-4M9.8 15.2L12 13l2.2 2.2")
     val AllFeatures by icon(filled = listOf(2.4f, 9.9f, 17.4f).let { spots ->
         spots.joinToString("") { y -> spots.joinToString("") { x -> "M$x ${y}h4.2v4.2h-4.2z" } }
     })

@@ -227,7 +227,7 @@ private fun PageTool(
 @Composable
 private fun PenTool(state: MarkupState, send: (MarkupEvent) -> Unit, onLeave: () -> Unit, onSave: () -> Unit) {
     val hasColor = state.tool == MarkupTool.Brush
-    var ink by remember { mutableStateOf(Ink()) }
+    var ink by remember { mutableStateOf(if (state.tool == MarkupTool.Erase) Ink(size = 0.7f) else Ink()) }
     var eraserSize by remember { mutableStateOf(0.4f) }
     var erasing by remember { mutableStateOf(false) }
     var showsSettings by remember { mutableStateOf(false) }

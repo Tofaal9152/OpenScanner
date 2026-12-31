@@ -69,3 +69,9 @@ enum class CollageLayout(val rows: Int, val columns: Int) {
         }
     }
 }
+
+/** All pages below each other in full width. The height comes with it, in widths. */
+fun longImage(pages: List<Page>): Pair<List<PlacedImage>, Float> {
+    val tops = pages.runningFold(0f) { top, page -> top + 1 / page.aspectRatio }
+    return pages.mapIndexed { index, page -> PlacedImage(page.processedPath, 0f, tops[index], 1f, 1 / page.aspectRatio) } to tops.last()
+}

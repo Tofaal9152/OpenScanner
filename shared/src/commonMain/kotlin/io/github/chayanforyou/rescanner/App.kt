@@ -24,6 +24,8 @@ import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import io.github.chayanforyou.rescanner.core.ui.ReScannerTheme
 import io.github.chayanforyou.rescanner.core.ui.addPhotoLibrary
+import io.github.chayanforyou.rescanner.domain.model.ExportFormat
+import io.github.chayanforyou.rescanner.domain.model.ExportQuality
 import io.github.chayanforyou.rescanner.domain.usecase.PageImports
 import io.github.chayanforyou.rescanner.feature.camera.CameraEvent
 import io.github.chayanforyou.rescanner.feature.camera.CameraScreen
@@ -44,6 +46,10 @@ import io.github.chayanforyou.rescanner.feature.importing.ImportFilesScreen
 import io.github.chayanforyou.rescanner.feature.importing.SelectPhotoScreen
 import io.github.chayanforyou.rescanner.feature.markup.MarkupScreen
 import io.github.chayanforyou.rescanner.feature.markup.MarkupTool
+import io.github.chayanforyou.rescanner.feature.pdftools.ExtractScreen
+import io.github.chayanforyou.rescanner.feature.pdftools.PdfTool
+import io.github.chayanforyou.rescanner.feature.pdftools.PdfToolsScreen
+import io.github.chayanforyou.rescanner.feature.pdftools.PickDocumentScreen
 import io.github.chayanforyou.rescanner.feature.settings.SettingsScreen
 import io.github.chayanforyou.rescanner.feature.viewer.DocumentScreen
 import io.github.chayanforyou.rescanner.feature.viewer.PageEditScreen
@@ -106,7 +112,16 @@ private data class MarkupRoute(val documentId: String, val tool: MarkupTool, val
 private data class CollageRoute(val documentId: String)
 
 @Serializable
-private data class ExportRoute(val documentId: String)
+private data class ExportRoute(val documentId: String, val format: ExportFormat = ExportFormat.Pdf, val compressed: Boolean = false)
+
+@Serializable
+private data object PdfToolsRoute
+
+@Serializable
+private data class PickDocumentRoute(val tool: PdfTool)
+
+@Serializable
+private data class ExtractRoute(val documentId: String)
 
 /** Hands on what an import screen above this one picked, once. */
 @Composable
@@ -185,6 +200,8 @@ fun App() {
                     onImportFiles = entry::importFiles,
                     onReviewPages = { documentId, pageIds -> nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true)) },
                     onExportDocument = { entry.once { nav.navigate(ExportRoute(it)) } },
+                    onPdfTools = { entry.once { nav.navigate(PdfToolsRoute) } },
+                    onPdfTool = { entry.once { nav.navigate(PickDocumentRoute(it)) } },
                     onMergeDocuments = { entry.once { nav.navigate(MergeRoute(it, folderId = null)) } },
                     onBack = null,
                     me = { SettingsScreen(koinViewModel(), Modifier.padding(bottom = it.calculateBottomPadding())) },
@@ -203,6 +220,8 @@ fun App() {
                     onImportFiles = entry::importFiles,
                     onReviewPages = { documentId, pageIds -> nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true)) },
                     onExportDocument = {},
+                    onPdfTools = { entry.once { nav.navigate(PdfToolsRoute) } },
+                    onPdfTool = { entry.once { nav.navigate(PickDocumentRoute(it)) } },
                     onMergeDocuments = { entry.once { nav.navigate(MergeRoute(it, route.folderId)) } },
                     onBack = { back(entry) },
                 )
@@ -328,7 +347,42 @@ fun App() {
                 )
             }
             composable<ExportRoute> { entry ->
-                ExportScreen(koinViewModel { parametersOf(entry.toRoute<ExportRoute>().documentId) }, onBack = { back(entry) })
+                val route = entry.toRoute<ExportRoute>()
+                ExportScreen(
+                    koinViewModel { parametersOf(route.documentId, route.format, ExportQuality.Small.takeIf { route.compressed }) }, onBack = { back(entry) },
+                )
+            }
+            composable<PdfToolsRoute> { entry ->
+                PdfToolsScreen(onOpen = { entry.once { nav.navigate(PickDocumentRoute(it)) } }, onBack = { back(entry) })
+            }
+            composable<PickDocumentRoute> { entry ->
+                val tool = entry.toRoute<PickDocumentRoute>().tool
+                PickDocumentScreen(
+                    tool, koinInject(), onBack = { back(entry) },
+                    onPicked = { documentId ->
+                        entry.once {
+                            nav.navigate(
+                                when (tool) {
+                                    PdfTool.ToImages -> ExportRoute(documentId, ExportFormat.Jpeg)
+                                    PdfTool.ToLongImage -> ExportRoute(documentId, ExportFormat.LongImage)
+                                    PdfTool.Compress -> ExportRoute(documentId, compressed = true)
+                                    PdfTool.Sign -> MarkupRoute(documentId, MarkupTool.Sign)
+                                    PdfTool.Watermark -> MarkupRoute(documentId, MarkupTool.Watermark)
+                                    PdfTool.Merge -> MergeRoute(listOf(documentId), folderId = null)
+                                    PdfTool.Extract -> ExtractRoute(documentId)
+                                    PdfTool.Reorder -> DocumentRoute(documentId, asGrid = true)
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+            composable<ExtractRoute> { entry ->
+                ExtractScreen(
+                    koinViewModel { parametersOf(entry.toRoute<ExtractRoute>().documentId) },
+                    onExtracted = { nav.navigate(DocumentRoute(it)) { popUpTo<ExtractRoute> { inclusive = true } } },
+                    onBack = { back(entry) },
+                )
             }
         }
     }

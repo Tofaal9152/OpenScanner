@@ -77,4 +77,12 @@ class MarkupReducerTest {
         assertEquals(MarkPoint(0f, 0f), signature.lines[0].points[0])
         assertEquals(1f, signature.lines[0].points[1].x, 0.001f)
     }
+
+    @Test
+    fun aWatermarkIsSavedOnEveryOpenPageInPlaceOfAnOlderOne() {
+        val old = text.copy(text = "Old", isWatermark = true)
+        val new = old.copy(text = "New")
+        val state = MarkupState(MarkupTool.Watermark).after(MarkupEvent.Loaded("Doc", listOf(page("a", old), page("b", text, old))), MarkupEvent.SelectedChanged(new), MarkupEvent.Save)
+        assertEquals(listOf(listOf<Mark>(new), listOf(text, new)), state.pages.map { it.marks })
+    }
 }

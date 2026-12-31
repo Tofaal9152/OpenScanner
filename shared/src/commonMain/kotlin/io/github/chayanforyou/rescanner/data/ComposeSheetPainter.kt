@@ -18,17 +18,13 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
-// A4 at 300 dpi.
-private const val SHEET_WIDTH = 2480
-private const val SHEET_HEIGHT = 3508
-
 class ComposeSheetPainter(private val images: ImageStore, private val io: CoroutineDispatcher) : SheetPainter {
-    override suspend fun paintSheet(targetPath: String, placed: List<PlacedImage>) = withContext(io) {
-        val sheet = ImageBitmap(SHEET_WIDTH, SHEET_HEIGHT)
+    override suspend fun paintSheet(targetPath: String, placed: List<PlacedImage>, height: Float, pixels: Int) = withContext(io) {
+        fun Float.px() = (this * pixels).roundToInt()
+        val sheet = ImageBitmap(pixels, height.px())
         val canvas = Canvas(sheet)
-        canvas.drawRect(Rect(Offset.Zero, Size(SHEET_WIDTH.toFloat(), SHEET_HEIGHT.toFloat())), Paint().apply { color = Color.White })
+        canvas.drawRect(Rect(Offset.Zero, Size(sheet.width.toFloat(), sheet.height.toFloat())), Paint().apply { color = Color.White })
         val smooth = Paint().apply { filterQuality = FilterQuality.High }
-        fun Float.px() = (this * SHEET_WIDTH).roundToInt()
         placed.forEach {
             canvas.drawImageRect(
                 images.read(it.path).decodeToImageBitmap(),

@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +52,7 @@ import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.model.Folder
 import io.github.chayanforyou.rescanner.feature.camera.ScanMode
+import io.github.chayanforyou.rescanner.feature.pdftools.PdfTool
 
 private enum class Sheet { NewFolder, NewFolderForSelection, RenameFolder, DeleteFolder, DeleteDocuments, RenameDocument, Tags, Move }
 
@@ -63,6 +66,8 @@ fun DocumentsScreen(
     onImportFiles: () -> Unit,
     onReviewPages: (documentId: String, pageIds: List<String>) -> Unit,
     onExportDocument: (String) -> Unit,
+    onPdfTools: () -> Unit,
+    onPdfTool: (PdfTool) -> Unit,
     onMergeDocuments: (List<String>) -> Unit,
     onBack: (() -> Unit)?,
     me: @Composable (PaddingValues) -> Unit = {},
@@ -90,7 +95,7 @@ fun DocumentsScreen(
     val isMain = onBack == null
     val announceUnavailable = rememberUnavailableNotice(snackbar)
     val tools = remember(onOpenCamera, onImportImages, onImportFiles, announceUnavailable) {
-        ToolCatalog(onOpenCamera, onImportImages, onImportFiles, { sheet = Sheet.NewFolder }, { tab = MainTab.Tools }, announceUnavailable)
+        ToolCatalog(onOpenCamera, onImportImages, onImportFiles, onPdfTools, onPdfTool, { sheet = Sheet.NewFolder }, { tab = MainTab.Tools }, announceUnavailable)
     }
 
     BackAction(enabled = state.selecting) { send(DocumentsEvent.SelectionCleared) }
@@ -169,12 +174,9 @@ private fun ToolsTab(padding: PaddingValues, sections: List<Pair<String, List<To
         Column(
             Modifier.fillMaxSize()
                 .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                .padding(horizontal = Space.xl),
+                .verticalScroll(rememberScrollState()).padding(horizontal = Space.xl).padding(bottom = Space.xl),
         ) {
-            sections.forEach { (title, items) ->
-                Text(title, Modifier.offset(x = -Space.xs).padding(top = 20.dp, bottom = Space.l), style = MaterialTheme.typography.titleSmall)
-                ToolGrid(items, ToolGridStyle.Tools)
-            }
+            ToolSections(sections)
         }
     }
 }

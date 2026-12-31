@@ -3,12 +3,13 @@ package io.github.chayanforyou.rescanner.domain
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.repository.ImageStore
+import io.github.chayanforyou.rescanner.domain.usecase.CopyPages
 import io.github.chayanforyou.rescanner.domain.usecase.MergeDocuments
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertNull
+import kotlinx.coroutines.test.runTest
 
 class MergeDocumentsTest {
     private val documents = FakeDocuments()
@@ -19,7 +20,7 @@ class MergeDocumentsTest {
         return id
     }
 
-    private fun merge(images: ImageStore = FakeImages) = MergeDocuments(documents, images, CountingIds(), FakeClock)
+    private fun merge(images: ImageStore = FakeImages) = MergeDocuments(documents, CopyPages(documents, images, CountingIds(), FakeClock))
 
     @Test
     fun pagesFollowTheChosenOrderAsCopies() = runTest {

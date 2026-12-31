@@ -1,13 +1,21 @@
 package io.github.chayanforyou.rescanner.domain.usecase
 
 import io.github.chayanforyou.rescanner.domain.engine.ScanEngine
+import io.github.chayanforyou.rescanner.domain.engine.SheetPainter
 import io.github.chayanforyou.rescanner.domain.model.ExportFormat
 import io.github.chayanforyou.rescanner.domain.model.ExportQuality
 import io.github.chayanforyou.rescanner.domain.model.ExportedFile
 import io.github.chayanforyou.rescanner.domain.model.PageSize
+import io.github.chayanforyou.rescanner.domain.model.longImage
 import io.github.chayanforyou.rescanner.domain.pdf.PdfWriter
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.repository.ImageStore
+import kotlin.math.sqrt
+
+private const val LONG_IMAGE_WIDTH = 1440
+// Keeps the picture, at 4 bytes per pixel, within what a phone can hold in memory.
+private const val LONG_IMAGE_PIXELS = 40_000_000f
+private const val LONGEST_JPEG = 65_000f
 
 data class ExportRequest(
     val documentId: String,
@@ -20,6 +28,7 @@ class ExportDocument(
     private val documents: DocumentRepository,
     private val images: ImageStore,
     private val engine: ScanEngine,
+    private val painter: SheetPainter,
 ) {
     suspend operator fun invoke(request: ExportRequest, onProgress: (done: Int) -> Unit = {}): List<ExportedFile> {
         val document = requireNotNull(documents.document(request.documentId)) { "Document no longer exists" }
@@ -38,6 +47,15 @@ class ExportDocument(
                 val path = images.exportPath("$name.pdf")
                 images.write(path, writer.finish())
                 listOf(ExportedFile(path, "application/pdf", images.size(path)))
+            }
+
+            ExportFormat.LongImage -> {
+                val (placed, height) = longImage(pages)
+                val width = minOf(LONG_IMAGE_WIDTH, sqrt(LONG_IMAGE_PIXELS / height).toInt(), (LONGEST_JPEG / height).toInt())
+                val path = images.exportPath("$name.jpg")
+                painter.paintSheet(path, placed, height, width)
+                onProgress(pages.size)
+                listOf(ExportedFile(path, "image/jpeg", images.size(path)))
             }
 
             ExportFormat.Jpeg -> pages.mapIndexed { i, page ->

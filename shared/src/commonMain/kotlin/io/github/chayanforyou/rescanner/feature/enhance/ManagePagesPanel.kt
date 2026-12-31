@@ -1,7 +1,6 @@
 package io.github.chayanforyou.rescanner.feature.enhance
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,11 +33,10 @@ import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.rescanner.core.common.moved
 import io.github.chayanforyou.rescanner.core.ui.BackAction
 import io.github.chayanforyou.rescanner.core.ui.DeletePagesDialog
-import io.github.chayanforyou.rescanner.core.ui.PageTile
 import io.github.chayanforyou.rescanner.core.ui.ReorderHint
 import io.github.chayanforyou.rescanner.core.ui.ReorderablePage
 import io.github.chayanforyou.rescanner.core.ui.RsIcons
-import io.github.chayanforyou.rescanner.core.ui.SelectionBox
+import io.github.chayanforyou.rescanner.core.ui.SelectablePageTile
 import io.github.chayanforyou.rescanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.core.ui.ToolButton
@@ -77,10 +75,7 @@ internal fun ManagePagesPanel(state: EnhanceState, send: (EnhanceEvent) -> Unit,
                         clickLabel = if (selected) "Deselect page" else "Select page",
                         onClick = { chosen = if (selected) selection - id else selection + id },
                     ) {
-                        PageTile(pagesById.getValue(id), index, ContentScale.Crop) {
-                            if (selected) Box(Modifier.matchParentSize().border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall))
-                            SelectionBox(selected, Modifier.align(Alignment.TopEnd).padding(Space.s))
-                        }
+                        SelectablePageTile(pagesById.getValue(id), index, selected, ContentScale.Crop)
                     }
                 }
             }

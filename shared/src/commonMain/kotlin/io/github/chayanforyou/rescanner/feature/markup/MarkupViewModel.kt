@@ -107,13 +107,21 @@ internal fun reduceMarkup(state: MarkupState, event: MarkupEvent): MarkupState =
     MarkupEvent.LineRedone -> state.undoneLines.lastOrNull()?.let { line ->
         reduceMarkup(state, MarkupEvent.LineDrawn(state.pages.first().page.id, line)).copy(undoneLines = state.undoneLines.dropLast(1))
     } ?: state
-    MarkupEvent.Save -> state.copy(saving = true)
+    MarkupEvent.Save -> (if (state.tool == MarkupTool.Watermark) state.watermarkOnAllPages() else state).copy(saving = true)
     MarkupEvent.SavingFailed -> state.copy(saving = false)
 }
 
 private fun List<MarkedPage>.watermarkPlace(): MarkPlace? = firstNotNullOfOrNull { page ->
-    page.marks.indexOfFirst { it is TextMark && it.isWatermark }.takeIf { it >= 0 }?.let { MarkPlace(page.page.id, it) }
+    page.marks.indexOfFirst(::isWatermark).takeIf { it >= 0 }?.let { MarkPlace(page.page.id, it) }
 }
+
+/** The page in sight stands for the others that are open. */
+private fun MarkupState.watermarkOnAllPages(): MarkupState {
+    val watermark = pages.first().marks.filter(::isWatermark)
+    return copy(pages = pages.take(1) + pages.drop(1).map { it.copy(marks = it.marks.filterNot(::isWatermark) + watermark) })
+}
+
+private fun isWatermark(mark: Mark) = mark is TextMark && mark.isWatermark
 
 private fun MarkupState.onSelected(change: MarkupState.(MarkPlace) -> MarkupState): MarkupState = selected?.let { change(it) } ?: this
 

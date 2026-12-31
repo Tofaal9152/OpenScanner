@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -29,11 +30,15 @@ import io.github.chayanforyou.rescanner.core.ui.ToolIcons
 import io.github.chayanforyou.rescanner.core.ui.toolLabel
 import io.github.chayanforyou.rescanner.domain.model.Folder
 import io.github.chayanforyou.rescanner.feature.camera.ScanMode
+import io.github.chayanforyou.rescanner.feature.pdftools.PdfTool
+import io.github.chayanforyou.rescanner.feature.pdftools.pdfToolSections
 
 internal class ToolItem(
     val icon: ImageVector,
     val label: String,
     val accent: Color = Palette.Brand,
+    /** For icons of one colour; the others bring their own. */
+    val tint: Color = Color.Unspecified,
     val onClick: () -> Unit,
 )
 
@@ -41,31 +46,32 @@ internal class ToolCatalog(
     openCamera: (ScanMode) -> Unit,
     importImages: () -> Unit,
     importFiles: () -> Unit,
+    openPdfTools: () -> Unit,
+    openPdfTool: (PdfTool) -> Unit,
     createFolder: () -> Unit,
     showAllTools: () -> Unit,
     private val announceUnavailable: (toolName: String) -> Unit,
 ) {
-    private fun planned(icon: ImageVector, label: String, accent: Color = Palette.Brand) =
-        ToolItem(icon, label, accent) { announceUnavailable(label) }
+    private fun planned(icon: ImageVector, label: String) = ToolItem(icon, label) { announceUnavailable(label) }
 
     private val idCards = ToolItem(ToolIcons.IdCards, "ID Cards") { openCamera(ScanMode.IdCards) }
     private val extractText = planned(ToolIcons.ExtractText, "Extract Text")
     private val book = ToolItem(ToolIcons.Book, "Book") { openCamera(ScanMode.Book) }
-    private val importFiles = ToolItem(ToolIcons.ImportFiles, "Import Files", Palette.ToolBlue, importFiles)
+    private val importFiles = ToolItem(ToolIcons.ImportFiles, "Import Files", Palette.ToolBlue, onClick = importFiles)
     private val importImages = ToolItem(ToolIcons.ImportPictures, "Import Images", onClick = importImages)
 
     val home = listOf(
         ToolItem(ToolIcons.SmartScan, "Smart Scan") { openCamera(ScanMode.Document) },
-        planned(ToolIcons.PdfTools, "PDF Tools", Palette.ToolRed),
-        ToolItem(ToolIcons.ImportImages, "Import Images", Palette.ToolBlue, importImages),
+        ToolItem(ToolIcons.PdfTools, "PDF Tools", Palette.ToolRed, onClick = openPdfTools),
+        ToolItem(ToolIcons.ImportImages, "Import Images", Palette.ToolBlue, onClick = importImages),
         this.importFiles,
         idCards,
         extractText,
         book,
         ToolItem(ToolIcons.All, "All", onClick = showAllTools),
     )
-    val files = listOf(this.importFiles, this.importImages, ToolItem(ToolIcons.CreateFolder, "Create Folder", Palette.ToolBlue, createFolder))
-    val sections = listOf("Scan" to listOf(idCards, extractText, book), "Import" to listOf(this.importImages, this.importFiles))
+    val files = listOf(this.importFiles, this.importImages, ToolItem(ToolIcons.CreateFolder, "Create Folder", Palette.ToolBlue, onClick = createFolder))
+    val sections = listOf("Scan" to listOf(idCards, extractText, book), "Import" to listOf(this.importImages, this.importFiles)) + pdfToolSections(openPdfTool)
 }
 
 internal enum class ToolGridStyle(val columnGap: Dp, val rowGap: Dp, val tintedCircles: Boolean) {
@@ -88,6 +94,12 @@ internal fun ToolGrid(tools: List<ToolItem>, style: ToolGridStyle) {
 }
 
 @Composable
+internal fun ToolSections(sections: List<Pair<String, List<ToolItem>>>) = sections.forEach { (title, items) ->
+    Text(title, Modifier.offset(x = -Space.xs).padding(top = 20.dp, bottom = Space.l), style = MaterialTheme.typography.titleSmall)
+    ToolGrid(items, ToolGridStyle.Tools)
+}
+
+@Composable
 private fun ToolCell(tool: ToolItem, style: ToolGridStyle, modifier: Modifier) {
     val typography = MaterialTheme.typography
     val labelStyle = if (style.tintedCircles) typography.labelSmall else typography.toolLabel
@@ -101,7 +113,7 @@ private fun ToolCell(tool: ToolItem, style: ToolGridStyle, modifier: Modifier) {
                 else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
             ),
             contentAlignment = Alignment.Center,
-        ) { Icon(tool.icon, null, Modifier.size(24.dp), tint = Color.Unspecified) }
+        ) { Icon(tool.icon, null, Modifier.size(24.dp), tint = tool.tint) }
         Text(
             tool.label, Modifier.padding(top = if (style.tintedCircles) Space.xs else 6.dp),
             style = labelStyle, textAlign = TextAlign.Center, maxLines = 2,

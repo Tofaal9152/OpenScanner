@@ -1,5 +1,6 @@
 package io.github.chayanforyou.rescanner.domain.engine
 
+import io.github.chayanforyou.rescanner.domain.model.A4_ASPECT
 import io.github.chayanforyou.rescanner.domain.model.Mark
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.PlacedImage
@@ -54,8 +55,8 @@ interface ScanEngine {
 }
 
 interface SheetPainter {
-    /** Writes a white A4 sheet with the images on it. */
-    suspend fun paintSheet(targetPath: String, placed: List<PlacedImage>)
+    /** Writes a white sheet with the images on it, A4 at 300 dpi if nothing else is asked for. [height] is in widths, [pixels] is the width. */
+    suspend fun paintSheet(targetPath: String, placed: List<PlacedImage>, height: Float = 1 / A4_ASPECT, pixels: Int = 2480)
 }
 
 interface MarkPainter {

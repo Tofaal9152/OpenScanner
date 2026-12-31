@@ -102,7 +102,7 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
             }
             Choice("Format") {
                 SegmentedChoice(
-                    listOf(ExportFormat.Pdf to "PDF", ExportFormat.Jpeg to "JPEG images"), state.format,
+                    listOf(ExportFormat.Pdf to "PDF", ExportFormat.Jpeg to "Images", ExportFormat.LongImage to "Long image"), state.format,
                     { send(ExportEvent.FormatChosen(it)) },
                 )
             }
@@ -111,7 +111,7 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
                     SegmentedChoice(PageSize.entries.map { it to it.name }, state.pageSize, { send(ExportEvent.PageSizeChosen(it)) })
                 }
             }
-            Choice("Quality", state.quality.note()) {
+            if (state.format != ExportFormat.LongImage) Choice("Quality", state.quality.note()) {
                 SegmentedChoice(ExportQuality.entries.map { it to it.name }, state.quality, { send(ExportEvent.QualityChosen(it)) })
             }
         }

@@ -6,6 +6,7 @@ import io.github.chayanforyou.rescanner.domain.model.NormPoint
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.Quad
+import io.github.chayanforyou.rescanner.domain.model.longImage
 import io.github.chayanforyou.rescanner.domain.usecase.bookPages
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,5 +67,13 @@ class SheetsTest {
         assertEquals(0.03f, first.left, 0.0001f)
         assertEquals(0.53f, second.left, 0.0001f)
         assertEquals(297f / 210, first.height / first.width, 0.001f)
+    }
+
+    @Test
+    fun aLongImageStacksThePagesInFullWidth() {
+        val pages = listOf(100 to 200, 200 to 100).mapIndexed { i, (w, h) -> Page("$i", "doc", i, "o", "p", "t", w, h, PageEdits()) }
+        val (placed, height) = longImage(pages)
+        assertEquals(listOf(0f, 2f), placed.map { it.top })
+        assertEquals(2.5f, height)
     }
 }

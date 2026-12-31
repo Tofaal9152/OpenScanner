@@ -1,5 +1,6 @@
 package io.github.chayanforyou.rescanner.core.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +60,12 @@ fun PageTile(path: String?, index: Int, scale: ContentScale = ContentScale.Fit, 
             style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+fun SelectablePageTile(page: Page, index: Int, selected: Boolean, scale: ContentScale) = PageTile(page, index, scale) {
+    if (selected) Box(Modifier.matchParentSize().border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall))
+    SelectionBox(selected, Modifier.align(Alignment.TopEnd).padding(Space.s))
 }
 
 /** Long-press lifts a page; dropping it over another takes that place. */

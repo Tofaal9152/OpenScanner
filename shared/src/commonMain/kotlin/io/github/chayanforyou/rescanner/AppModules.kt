@@ -12,6 +12,7 @@ import io.github.chayanforyou.rescanner.feature.enhance.enhanceModule
 import io.github.chayanforyou.rescanner.feature.export.exportModule
 import io.github.chayanforyou.rescanner.feature.importing.importModule
 import io.github.chayanforyou.rescanner.feature.markup.markupModule
+import io.github.chayanforyou.rescanner.feature.pdftools.pdfToolsModule
 import io.github.chayanforyou.rescanner.feature.settings.settingsModule
 import io.github.chayanforyou.rescanner.feature.viewer.viewerModule
 import kotlinx.coroutines.CoroutineDispatcher
@@ -26,7 +27,7 @@ fun startReScanner(platform: KoinAppDeclaration = {}) {
         platform()
         modules(
             domainModule, dataModule, engineModule,
-            documentsModule, cameraModule, cropModule, enhanceModule, viewerModule, markupModule, collageModule, exportModule, settingsModule, importModule,
+            documentsModule, cameraModule, cropModule, enhanceModule, viewerModule, markupModule, collageModule, pdfToolsModule, exportModule, settingsModule, importModule,
         )
     }.koin
     val images = koin.get<ImageStore>()

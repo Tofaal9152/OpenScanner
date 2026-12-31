@@ -82,7 +82,7 @@ enum class ExportQuality(val maxSide: Int, val jpegQuality: Int) {
     Small(1400, 65),
 }
 
-enum class ExportFormat { Pdf, Jpeg }
+enum class ExportFormat { Pdf, Jpeg, LongImage }
 
 data class ExportedFile(val path: String, val mimeType: String, val sizeBytes: Long)
 
