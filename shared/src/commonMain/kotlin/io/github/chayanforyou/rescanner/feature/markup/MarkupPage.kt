@@ -94,7 +94,7 @@ internal fun MarkupPage(
         ) {
             if (marked.imagePath != null && showsMarks) {
                 val drawing = line
-                drawMarks(if (drawing != null) marked.marks.withLine(drawing, tool, continuesDrawing) else marked.marks, texts, marked.mosaic)
+                drawMarks(if (drawing != null) marked.marks.withLine(drawing, tool, continuesDrawing) else marked.marks, texts, marked.fills)
             }
         }
         val selected = selectedIndex?.let { marked.marks.getOrNull(it) } as? PlacedMark

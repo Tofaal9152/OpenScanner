@@ -5,6 +5,7 @@ import io.github.chayanforyou.rescanner.domain.domainModule
 import io.github.chayanforyou.rescanner.domain.repository.ImageStore
 import io.github.chayanforyou.rescanner.engine.engineModule
 import io.github.chayanforyou.rescanner.feature.camera.cameraModule
+import io.github.chayanforyou.rescanner.feature.collage.collageModule
 import io.github.chayanforyou.rescanner.feature.crop.cropModule
 import io.github.chayanforyou.rescanner.feature.documents.documentsModule
 import io.github.chayanforyou.rescanner.feature.enhance.enhanceModule
@@ -25,7 +26,7 @@ fun startReScanner(platform: KoinAppDeclaration = {}) {
         platform()
         modules(
             domainModule, dataModule, engineModule,
-            documentsModule, cameraModule, cropModule, enhanceModule, viewerModule, markupModule, exportModule, settingsModule, importModule,
+            documentsModule, cameraModule, cropModule, enhanceModule, viewerModule, markupModule, collageModule, exportModule, settingsModule, importModule,
         )
     }.koin
     val images = koin.get<ImageStore>()

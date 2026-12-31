@@ -32,6 +32,11 @@ data class BrushMark(val lines: List<InkLine>) : Mark
 @SerialName("mosaic")
 data class MosaicMark(val lines: List<InkLine>) : Mark
 
+/** Shows bare paper where it was drawn. */
+@Serializable
+@SerialName("erase")
+data class EraseMark(val lines: List<InkLine>) : Mark
+
 /** [signature] is drawn in fractions of the frame width, [boldness] times as thick as it was signed. */
 @Serializable
 @SerialName("signature")
@@ -77,6 +82,7 @@ data class PageMarks(val items: List<Mark> = emptyList(), val quarterTurns: Int 
 private fun Mark.turnedRight(ratio: Float): Mark = when (this) {
     is BrushMark -> copy(lines = lines.map { it.turnedRight(ratio) })
     is MosaicMark -> copy(lines = lines.map { it.turnedRight(ratio) })
+    is EraseMark -> copy(lines = lines.map { it.turnedRight(ratio) })
     is PlacedMark -> placed(
         MarkFrame(frame.center.turnedRight(ratio), frame.width / ratio, frame.height / ratio, (frame.degrees + 90).mod(360f)),
     )

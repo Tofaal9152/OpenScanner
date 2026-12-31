@@ -115,6 +115,8 @@ class RoomDocumentRepository(
             contrast = contrast,
             marks = decodeOrNull(marks) ?: PageMarks(),
         ),
+        title = title,
+        note = note,
     )
 
     private fun Page.toEntity() = PageEntity(
@@ -132,6 +134,8 @@ class RoomDocumentRepository(
         brightness = edits.brightness,
         contrast = edits.contrast,
         marks = if (edits.marks.items.isEmpty()) "" else marksJson.encodeToString(edits.marks),
+        title = title,
+        note = note,
     )
 }
 

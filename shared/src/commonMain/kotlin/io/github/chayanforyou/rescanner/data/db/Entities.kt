@@ -44,6 +44,8 @@ data class PageEntity(
     val brightness: Int,
     val contrast: Int,
     @ColumnInfo(defaultValue = "") val marks: String = "",
+    @ColumnInfo(defaultValue = "") val title: String = "",
+    @ColumnInfo(defaultValue = "") val note: String = "",
 )
 
 @Entity(tableName = "setting")

@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toOffset
@@ -44,18 +45,18 @@ const val PAGE_TILE_RATIO = 160f / 228f
 
 @Composable
 fun PageTile(page: Page, index: Int, scale: ContentScale = ContentScale.Fit, overlay: @Composable BoxScope.() -> Unit = {}) =
-    PageTile(page.thumbnailPath, index, scale, overlay)
+    PageTile(page.thumbnailPath, index, scale, page.title, overlay)
 
 @Composable
-fun PageTile(path: String?, index: Int, scale: ContentScale = ContentScale.Fit, overlay: @Composable BoxScope.() -> Unit = {}) {
+fun PageTile(path: String?, index: Int, scale: ContentScale = ContentScale.Fit, title: String = "", overlay: @Composable BoxScope.() -> Unit = {}) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().aspectRatio(PAGE_TILE_RATIO)) {
             PageSheet(path, "Page ${index + 1}", Modifier.matchParentSize(), scale)
             overlay()
         }
         Text(
-            (index + 1).toString().padStart(2, '0'), Modifier.padding(top = Space.s).height(20.dp),
-            style = MaterialTheme.typography.bodyMedium,
+            "${(index + 1).toString().padStart(2, '0')} $title".trimEnd(), Modifier.padding(top = Space.s).height(20.dp),
+            style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }

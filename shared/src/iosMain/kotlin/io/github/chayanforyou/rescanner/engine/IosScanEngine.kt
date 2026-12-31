@@ -8,6 +8,7 @@ import io.github.chayanforyou.rescanner.domain.engine.ScanEngineException
 import io.github.chayanforyou.rescanner.domain.model.NormPoint
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.Quad
+import io.github.chayanforyou.rescanner.engine.core.rs_clear_paper
 import io.github.chayanforyou.rescanner.engine.core.rs_detect
 import io.github.chayanforyou.rescanner.engine.core.rs_detect_frame
 import io.github.chayanforyou.rescanner.engine.core.rs_recompress
@@ -78,6 +79,10 @@ internal class IosScanEngine : ScanEngine {
             error,
         )
         ImageSize(width.value, height.value)
+    }
+
+    override suspend fun clearPaper(sourcePath: String, targetPath: String) = native { error ->
+        check(rs_clear_paper(sourcePath, targetPath, error, ERROR_SIZE), error)
     }
 
     override suspend fun recompress(

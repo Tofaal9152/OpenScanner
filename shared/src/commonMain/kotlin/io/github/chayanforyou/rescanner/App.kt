@@ -30,6 +30,7 @@ import io.github.chayanforyou.rescanner.feature.camera.CameraScreen
 import io.github.chayanforyou.rescanner.feature.camera.CameraViewModel
 import io.github.chayanforyou.rescanner.feature.camera.ScanMode
 import io.github.chayanforyou.rescanner.feature.camera.ScanTarget
+import io.github.chayanforyou.rescanner.feature.collage.CollageScreen
 import io.github.chayanforyou.rescanner.feature.crop.CropScreen
 import io.github.chayanforyou.rescanner.feature.documents.DocumentsEvent
 import io.github.chayanforyou.rescanner.feature.documents.DocumentsScreen
@@ -100,6 +101,9 @@ private data class PageEditRoute(val documentId: String, val index: Int)
 
 @Serializable
 private data class MarkupRoute(val documentId: String, val tool: MarkupTool, val pageId: String? = null)
+
+@Serializable
+private data class CollageRoute(val documentId: String)
 
 @Serializable
 private data class ExportRoute(val documentId: String)
@@ -307,6 +311,7 @@ fun App() {
                     onCrop = { entry.once { nav.navigate(CropRoute(it)) } },
                     onFilter = { entry.once { nav.navigate(EnhanceRoute(route.documentId, listOf(it), afterImport = false)) } },
                     onMarkup = { pageId, tool -> entry.once { nav.navigate(MarkupRoute(route.documentId, tool, pageId)) } },
+                    onCollage = { entry.once { nav.navigate(CollageRoute(route.documentId)) } },
                     onShare = { entry.once { nav.navigate(ExportRoute(route.documentId)) } },
                     onClose = { back(entry) },
                 )
@@ -314,6 +319,13 @@ fun App() {
             composable<MarkupRoute> { entry ->
                 val route = entry.toRoute<MarkupRoute>()
                 MarkupScreen(koinViewModel { parametersOf(route.documentId, route.tool, route.pageId) }, onClose = { back(entry) })
+            }
+            composable<CollageRoute> { entry ->
+                CollageScreen(
+                    koinViewModel { parametersOf(entry.toRoute<CollageRoute>().documentId) },
+                    onSaved = { nav.navigate(DocumentRoute(it)) { popUpTo<CollageRoute> { inclusive = true } } },
+                    onBack = { back(entry) },
+                )
             }
             composable<ExportRoute> { entry ->
                 ExportScreen(koinViewModel { parametersOf(entry.toRoute<ExportRoute>().documentId) }, onBack = { back(entry) })

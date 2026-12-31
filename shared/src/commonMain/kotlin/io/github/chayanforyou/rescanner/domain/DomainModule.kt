@@ -4,6 +4,7 @@ import io.github.chayanforyou.rescanner.domain.usecase.CopyCards
 import io.github.chayanforyou.rescanner.domain.usecase.EditPage
 import io.github.chayanforyou.rescanner.domain.usecase.ExportDocument
 import io.github.chayanforyou.rescanner.domain.usecase.ImportImages
+import io.github.chayanforyou.rescanner.domain.usecase.MakeCollage
 import io.github.chayanforyou.rescanner.domain.usecase.MergeDocuments
 import io.github.chayanforyou.rescanner.domain.usecase.PageImports
 import io.github.chayanforyou.rescanner.domain.usecase.RenderPage
@@ -19,6 +20,7 @@ val domainModule = module {
     factory { ExportDocument(get(), get(), get()) }
     factory { ImportImages(get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { CopyCards(get(), get(), get(), get(), get()) }
+    factory { MakeCollage(get(), get(), get(), get(), get()) }
     factory { MergeDocuments(get(), get(), get(), get()) }
     single { PageImports(get(), get(), get(), get(), get()) }
 }

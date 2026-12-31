@@ -38,6 +38,8 @@ internal class OpenCvScanEngine : ScanEngine {
         ).toSize()
     }
 
+    override suspend fun clearPaper(sourcePath: String, targetPath: String) = run { NativeScanCore.clearPaper(sourcePath, targetPath) }
+
     override suspend fun recompress(sourcePath: String, targetPath: String, maxSide: Int, jpegQuality: Int) = run {
         NativeScanCore.recompress(sourcePath, targetPath, maxSide, jpegQuality).toSize()
     }

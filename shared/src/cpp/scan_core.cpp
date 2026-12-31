@@ -302,7 +302,7 @@ void fillPrintedAreas(cv::Mat& bg) {
 }
 
 // Paper brightness without the ink: closing removes thin dark strokes, the blur removes what is left.
-cv::Mat estimateBackground(const cv::Mat& src) {
+cv::Mat estimateSmallBackground(const cv::Mat& src) {
     const cv::Mat small = limitSide(src, 800);
     cv::Mat bg;
     const int k = std::max(9, std::max(small.cols, small.rows) / 22) | 1;
@@ -311,7 +311,12 @@ cv::Mat estimateBackground(const cv::Mat& src) {
     // Closing leaves the edge of a hard shadow where it is. More blur than this would leave a dark band along it.
     cv::medianBlur(bg, bg, 9);
     cv::GaussianBlur(bg, bg, {0, 0}, 1.2);
-    cv::resize(bg, bg, src.size(), 0, 0, cv::INTER_LINEAR);
+    return bg;
+}
+
+cv::Mat estimateBackground(const cv::Mat& src) {
+    cv::Mat bg;
+    cv::resize(estimateSmallBackground(src), bg, src.size(), 0, 0, cv::INTER_LINEAR);
     return bg;
 }
 
@@ -746,6 +751,8 @@ cv::Size renderFile(const std::string& in, const std::string& out, const Edits& 
     save(out, img, quality);
     return img.size();
 }
+
+void clearPaperFile(const std::string& in, const std::string& out) { save(out, estimateSmallBackground(load(in)), 95); }
 
 cv::Size recompressFile(const std::string& in, const std::string& out, int maxSide, int quality) {
     cv::Mat src = cv::imread(in, cv::IMREAD_ANYCOLOR);  // keeps grayscale pages single-channel

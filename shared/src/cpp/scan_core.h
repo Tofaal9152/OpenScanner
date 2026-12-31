@@ -41,6 +41,8 @@ Detection detectPageFrame(const unsigned char* pixels, int width, int height, in
 
 Detection detectPageFile(const std::string& path);
 cv::Size renderFile(const std::string& in, const std::string& out, const Edits& edits, int maxSide, int quality);
+// Writes a small picture of the paper alone, without what is written on it.
+void clearPaperFile(const std::string& in, const std::string& out);
 cv::Size recompressFile(const std::string& in, const std::string& out, int maxSide, int quality);
 
 }  // namespace rescanner

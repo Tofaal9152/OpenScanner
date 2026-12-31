@@ -87,6 +87,13 @@ JNI_FN(jlong, render)(JNIEnv* env, jobject, jstring in, jstring out, jfloatArray
     });
 }
 
+JNI_FN(void, clearPaper)(JNIEnv* env, jobject, jstring in, jstring out) {
+    guarded(env, [&]() -> jlong {
+        rescanner::clearPaperFile(toString(env, in), toString(env, out));
+        return 0;
+    });
+}
+
 JNI_FN(jlong, recompress)(JNIEnv* env, jobject, jstring in, jstring out, jint maxSide, jint quality) {
     return guarded(env, [&]() -> jlong {
         return packSize(rescanner::recompressFile(toString(env, in), toString(env, out), maxSide, quality));

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import io.github.chayanforyou.rescanner.domain.model.BrushMark
+import io.github.chayanforyou.rescanner.domain.model.EraseMark
 import io.github.chayanforyou.rescanner.domain.model.InkLine
 import io.github.chayanforyou.rescanner.domain.model.Mark
 import io.github.chayanforyou.rescanner.domain.model.MarkFrame
@@ -35,17 +36,12 @@ import kotlin.math.roundToInt
 
 private const val MOSAIC_COLUMNS = 80
 
-/** Draws on a page that fills this scope. [mosaic] is the page as [mosaicOf] makes it. */
-fun DrawScope.drawMarks(marks: List<Mark>, texts: TextMeasurer, mosaic: ImageBitmap?) = marks.forEach { mark ->
+/** Draws on a page that fills this scope. */
+fun DrawScope.drawMarks(marks: List<Mark>, texts: TextMeasurer, fills: MarkFills) = marks.forEach { mark ->
     when (mark) {
         is BrushMark -> inLayer { drawInk(mark.lines, size.width) }
-        is MosaicMark -> if (mosaic != null) inLayer {
-            drawInk(mark.lines, size.width)
-            drawImage(
-                mosaic, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                filterQuality = FilterQuality.None, blendMode = BlendMode.SrcIn,
-            )
-        }
+        is MosaicMark -> drawFilled(mark.lines, fills.mosaic, FilterQuality.None)
+        is EraseMark -> drawFilled(mark.lines, fills.paper, FilterQuality.Low)
         is SignatureMark -> inFrame(mark.frame) { drawSignature(mark.signature, it.width, mark.color?.let(::Color), mark.boldness) }
         is TextMark -> inFrame(mark.frame) {
             val layout = texts.layOut(mark.text)
@@ -54,6 +50,14 @@ fun DrawScope.drawMarks(marks: List<Mark>, texts: TextMeasurer, mosaic: ImageBit
                 drawText(layout, color.copy(alpha = 1f), alpha = color.alpha)
             }
         }
+    }
+}
+
+private fun DrawScope.drawFilled(lines: List<InkLine>, fill: ImageBitmap?, quality: FilterQuality) {
+    if (fill == null) return
+    inLayer {
+        drawInk(lines, size.width)
+        drawImage(fill, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = quality, blendMode = BlendMode.SrcIn)
     }
 }
 

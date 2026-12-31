@@ -40,6 +40,8 @@ data class Page(
     val width: Int,
     val height: Int,
     val edits: PageEdits,
+    val title: String = "",
+    val note: String = "",
 ) {
     /** Width over height; an unknown size counts as square. */
     val aspectRatio: Float get() = if (width > 0 && height > 0) width.toFloat() / height else 1f

@@ -56,6 +56,10 @@ int rs_render(const char* in, const char* out, const float quad[8], int quarterT
     });
 }
 
+int rs_clear_paper(const char* in, const char* out, char* error, int errorSize) {
+    return guarded(error, errorSize, [&] { rescanner::clearPaperFile(in, out); });
+}
+
 int rs_recompress(const char* in, const char* out, int maxSide, int quality, int* width, int* height, char* error,
                   int errorSize) {
     return guarded(error, errorSize, [&] {

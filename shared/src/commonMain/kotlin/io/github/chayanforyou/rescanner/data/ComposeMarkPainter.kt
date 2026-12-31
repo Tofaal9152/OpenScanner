@@ -10,11 +10,10 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import io.github.chayanforyou.rescanner.core.ui.MakeMarkFills
 import io.github.chayanforyou.rescanner.core.ui.drawMarks
-import io.github.chayanforyou.rescanner.core.ui.mosaicOf
 import io.github.chayanforyou.rescanner.domain.engine.MarkPainter
 import io.github.chayanforyou.rescanner.domain.model.Mark
-import io.github.chayanforyou.rescanner.domain.model.MosaicMark
 import io.github.chayanforyou.rescanner.domain.repository.ImageStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -25,6 +24,7 @@ internal expect fun ImageBitmap.toJpeg(quality: Int): ByteArray
 /** Uses the drawing of the screen, so a stored page looks as it did while it was marked. */
 class ComposeMarkPainter(
     private val images: ImageStore,
+    private val makeFills: MakeMarkFills,
     private val fonts: FontFamily.Resolver,
     private val io: CoroutineDispatcher,
 ) : MarkPainter {
@@ -35,9 +35,9 @@ class ComposeMarkPainter(
         canvas.drawImage(page, Offset.Zero, Paint())
         val density = Density(1f)
         val texts = TextMeasurer(fonts, density, LayoutDirection.Ltr)
-        val mosaic = if (marks.any { it is MosaicMark }) mosaicOf(page) else null
+        val fills = makeFills(imagePath, marks)
         CanvasDrawScope().draw(density, LayoutDirection.Ltr, canvas, Size(page.width.toFloat(), page.height.toFloat())) {
-            drawMarks(marks, texts, mosaic)
+            drawMarks(marks, texts, fills)
         }
         images.write(imagePath, target.toJpeg(jpegQuality))
     }

@@ -1,10 +1,11 @@
 package io.github.chayanforyou.rescanner.feature.markup
 
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
-import io.github.chayanforyou.rescanner.core.ui.mosaicOf
+import io.github.chayanforyou.rescanner.core.ui.MakeMarkFills
+import io.github.chayanforyou.rescanner.core.ui.MarkFills
 import io.github.chayanforyou.rescanner.domain.model.BrushMark
+import io.github.chayanforyou.rescanner.domain.model.EraseMark
 import io.github.chayanforyou.rescanner.domain.model.InkLine
 import io.github.chayanforyou.rescanner.domain.model.Mark
 import io.github.chayanforyou.rescanner.domain.model.MosaicMark
@@ -14,30 +15,27 @@ import io.github.chayanforyou.rescanner.domain.model.PlacedMark
 import io.github.chayanforyou.rescanner.domain.model.Signature
 import io.github.chayanforyou.rescanner.domain.model.TextMark
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
-import io.github.chayanforyou.rescanner.domain.repository.ImageStore
 import io.github.chayanforyou.rescanner.domain.repository.SignatureRepository
 import io.github.chayanforyou.rescanner.domain.usecase.EditPage
 import io.github.chayanforyou.rescanner.domain.usecase.RenderPreview
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.decodeToImageBitmap
 
 enum class MarkupTool(val title: String) {
     Sign("Sign"),
     Text("Insert Text"),
     Brush("Brush"),
     Mosaic("Mosaic"),
+    Erase("Smart Erase"),
     Watermark("Add Watermark"),
 }
 
-/** [imagePath] shows the page without its marks, and [mosaic] is that image in blocks. */
+/** [imagePath] shows the page without its marks. */
 data class MarkedPage(
     val page: Page,
     val marks: List<Mark>,
     val imagePath: String? = null,
-    val mosaic: ImageBitmap? = null,
+    val fills: MarkFills = MarkFills(),
 )
 
 data class MarkPlace(val pageId: String, val index: Int)
@@ -61,7 +59,7 @@ data class MarkupState(
 
 sealed interface MarkupEvent {
     data class Loaded(val title: String, val pages: List<MarkedPage>) : MarkupEvent
-    data class ImageReady(val pageId: String, val path: String, val mosaic: ImageBitmap?) : MarkupEvent
+    data class ImageReady(val pageId: String, val path: String, val fills: MarkFills) : MarkupEvent
     data class SignaturesLoaded(val signatures: List<Signature>) : MarkupEvent
     data class SignatureAdded(val signature: Signature) : MarkupEvent
     data class SignatureForgotten(val signature: Signature) : MarkupEvent
@@ -87,7 +85,7 @@ sealed interface MarkupEffect {
 internal fun reduceMarkup(state: MarkupState, event: MarkupEvent): MarkupState = when (event) {
     is MarkupEvent.Loaded -> state.copy(title = event.title, pages = event.pages, selected = event.pages.watermarkPlace().takeIf { state.tool == MarkupTool.Watermark })
     is MarkupEvent.ImageReady -> state.copy(
-        pages = state.pages.map { if (it.page.id == event.pageId) it.copy(imagePath = event.path, mosaic = event.mosaic) else it },
+        pages = state.pages.map { if (it.page.id == event.pageId) it.copy(imagePath = event.path, fills = event.fills) else it },
     )
     is MarkupEvent.SignaturesLoaded -> state.copy(signatures = event.signatures)
     is MarkupEvent.SignatureAdded -> state.copy(signatures = listOf(event.signature) + state.signatures)
@@ -126,10 +124,15 @@ private val Mark.lines: List<InkLine>
     get() = when (this) {
         is BrushMark -> lines
         is MosaicMark -> lines
+        is EraseMark -> lines
         is PlacedMark -> emptyList()
     }
 
-private fun inkMark(lines: List<InkLine>, tool: MarkupTool): Mark = if (tool == MarkupTool.Mosaic) MosaicMark(lines) else BrushMark(lines)
+private fun inkMark(lines: List<InkLine>, tool: MarkupTool): Mark = when (tool) {
+    MarkupTool.Mosaic -> MosaicMark(lines)
+    MarkupTool.Erase -> EraseMark(lines)
+    else -> BrushMark(lines)
+}
 
 internal fun List<Mark>.withLine(line: InkLine, tool: MarkupTool, continues: Boolean): List<Mark> =
     if (continues) dropLast(1) + inkMark(last().lines + line, tool) else this + inkMark(listOf(line), tool)
@@ -153,7 +156,7 @@ class MarkupViewModel(
     private val signatures: SignatureRepository,
     private val renderPreview: RenderPreview,
     private val editPage: EditPage,
-    private val images: ImageStore,
+    private val makeFills: MakeMarkFills,
 ) : MviViewModel<MarkupState, MarkupEvent, MarkupEffect>(MarkupState(tool), ::reduceMarkup) {
     private var stored: Map<String, List<Mark>> = emptyMap()
 
@@ -170,9 +173,8 @@ class MarkupViewModel(
         pages.forEach { marked ->
             try {
                 val path = renderPreview.withoutMarks(marked.page)
-                val needsMosaic = current.tool == MarkupTool.Mosaic || marked.marks.any { it is MosaicMark }
-                val mosaic = if (needsMosaic) withContext(Dispatchers.Default) { mosaicOf(images.read(path).decodeToImageBitmap()) } else null
-                send(MarkupEvent.ImageReady(marked.page.id, path, mosaic))
+                val fills = makeFills(path, marked.marks + inkMark(emptyList(), current.tool))
+                send(MarkupEvent.ImageReady(marked.page.id, path, fills))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

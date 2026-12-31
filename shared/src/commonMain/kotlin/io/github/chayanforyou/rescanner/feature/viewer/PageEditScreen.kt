@@ -66,12 +66,14 @@ fun PageEditScreen(
     onCrop: (pageId: String) -> Unit,
     onFilter: (pageId: String) -> Unit,
     onMarkup: (pageId: String, tool: MarkupTool) -> Unit,
+    onCollage: () -> Unit,
     onShare: () -> Unit,
     onClose: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val announceUnavailable = rememberUnavailableNotice(snackbar)
+    var titling by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
     ViewerEffects(viewModel, snackbar, onDocumentGone = onClose)
 
@@ -103,7 +105,7 @@ fun PageEditScreen(
                                     EditTool(RsIcons.Crop, "Crop", onPage(onCrop)),
                                     EditTool(RsIcons.Filter, "Filter", onPage(onFilter)),
                                     notBuilt(RsIcons.TextScan, "Edit Text"),
-                                    notBuilt(RsIcons.Eraser, "Smart Erase"),
+                                    markup(RsIcons.Eraser, "Smart Erase", MarkupTool.Erase),
                                     EditTool(RsIcons.Retake, "Retake", onPage(onRetake)),
                                 ),
                             ),
@@ -121,8 +123,8 @@ fun PageEditScreen(
                                 "Page",
                                 listOf(
                                     EditTool(RsIcons.RotateRight, "Right", onPage { viewModel.send(ViewerEvent.RotatePage(it)) }),
-                                    notBuilt(RsIcons.Collage, "Collage"),
-                                    notBuilt(RsIcons.PageTitle, "Page Title"),
+                                    EditTool(RsIcons.Collage, "Collage", onCollage),
+                                    EditTool(RsIcons.PageTitle, "Page Title") { titling = true },
                                 ),
                             ),
                         ),
@@ -130,6 +132,9 @@ fun PageEditScreen(
                 }
             }
             state.busy?.let { BusyOverlay(it) }
+            if (titling && page != null) PageTitleSheet(
+                page.title, page.note, onSave = { title, note -> titling = false; viewModel.send(ViewerEvent.TitlePage(page.id, title, note)) }, onClose = { titling = false },
+            )
         }
         if (confirmingDelete && page != null) {
             DeletePagesDialog(count = 1, state.pages.size, { viewModel.send(ViewerEvent.DeletePage(page.id)) }, { confirmingDelete = false })

@@ -14,8 +14,8 @@ const val DATABASE_FILE = "rescanner.db"
     entities = [
         FolderEntity::class, DocumentEntity::class, DocumentTagEntity::class, PageEntity::class, SettingEntity::class,
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @ConstructedBy(ReScannerDatabaseConstructor::class)
 abstract class ReScannerDatabase : RoomDatabase() {

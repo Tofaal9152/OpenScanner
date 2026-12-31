@@ -25,5 +25,7 @@ object NativeScanCore {
         quality: Int,
     ): Long
 
+    external fun clearPaper(input: String, output: String)
+
     external fun recompress(input: String, output: String, maxSide: Int, quality: Int): Long
 }

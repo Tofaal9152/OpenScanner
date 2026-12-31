@@ -77,6 +77,7 @@ internal object FakeEngine : ScanEngine {
     override suspend fun detectPage(imagePath: String) = Detection(Quad.Full, 1f)
     override suspend fun detectPage(frame: CameraFrame) = error("Not used")
     override suspend fun render(sourcePath: String, targetPath: String, edits: PageEdits, maxSide: Int, jpegQuality: Int) = ImageSize(1, 1)
+    override suspend fun clearPaper(sourcePath: String, targetPath: String) = Unit
     override suspend fun recompress(sourcePath: String, targetPath: String, maxSide: Int, jpegQuality: Int) = ImageSize(1, 1)
 }
 

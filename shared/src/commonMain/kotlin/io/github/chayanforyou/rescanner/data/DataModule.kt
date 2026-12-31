@@ -2,6 +2,7 @@ package io.github.chayanforyou.rescanner.data
 
 import androidx.room3.RoomDatabase
 import io.github.chayanforyou.rescanner.core.common.formatNewDocumentTitle
+import io.github.chayanforyou.rescanner.core.ui.MakeMarkFills
 import io.github.chayanforyou.rescanner.data.db.ReScannerDatabase
 import io.github.chayanforyou.rescanner.data.db.open
 import io.github.chayanforyou.rescanner.domain.engine.MarkPainter
@@ -50,7 +51,8 @@ val dataModule = module {
     single<DocumentRepository> { RoomDocumentRepository(get(), get(), get(), get(), get()) }
     single<FolderRepository> { RoomFolderRepository(get(), get(), get()) }
     single<SignatureRepository> { RoomSignatureRepository(get()) }
-    single<MarkPainter> { ComposeMarkPainter(get(), get(), get()) }
+    single<MarkPainter> { ComposeMarkPainter(get(), get(), get(), get()) }
+    single { MakeMarkFills(get(), get()) }
     single<SheetPainter> { ComposeSheetPainter(get(), get()) }
     single<SettingsRepository> { RoomSettingsRepository(get()) }
 }

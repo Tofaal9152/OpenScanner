@@ -4,6 +4,7 @@ import kotlin.math.hypot
 
 private const val A4_WIDTH_MM = 210f
 private const val A4_HEIGHT_MM = 297f
+const val A4_ASPECT = A4_WIDTH_MM / A4_HEIGHT_MM
 private const val CARD_GAP_MM = 16f
 private const val GUIDE_WIDTH = 0.88f
 private const val LARGEST_GUIDE_MISS = 0.12f
@@ -43,6 +44,27 @@ enum class CardKind(val label: String, val sides: List<String>, private val widt
                 top = ((A4_HEIGHT_MM - used) / 2 + index * (heightMm + CARD_GAP_MM)) / A4_WIDTH_MM,
                 width = widthMm / A4_WIDTH_MM,
                 height = heightMm / A4_WIDTH_MM,
+            )
+        }
+    }
+}
+
+private const val COLLAGE_MARGIN = 0.03f
+
+enum class CollageLayout(val rows: Int, val columns: Int) {
+    TwoRows(2, 1), TwoColumns(1, 2), ThreeColumns(1, 3), ThreeRows(3, 1), Four(2, 2), Six(3, 2);
+
+    /** Every page is as large as its part of the sheet allows, and lies in the middle of it. */
+    fun sheets(pages: List<Page>): List<List<PlacedImage>> = pages.chunked(rows * columns).map { onSheet ->
+        val cellWidth = 1f / columns
+        val cellHeight = 1 / A4_ASPECT / rows
+        onSheet.mapIndexed { index, page ->
+            val width = minOf(cellWidth - 2 * COLLAGE_MARGIN, (cellHeight - 2 * COLLAGE_MARGIN) * page.aspectRatio)
+            val height = width / page.aspectRatio
+            PlacedImage(
+                page.processedPath,
+                left = index % columns * cellWidth + (cellWidth - width) / 2, top = index / columns * cellHeight + (cellHeight - height) / 2,
+                width, height,
             )
         }
     }

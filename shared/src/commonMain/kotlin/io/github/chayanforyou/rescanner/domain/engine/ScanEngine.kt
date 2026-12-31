@@ -46,6 +46,9 @@ interface ScanEngine {
         jpegQuality: Int = 92,
     ): ImageSize
 
+    /** Writes a small picture of the paper alone, without what is written on it. */
+    suspend fun clearPaper(sourcePath: String, targetPath: String)
+
     /** Re-encodes an image without changing its look, only its size and compression. */
     suspend fun recompress(sourcePath: String, targetPath: String, maxSide: Int, jpegQuality: Int): ImageSize
 }

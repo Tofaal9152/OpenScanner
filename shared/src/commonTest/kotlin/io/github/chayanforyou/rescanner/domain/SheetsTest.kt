@@ -1,7 +1,9 @@
 package io.github.chayanforyou.rescanner.domain
 
 import io.github.chayanforyou.rescanner.domain.model.CardKind
+import io.github.chayanforyou.rescanner.domain.model.CollageLayout
 import io.github.chayanforyou.rescanner.domain.model.NormPoint
+import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.Quad
 import io.github.chayanforyou.rescanner.domain.usecase.bookPages
@@ -53,5 +55,16 @@ class SheetsTest {
         assertEquals(0, first.quarterTurns)
         assertEquals(0.5f, first.quad.topRight.x)
         assertEquals(0.5f, second.quad.topLeft.x)
+    }
+
+    @Test
+    fun collagePagesFillTheirPartOfTheSheetInOrder() {
+        val pages = List(3) { Page("$it", "doc", it, "o", "p$it", "t", 210, 297, PageEdits()) }
+        val sheets = CollageLayout.TwoColumns.sheets(pages)
+        assertEquals(listOf(listOf("p0", "p1"), listOf("p2")), sheets.map { sheet -> sheet.map { it.path } })
+        val (first, second) = sheets[0]
+        assertEquals(0.03f, first.left, 0.0001f)
+        assertEquals(0.53f, second.left, 0.0001f)
+        assertEquals(297f / 210, first.height / first.width, 0.001f)
     }
 }

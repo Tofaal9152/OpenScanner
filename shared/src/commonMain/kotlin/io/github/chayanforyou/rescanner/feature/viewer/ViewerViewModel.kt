@@ -32,6 +32,7 @@ sealed interface ViewerEvent {
     data class PageDragged(val pageId: String, val ontoPageId: String) : ViewerEvent
     data object DragEnded : ViewerEvent
     data class RotatePage(val pageId: String) : ViewerEvent
+    data class TitlePage(val pageId: String, val title: String, val note: String) : ViewerEvent
     data class DeletePage(val pageId: String) : ViewerEvent
     data object SavingPageFailed : ViewerEvent
     data class Busy(val message: String?) : ViewerEvent
@@ -55,7 +56,7 @@ internal fun reduceViewer(state: ViewerState, event: ViewerEvent): ViewerState =
     is ViewerEvent.Busy -> state.copy(busy = event.message)
     is ViewerEvent.RotatePage -> state.copy(busy = "Turning page")
     is ViewerEvent.Rename, is ViewerEvent.TagsChanged, ViewerEvent.DeleteDocument, ViewerEvent.DragEnded,
-    is ViewerEvent.DeletePage, ViewerEvent.SavingPageFailed -> state
+    is ViewerEvent.TitlePage, is ViewerEvent.DeletePage, ViewerEvent.SavingPageFailed -> state
 }
 
 /** A page can be stored a moment before it stops waiting, and must not show twice. */
@@ -100,6 +101,9 @@ class ViewerViewModel(
                 } finally {
                     send(ViewerEvent.Busy(null))
                 }
+            }
+            is ViewerEvent.TitlePage -> launch {
+                documents.page(event.pageId)?.let { documents.updatePage(it.copy(title = event.title, note = event.note)) }
             }
             is ViewerEvent.DeletePage -> launch {
                 // An empty document has nothing to show or export, so the last page takes it along.

@@ -92,7 +92,7 @@ fun MarkupScreen(viewModel: MarkupViewModel, onClose: () -> Unit) {
             Box {
                 when (state.tool) {
                     MarkupTool.Sign -> SignTool(state, viewModel::send, leave, save)
-                    MarkupTool.Brush, MarkupTool.Mosaic -> PenTool(state, viewModel::send, leave, save)
+                    MarkupTool.Brush, MarkupTool.Mosaic, MarkupTool.Erase -> PenTool(state, viewModel::send, leave, save)
                     MarkupTool.Text -> TextTool(state, viewModel::send, leave, save)
                     MarkupTool.Watermark -> WatermarkTool(state, viewModel::send, leave, save)
                 }
