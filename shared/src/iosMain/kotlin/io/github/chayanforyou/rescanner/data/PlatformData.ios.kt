@@ -1,5 +1,7 @@
 package io.github.chayanforyou.rescanner.data
 
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import io.github.chayanforyou.rescanner.data.db.DATABASE_FILE
@@ -45,6 +47,7 @@ actual val platformDataModule: Module = module {
         Room.databaseBuilder("$folder/$DATABASE_FILE")
     }
     single { StorageRoots(directory(NSApplicationSupportDirectory), directory(NSCachesDirectory)) }
+    single<FontFamily.Resolver> { createFontFamilyResolver() }
     single<ImageImporter> { IosImageImporter(get()) }
     single<PhotoLibrary> { IosPhotoLibrary(get()) }
 }

@@ -24,6 +24,9 @@ fun formatNewDocumentTitle(epochMillis: Long): String =
 fun formatDateTime(epochMillis: Long): String =
     local(epochMillis).run { "${month.number.two()}/${day.two()}/$year ${hour.two()}:${minute.two()}" }
 
+/** For example "12/31/2026". */
+fun formatNumericDate(epochMillis: Long): String = local(epochMillis).run { "${month.number.two()}/${day.two()}/$year" }
+
 /** For narrow places, with a two-digit year. */
 fun formatShortDateTime(epochMillis: Long): String =
     local(epochMillis).run { "${month.number.two()}/${day.two()}/${(year % 100).two()} ${hour.two()}:${minute.two()}" }

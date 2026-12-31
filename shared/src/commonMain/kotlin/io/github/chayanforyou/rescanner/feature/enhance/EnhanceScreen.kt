@@ -71,6 +71,7 @@ import coil3.compose.AsyncImage
 import io.github.chayanforyou.rescanner.core.ui.AcceptButton
 import io.github.chayanforyou.rescanner.core.ui.BusyOverlay
 import io.github.chayanforyou.rescanner.core.ui.ButtonSize
+import io.github.chayanforyou.rescanner.core.ui.CompareButton
 import io.github.chayanforyou.rescanner.core.ui.DeletablePage
 import io.github.chayanforyou.rescanner.core.ui.DeletePagesDialog
 import io.github.chayanforyou.rescanner.core.ui.FilterChoice
@@ -307,18 +308,7 @@ private fun PreviewControls(
                 RsIconButton(RsIcons.Next, "Next page", { showPage(pager.currentPage + 1) }, step, pager.currentPage < pageCount - 1)
             }
         }
-        if (!stepperOnly) PageChip(
-            Modifier.pointerInput(Unit) {
-                detectTapGestures(onPress = {
-                    onShowOriginal(true)
-                    tryAwaitRelease()
-                    onShowOriginal(false)
-                })
-            },
-        ) {
-            Icon(RsIcons.Compare, null)
-            Text("Compare", style = MaterialTheme.typography.bodySmall)
-        }
+        if (!stepperOnly) CompareButton(onShowOriginal)
     }
 }
 

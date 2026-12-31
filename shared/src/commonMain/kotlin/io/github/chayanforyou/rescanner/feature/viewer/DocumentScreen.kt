@@ -78,6 +78,7 @@ fun DocumentScreen(
     onOpenPage: (index: Int) -> Unit,
     onEdit: () -> Unit,
     onAddPages: () -> Unit,
+    onSign: () -> Unit,
     onShare: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -111,7 +112,7 @@ fun DocumentScreen(
                 ToolButton(RsIcons.EditPage, "Edit", onEdit, slot, hasPages)
                 ToolButton(RsIcons.ShareNodes, "Share", onShare, slot, hasPages)
                 ToolButton(RsIcons.ToWord, "To Word", { announceUnavailable("To Word") }, slot)
-                ToolButton(RsIcons.Sign, "Sign", { announceUnavailable("Sign") }, slot)
+                ToolButton(RsIcons.Sign, "Sign", onSign, slot, hasPages)
             }
         },
     ) { padding ->

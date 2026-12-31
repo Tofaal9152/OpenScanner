@@ -100,6 +100,7 @@ kotlin {
             implementation(libs.koin.composeViewmodel)
             implementation(libs.navigation.compose)
             implementation(libs.serialization.core)
+            implementation(libs.serialization.json)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)

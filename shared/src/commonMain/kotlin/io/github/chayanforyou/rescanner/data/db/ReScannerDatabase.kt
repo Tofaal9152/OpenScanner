@@ -1,5 +1,6 @@
 package io.github.chayanforyou.rescanner.data.db
 
+import androidx.room3.AutoMigration
 import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
@@ -13,7 +14,8 @@ const val DATABASE_FILE = "rescanner.db"
     entities = [
         FolderEntity::class, DocumentEntity::class, DocumentTagEntity::class, PageEntity::class, SettingEntity::class,
     ],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @ConstructedBy(ReScannerDatabaseConstructor::class)
 abstract class ReScannerDatabase : RoomDatabase() {

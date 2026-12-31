@@ -31,6 +31,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -54,6 +55,7 @@ import io.github.chayanforyou.rescanner.core.ui.ToolButton
 import io.github.chayanforyou.rescanner.core.ui.ToolSheet
 import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.rescanner.domain.model.Page
+import io.github.chayanforyou.rescanner.feature.markup.MarkupTool
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,6 +65,7 @@ fun PageEditScreen(
     onRetake: (pageId: String) -> Unit,
     onCrop: (pageId: String) -> Unit,
     onFilter: (pageId: String) -> Unit,
+    onMarkup: (pageId: String, tool: MarkupTool) -> Unit,
     onShare: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -90,6 +93,7 @@ fun PageEditScreen(
                 }
                 ToolSheet {
                     fun onPage(action: (pageId: String) -> Unit) = { page?.let { action(it.id) } ?: Unit }
+                    fun markup(icon: ImageVector, name: String, tool: MarkupTool) = EditTool(icon, name, onPage { onMarkup(it, tool) })
                     fun notBuilt(icon: ImageVector, name: String) = EditTool(icon, name) { announceUnavailable(name) }
                     EditTools(
                         listOf(
@@ -106,11 +110,11 @@ fun PageEditScreen(
                             EditGroup(
                                 "Markup",
                                 listOf(
-                                    notBuilt(RsIcons.Sign, "Sign"),
-                                    notBuilt(RsIcons.AddText, "Add Text"),
-                                    notBuilt(RsIcons.Brush, "Brush"),
-                                    notBuilt(RsIcons.Mosaic, "Mosaic"),
-                                    notBuilt(RsIcons.Watermark, "Add Watermark"),
+                                    markup(RsIcons.Sign, "Sign", MarkupTool.Sign),
+                                    markup(RsIcons.AddText, "Add Text", MarkupTool.Text),
+                                    markup(RsIcons.Brush, "Brush", MarkupTool.Brush),
+                                    markup(RsIcons.Mosaic, "Mosaic", MarkupTool.Mosaic),
+                                    markup(RsIcons.Watermark, "Add Watermark", MarkupTool.Watermark),
                                 ),
                             ),
                             EditGroup(
@@ -143,7 +147,7 @@ private fun EditTools(groups: List<EditGroup>) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val row = rememberLazyListState()
-    var chosen by remember { mutableIntStateOf(0) }
+    var chosen by rememberSaveable { mutableIntStateOf(0) }
     val starts = groups.runningFold(0) { start, group -> start + group.tools.size }
     LaunchedEffect(row) {
         snapshotFlow { row.isScrollInProgress to row.firstVisibleItemIndex }.collect { (scrolling, first) ->

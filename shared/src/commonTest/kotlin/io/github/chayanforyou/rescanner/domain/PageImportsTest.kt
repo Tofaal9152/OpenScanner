@@ -20,7 +20,7 @@ class PageImportsTest {
     private val documents = FakeDocuments()
 
     private fun TestScope.pageImports(): PageImports {
-        val importImages = ImportImages(documents, FakeImporter, FakeImages, FakeEngine, RenderPage(FakeEngine, FakeImages), FakeSettings, CountingIds(), FakeClock)
+        val importImages = ImportImages(documents, FakeImporter, FakeImages, FakeEngine, RenderPage(FakeEngine, FakeImages, FakePainter), FakeSettings, CountingIds(), FakeClock)
         return PageImports(documents, importImages, FakeImporter, FakeClock, StandardTestDispatcher(testScheduler))
     }
 

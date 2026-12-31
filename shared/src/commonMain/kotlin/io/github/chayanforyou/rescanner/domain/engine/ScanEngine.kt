@@ -1,9 +1,12 @@
 package io.github.chayanforyou.rescanner.domain.engine
 
+import io.github.chayanforyou.rescanner.domain.model.Mark
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.Quad
 
-data class ImageSize(val width: Int, val height: Int)
+data class ImageSize(val width: Int, val height: Int) {
+    val aspectRatio: Float get() = width.toFloat() / height
+}
 
 /** [confidence] is 0 when no page was found, in which case [quad] covers the whole image. */
 data class Detection(val quad: Quad, val confidence: Float) {
@@ -44,4 +47,9 @@ interface ScanEngine {
 
     /** Re-encodes an image without changing its look, only its size and compression. */
     suspend fun recompress(sourcePath: String, targetPath: String, maxSide: Int, jpegQuality: Int): ImageSize
+}
+
+interface MarkPainter {
+    /** Draws the marks into the image file. */
+    suspend fun paint(imagePath: String, marks: List<Mark>, jpegQuality: Int)
 }

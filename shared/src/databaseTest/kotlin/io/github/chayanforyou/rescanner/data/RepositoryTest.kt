@@ -1,23 +1,29 @@
 package io.github.chayanforyou.rescanner.data
 
 import io.github.chayanforyou.rescanner.data.db.open
+import io.github.chayanforyou.rescanner.domain.model.BrushMark
 import io.github.chayanforyou.rescanner.domain.model.DocumentSort
+import io.github.chayanforyou.rescanner.domain.model.InkLine
+import io.github.chayanforyou.rescanner.domain.model.MarkFrame
+import io.github.chayanforyou.rescanner.domain.model.MarkPoint
 import io.github.chayanforyou.rescanner.domain.model.NormPoint
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
+import io.github.chayanforyou.rescanner.domain.model.PageMarks
 import io.github.chayanforyou.rescanner.domain.model.Quad
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
+import io.github.chayanforyou.rescanner.domain.model.TextMark
 import io.github.chayanforyou.rescanner.domain.repository.AppClock
 import io.github.chayanforyou.rescanner.domain.repository.IdGenerator
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import okio.fakefilesystem.FakeFileSystem
 
 /** Compiled into the iOS and the Android device tests: both supply [inMemoryDatabase]. */
 class RepositoryTest {
@@ -37,6 +43,14 @@ class RepositoryTest {
 
     private val quad = Quad(NormPoint(.1f, .2f), NormPoint(.8f, .1f), NormPoint(.9f, .7f), NormPoint(.2f, .9f))
 
+    private val marks = PageMarks(
+        listOf(
+            BrushMark(listOf(InkLine(listOf(MarkPoint(.1f, .2f)), .01f, color = -1))),
+            TextMark("Paid", -1, MarkFrame(MarkPoint(.5f, .5f), .2f, .1f, 45f)),
+        ),
+        quarterTurns = 1,
+    )
+
     @AfterTest
     fun close() = db.close()
 
@@ -44,7 +58,7 @@ class RepositoryTest {
         val id = ids.newId()
         val page = Page(
             id, doc, 0, store.newOriginalPath(doc, id), store.newRenderPath(doc, id),
-            store.newThumbnailPath(doc, id), 10, 20, PageEdits(quad, 1, ScanFilter.BlackWhite, 5, -7),
+            store.newThumbnailPath(doc, id), 10, 20, PageEdits(quad, 1, ScanFilter.BlackWhite, 5, -7, marks),
         )
         listOf(page.originalPath, page.processedPath, page.thumbnailPath).forEach { store.write(it, byteArrayOf(1)) }
         docs.appendPage(page)

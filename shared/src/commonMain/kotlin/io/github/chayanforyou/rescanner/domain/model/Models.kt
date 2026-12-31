@@ -27,6 +27,7 @@ data class PageEdits(
     val brightness: Int = 0,
     /** -100..100 */
     val contrast: Int = 0,
+    val marks: PageMarks = PageMarks(),
 )
 
 data class Page(

@@ -8,6 +8,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +54,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +74,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -174,6 +177,24 @@ fun PageChip(modifier: Modifier = Modifier, height: Dp = 28.dp, content: @Compos
     )
 }
 
+/** Shows the original for as long as it is held. */
+@Composable
+fun CompareButton(onShowOriginal: (Boolean) -> Unit) {
+    val show by rememberUpdatedState(onShowOriginal)
+    PageChip(
+        Modifier.pointerInput(Unit) {
+            detectTapGestures(onPress = {
+                show(true)
+                tryAwaitRelease()
+                show(false)
+            })
+        },
+    ) {
+        Icon(RsIcons.Compare, null)
+        Text("Compare", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 @Composable
 fun rememberUnavailableNotice(snackbar: SnackbarHostState): (toolName: String) -> Unit {
     val scope = rememberCoroutineScope()
@@ -264,7 +285,7 @@ fun Modifier.fadingSides(scroll: ScrollState, width: Dp = 24.dp): Modifier =
 fun AcceptButton(description: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Surface(
         onClick, modifier.size(56.dp, 32.dp), enabled,
-        shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primary,
+        shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.5f),
     ) { Icon(RsIcons.Check, description, Modifier.padding(Space.xs)) }
 }
 

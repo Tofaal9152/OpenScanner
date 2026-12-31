@@ -34,6 +34,13 @@ object Palette {
     val ToolGreen = Color(0xFF45B96B)
     val CameraMark = Color(0xFF1FE1CC)
 
+    val InkOrange = Color(0xFFFF9312)
+    /** Offered for drawing on a page. */
+    val MarkColors = listOf(
+        Color(0xFF000000), Color(0xFFFFFFFF), BrandSoft, InkOrange, Remove, Color(0xFF0C84F1),
+        Color(0xFFFFF79B), Color(0xFFFFF314), Color(0xFF7FDC13),
+    )
+
     val Black = Color(0xFF000000)
     val White = Color(0xFFFFFFFF)
     val Grey1 = Color(0xFFF7F7F7)

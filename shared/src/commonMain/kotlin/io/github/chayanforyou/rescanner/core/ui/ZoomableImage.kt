@@ -78,19 +78,21 @@ fun Modifier.zoomGestures(state: ZoomState, doubleTapScale: Float = 2.5f, onTap:
                 onDoubleTap = { scope.launch { state.toggle(doubleTapScale, it, size) } },
             )
         }
-        .pointerInput(state) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
-                do {
-                    val event = awaitPointerEvent()
-                    val fingers = event.changes.count { it.pressed }
-                    if (fingers > 1 || (fingers == 1 && state.zoomed)) {
-                        state.change(event.calculateZoom(), event.calculatePan(), event.calculateCentroid(), size)
-                        event.changes.forEach { if (it.positionChanged()) it.consume() }
-                    }
-                } while (event.changes.any { it.pressed })
+        .pinchZoom(state)
+}
+
+fun Modifier.pinchZoom(state: ZoomState, oneFingerPans: Boolean = true): Modifier = pointerInput(state, oneFingerPans) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        do {
+            val event = awaitPointerEvent()
+            val fingers = event.changes.count { it.pressed }
+            if (fingers > 1 || (fingers == 1 && oneFingerPans && state.zoomed)) {
+                state.change(event.calculateZoom(), event.calculatePan(), event.calculateCentroid(), size)
+                event.changes.forEach { if (it.positionChanged()) it.consume() }
             }
-        }
+        } while (event.changes.any { it.pressed })
+    }
 }
 
 fun Modifier.zoomed(state: ZoomState): Modifier = graphicsLayer {

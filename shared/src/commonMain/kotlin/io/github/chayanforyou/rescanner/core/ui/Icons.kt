@@ -75,6 +75,11 @@ object RsIcons {
     val PageTitle by icon("M12 20.5H5v-17h14V13M8.5 8h7M8.5 12h3", filled = "M14 17.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM17.7 17.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM21.4 17.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z")
     val Merge by icon("M3.5 3.5h12v12h-12zM9 19.5v1h11.5V9h-1M9.5 6.5v6M6.5 9.5h6")
     val Undo by icon("M7.5 4.5L3 9l4.5 4.5M3 9h12a5.5 5.5 0 0 1 0 11H7")
+    val Redo by icon("M16.5 4.5L21 9l-4.5 4.5M21 9H9a5.5 5.5 0 0 0 0 11h8")
+    val MoreSideways by icon(filled = "M5 9.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM12 9.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM19 9.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z")
+    val Resize by icon("M10 4H4v6M4 4l6.5 6.5M14 20h6v-6M20 20l-6.5-6.5", lineWidth = 2.4f)
+    val Calendar by icon("M4 5.5h16v15H4zM8 3v4.5M16 3v4.5M4 10.5h16M7.5 14h2M11 14h2M14.5 14h2M7.5 17.3h2M11 17.3h2")
+    val Sliders by icon("M3 8h8.5M17 8h4M3 16h4M12.5 16H21M14.2 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9.8 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z")
     val AllFeatures by icon(filled = listOf(2.4f, 9.9f, 17.4f).let { spots ->
         spots.joinToString("") { y -> spots.joinToString("") { x -> "M$x ${y}h4.2v4.2h-4.2z" } }
     })

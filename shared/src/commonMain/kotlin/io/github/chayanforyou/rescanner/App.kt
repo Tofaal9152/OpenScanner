@@ -40,6 +40,8 @@ import io.github.chayanforyou.rescanner.feature.enhance.EnhanceViewModel
 import io.github.chayanforyou.rescanner.feature.export.ExportScreen
 import io.github.chayanforyou.rescanner.feature.importing.ImportFilesScreen
 import io.github.chayanforyou.rescanner.feature.importing.SelectPhotoScreen
+import io.github.chayanforyou.rescanner.feature.markup.MarkupScreen
+import io.github.chayanforyou.rescanner.feature.markup.MarkupTool
 import io.github.chayanforyou.rescanner.feature.settings.SettingsScreen
 import io.github.chayanforyou.rescanner.feature.viewer.DocumentScreen
 import io.github.chayanforyou.rescanner.feature.viewer.PageEditScreen
@@ -93,6 +95,9 @@ private data class PageRoute(val documentId: String, val index: Int)
 
 @Serializable
 private data class PageEditRoute(val documentId: String, val index: Int)
+
+@Serializable
+private data class MarkupRoute(val documentId: String, val tool: MarkupTool, val pageId: String? = null)
 
 @Serializable
 private data class ExportRoute(val documentId: String)
@@ -268,6 +273,7 @@ fun App() {
                     onOpenPage = { entry.once { nav.navigate(PageRoute(documentId, it)) } },
                     onEdit = { entry.once { nav.navigate(PageEditRoute(documentId, index = 0)) } },
                     onAddPages = { entry.once { nav.navigate(CameraRoute(intoDocument = documentId)) } },
+                    onSign = { entry.once { nav.navigate(MarkupRoute(documentId, MarkupTool.Sign)) } },
                     onShare = { entry.once { nav.navigate(ExportRoute(documentId)) } },
                     onBack = { back(entry) },
                 )
@@ -298,9 +304,14 @@ fun App() {
                     onRetake = { entry.once { nav.navigate(CameraRoute(route.documentId, replacesPage = it, returnsPages = true)) } },
                     onCrop = { entry.once { nav.navigate(CropRoute(it)) } },
                     onFilter = { entry.once { nav.navigate(EnhanceRoute(route.documentId, listOf(it), afterImport = false)) } },
+                    onMarkup = { pageId, tool -> entry.once { nav.navigate(MarkupRoute(route.documentId, tool, pageId)) } },
                     onShare = { entry.once { nav.navigate(ExportRoute(route.documentId)) } },
                     onClose = { back(entry) },
                 )
+            }
+            composable<MarkupRoute> { entry ->
+                val route = entry.toRoute<MarkupRoute>()
+                MarkupScreen(koinViewModel { parametersOf(route.documentId, route.tool, route.pageId) }, onClose = { back(entry) })
             }
             composable<ExportRoute> { entry ->
                 ExportScreen(koinViewModel { parametersOf(entry.toRoute<ExportRoute>().documentId) }, onBack = { back(entry) })

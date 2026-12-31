@@ -3,9 +3,11 @@ package io.github.chayanforyou.rescanner.domain
 import io.github.chayanforyou.rescanner.domain.engine.CameraFrame
 import io.github.chayanforyou.rescanner.domain.engine.Detection
 import io.github.chayanforyou.rescanner.domain.engine.ImageSize
+import io.github.chayanforyou.rescanner.domain.engine.MarkPainter
 import io.github.chayanforyou.rescanner.domain.engine.ScanEngine
 import io.github.chayanforyou.rescanner.domain.model.AppSettings
 import io.github.chayanforyou.rescanner.domain.model.Document
+import io.github.chayanforyou.rescanner.domain.model.Mark
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.Quad
@@ -95,4 +97,8 @@ internal object FakeImages : ImageStore {
 internal object FakeSettings : SettingsRepository {
     override val settings = MutableStateFlow(AppSettings())
     override fun update(transform: (AppSettings) -> AppSettings) = Unit
+}
+
+internal object FakePainter : MarkPainter {
+    override suspend fun paint(imagePath: String, marks: List<Mark>, jpegQuality: Int) = Unit
 }

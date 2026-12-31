@@ -8,6 +8,7 @@ import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.model.NormPoint
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
+import io.github.chayanforyou.rescanner.domain.model.PageMarks
 import io.github.chayanforyou.rescanner.domain.model.Quad
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
 import io.github.chayanforyou.rescanner.domain.repository.AppClock
@@ -112,6 +113,7 @@ class RoomDocumentRepository(
             filter = ScanFilter.entries.firstOrNull { it.name == filter } ?: ScanFilter.Original,
             brightness = brightness,
             contrast = contrast,
+            marks = decodeOrNull(marks) ?: PageMarks(),
         ),
     )
 
@@ -129,6 +131,7 @@ class RoomDocumentRepository(
         filter = edits.filter.name,
         brightness = edits.brightness,
         contrast = edits.contrast,
+        marks = if (edits.marks.items.isEmpty()) "" else marksJson.encodeToString(edits.marks),
     )
 }
 

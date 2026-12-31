@@ -12,9 +12,11 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.provider.OpenableColumns
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.exifinterface.media.ExifInterface
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
@@ -43,6 +45,7 @@ private const val MAX_SIDE = 4608
 actual val platformDataModule: Module = module {
     single<RoomDatabase.Builder<ReScannerDatabase>> { Room.databaseBuilder(androidContext(), DATABASE_FILE) }
     single { StorageRoots(androidContext().filesDir.path, androidContext().cacheDir.path) }
+    single<FontFamily.Resolver> { createFontFamilyResolver(androidContext()) }
     single<ImageImporter> { AndroidImageImporter(androidContext(), get()) }
     single<PhotoLibrary> { AndroidPhotoLibrary(androidContext(), get()) }
 }

@@ -11,10 +11,10 @@ import io.github.chayanforyou.rescanner.domain.usecase.ReplacePage
 import org.koin.dsl.module
 
 val domainModule = module {
-    factory { RenderPage(get(), get()) }
+    factory { RenderPage(get(), get(), get()) }
     factory { EditPage(get(), get()) }
     factory { ReplacePage(get()) }
-    factory { RenderPreview(get(), get()) }
+    factory { RenderPreview(get(), get(), get()) }
     factory { ExportDocument(get(), get(), get()) }
     factory { ImportImages(get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { MergeDocuments(get(), get(), get(), get()) }

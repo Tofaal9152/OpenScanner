@@ -4,6 +4,7 @@ import io.github.chayanforyou.rescanner.domain.model.AppSettings
 import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.model.Folder
 import io.github.chayanforyou.rescanner.domain.model.Page
+import io.github.chayanforyou.rescanner.domain.model.Signature
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -42,6 +43,11 @@ interface FolderRepository {
 interface SettingsRepository {
     val settings: StateFlow<AppSettings>
     fun update(transform: (AppSettings) -> AppSettings)
+}
+
+interface SignatureRepository {
+    suspend fun all(): List<Signature>
+    suspend fun store(signatures: List<Signature>)
 }
 
 interface ImageStore {
