@@ -2,15 +2,19 @@ package io.github.chayanforyou.rescanner.core.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +34,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.zIndex
@@ -63,8 +68,8 @@ fun LazyGridItemScope.ReorderablePage(
     grid: LazyGridState,
     onMove: (id: String, ontoId: String) -> Unit,
     onDropped: () -> Unit,
-    clickLabel: String,
-    onClick: () -> Unit,
+    clickLabel: String? = null,
+    onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -115,7 +120,7 @@ fun LazyGridItemScope.ReorderablePage(
                     scaleY = 1.04f
                 }
             }
-            .clickable(onClickLabel = clickLabel, onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = clickLabel, onClick = onClick) else Modifier)
             .semantics {
                 customActions = listOfNotNull(
                     order.getOrNull(index - 1)?.let { CustomAccessibilityAction("Move earlier") { step(it) } },
@@ -123,4 +128,17 @@ fun LazyGridItemScope.ReorderablePage(
                 )
             },
     ) { content() }
+}
+
+@Composable
+fun ReorderHint(padding: Dp = Space.m) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.padding(horizontal = Space.l, vertical = padding),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(RsIcons.Info, null, Modifier.size(16.dp), tint = color)
+        Text("Hold and drag to reorder", color = color, style = MaterialTheme.typography.bodySmall)
+    }
 }

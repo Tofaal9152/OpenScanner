@@ -62,6 +62,7 @@ fun DocumentsScreen(
     onImportFiles: () -> Unit,
     onReviewPages: (documentId: String, pageIds: List<String>) -> Unit,
     onExportDocument: (String) -> Unit,
+    onMergeDocuments: (List<String>) -> Unit,
     onBack: (() -> Unit)?,
     me: @Composable (PaddingValues) -> Unit = {},
 ) {
@@ -116,7 +117,10 @@ fun DocumentsScreen(
             if (state.selecting) SelectionBar(
                 state.selection.size,
                 onShare = { state.selection.singleOrNull()?.let(onExportDocument) },
-                onMerge = { announceUnavailable("Merge") },
+                onMerge = {
+                    onMergeDocuments(state.visible.map { it.id }.filter { it in state.selection })
+                    send(DocumentsEvent.SelectionCleared)
+                },
                 open = { sheet = it },
             ) else if (isMain) MainBar(tab) { tab = it }
         },

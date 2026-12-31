@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.rescanner.core.common.count
@@ -45,22 +46,34 @@ import io.github.chayanforyou.rescanner.domain.model.Page
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun DocumentRow(doc: Document, selected: Boolean, onClick: () -> Unit, onSelect: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(80.dp).semantics { this.selected = selected }
-            .combinedClickable(onLongClickLabel = "Select", onLongClick = onSelect, onClick = onClick)
-            .padding(start = Space.l),
+internal fun DocumentRow(doc: Document, selected: Boolean, onClick: () -> Unit, onSelect: () -> Unit, enabled: Boolean = true) {
+    DocumentLine(
+        doc,
+        Modifier.alpha(if (enabled) 1f else 0.5f).semantics { this.selected = selected }
+            .combinedClickable(enabled, onLongClickLabel = "Select", onLongClick = onSelect, onClick = onClick),
     ) {
-        PageSheet(doc.coverPath, null, Modifier.padding(top = Space.s).size(64.dp))
-        Column(Modifier.weight(1f).padding(start = Space.m, top = Space.s, end = Space.m)) {
-            Text(doc.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            DocumentDetails(doc, Modifier.padding(top = Space.xs))
-        }
         Box(
-            Modifier.width(48.dp).fillMaxHeight().toggleable(selected, role = Role.Checkbox) { onSelect() }
+            Modifier.width(48.dp).fillMaxHeight().toggleable(selected, enabled, Role.Checkbox) { onSelect() }
                 .semantics { contentDescription = "Select ${doc.title}" },
             contentAlignment = Alignment.Center,
         ) { SelectionBox(selected, Modifier.padding(end = Space.xs)) }
+    }
+}
+
+@Composable
+internal fun DocumentLine(
+    doc: Document,
+    modifier: Modifier = Modifier,
+    titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
+    end: @Composable () -> Unit,
+) {
+    Row(modifier.fillMaxWidth().height(80.dp).padding(start = Space.l)) {
+        PageSheet(doc.coverPath, null, Modifier.padding(top = Space.s).size(64.dp))
+        Column(Modifier.weight(1f).padding(start = Space.m, top = Space.s, end = Space.m)) {
+            Text(doc.title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            DocumentDetails(doc, Modifier.padding(top = Space.xs))
+        }
+        end()
     }
 }
 

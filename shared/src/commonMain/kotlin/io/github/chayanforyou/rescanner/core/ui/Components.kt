@@ -192,7 +192,7 @@ fun RsIconButton(
 }
 
 enum class ButtonSize(internal val height: Dp, internal val sidePadding: Dp) {
-    Large(44.dp, Space.xl), Bar(31.dp, Space.m), Compact(31.6.dp, 6.5.dp)
+    Tall(48.dp, Space.s), Large(44.dp, Space.xl), Bar(31.dp, Space.m), Compact(31.6.dp, 6.5.dp)
 }
 
 /** [accent] marks the one action a screen is about; everything else stays quiet. */
@@ -204,17 +204,19 @@ fun RsButton(
     icon: ImageVector? = null,
     accent: Boolean = false,
     outlined: Boolean = false,
+    quiet: Boolean = false,
     enabled: Boolean = true,
     size: ButtonSize = ButtonSize.Large,
 ) {
     val scheme = MaterialTheme.colorScheme
     val fill = when {
         outlined -> Color.Transparent
+        quiet -> scheme.secondaryContainer
         accent -> scheme.tertiary
         else -> scheme.primary
     }
     val ink = when {
-        outlined -> scheme.onSurface
+        outlined || quiet -> scheme.onSurface
         accent -> scheme.onTertiary
         else -> scheme.onPrimary
     }
@@ -223,7 +225,7 @@ fun RsButton(
         modifier = modifier,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        color = if (enabled) fill else scheme.secondaryContainer,
+        color = if (enabled) fill else if (size == ButtonSize.Tall) fill.copy(alpha = 0.5f) else scheme.secondaryContainer,
         contentColor = if (enabled) ink else scheme.onSurfaceVariant,
         border = if (outlined) BorderStroke(1.dp, scheme.secondaryContainer) else null,
     ) {
@@ -233,7 +235,13 @@ fun RsButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) Icon(icon, contentDescription = null, Modifier.size(20.dp))
-            Text(text, style = MaterialTheme.typography.run { if (size == ButtonSize.Compact) importButton else labelLarge }, maxLines = 1)
+            Text(text, style = MaterialTheme.typography.run {
+                when (size) {
+                    ButtonSize.Compact -> importButton
+                    ButtonSize.Tall -> tallButton
+                    else -> labelLarge
+                }
+            }, maxLines = 1)
         }
     }
 }

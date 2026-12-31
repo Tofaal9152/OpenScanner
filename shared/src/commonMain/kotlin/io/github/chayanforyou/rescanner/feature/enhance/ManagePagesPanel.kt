@@ -31,9 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import io.github.chayanforyou.rescanner.core.common.moved
 import io.github.chayanforyou.rescanner.core.ui.BackAction
 import io.github.chayanforyou.rescanner.core.ui.DeletePagesDialog
 import io.github.chayanforyou.rescanner.core.ui.PageTile
+import io.github.chayanforyou.rescanner.core.ui.ReorderHint
 import io.github.chayanforyou.rescanner.core.ui.ReorderablePage
 import io.github.chayanforyou.rescanner.core.ui.RsIcons
 import io.github.chayanforyou.rescanner.core.ui.SelectionBox
@@ -99,8 +101,6 @@ internal fun ManagePagesPanel(state: EnhanceState, send: (EnhanceEvent) -> Unit,
     }
 }
 
-private fun List<String>.moved(id: String, ontoId: String) = toMutableList().apply { add(this@moved.indexOf(ontoId), removeAt(indexOf(id))) }
-
 @Composable
 private fun SelectionTitle(selectedCount: Int, allSelected: Boolean, onSelectAll: (Boolean) -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -109,18 +109,5 @@ private fun SelectionTitle(selectedCount: Int, allSelected: Boolean, onSelectAll
         TextButton({ onSelectAll(!allSelected) }, Modifier.align(Alignment.CenterEnd)) {
             Text(if (allSelected) "Deselect All" else "Select All", color = scheme.primary, style = MaterialTheme.typography.bodyLarge)
         }
-    }
-}
-
-@Composable
-private fun ReorderHint() {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.padding(horizontal = Space.l, vertical = Space.m),
-        horizontalArrangement = Arrangement.spacedBy(Space.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(RsIcons.Info, null, Modifier.size(16.dp), tint = color)
-        Text("Hold and drag to reorder", color = color, style = MaterialTheme.typography.bodySmall)
     }
 }

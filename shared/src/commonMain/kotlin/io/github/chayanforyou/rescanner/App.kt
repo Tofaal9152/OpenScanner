@@ -33,6 +33,7 @@ import io.github.chayanforyou.rescanner.feature.crop.CropScreen
 import io.github.chayanforyou.rescanner.feature.documents.DocumentsEvent
 import io.github.chayanforyou.rescanner.feature.documents.DocumentsScreen
 import io.github.chayanforyou.rescanner.feature.documents.DocumentsViewModel
+import io.github.chayanforyou.rescanner.feature.documents.MergeScreen
 import io.github.chayanforyou.rescanner.feature.enhance.EnhanceEvent
 import io.github.chayanforyou.rescanner.feature.enhance.EnhanceScreen
 import io.github.chayanforyou.rescanner.feature.enhance.EnhanceViewModel
@@ -83,6 +84,9 @@ private data class EnhanceRoute(val documentId: String, val pageIds: List<String
 
 @Serializable
 private data class DocumentRoute(val documentId: String, val asGrid: Boolean = false)
+
+@Serializable
+private data class MergeRoute(val documentIds: List<String>, val folderId: String?)
 
 @Serializable
 private data class PageRoute(val documentId: String, val index: Int)
@@ -170,6 +174,7 @@ fun App() {
                     onImportFiles = entry::importFiles,
                     onReviewPages = { documentId, pageIds -> nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true)) },
                     onExportDocument = { entry.once { nav.navigate(ExportRoute(it)) } },
+                    onMergeDocuments = { entry.once { nav.navigate(MergeRoute(it, folderId = null)) } },
                     onBack = null,
                     me = { SettingsScreen(koinViewModel(), Modifier.padding(bottom = it.calculateBottomPadding())) },
                 )
@@ -187,6 +192,7 @@ fun App() {
                     onImportFiles = entry::importFiles,
                     onReviewPages = { documentId, pageIds -> nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true)) },
                     onExportDocument = {},
+                    onMergeDocuments = { entry.once { nav.navigate(MergeRoute(it, route.folderId)) } },
                     onBack = { back(entry) },
                 )
             }
@@ -263,6 +269,14 @@ fun App() {
                     onEdit = { entry.once { nav.navigate(PageEditRoute(documentId, index = 0)) } },
                     onAddPages = { entry.once { nav.navigate(CameraRoute(intoDocument = documentId)) } },
                     onShare = { entry.once { nav.navigate(ExportRoute(documentId)) } },
+                    onBack = { back(entry) },
+                )
+            }
+            composable<MergeRoute> { entry ->
+                val route = entry.toRoute<MergeRoute>()
+                MergeScreen(
+                    koinViewModel { parametersOf(route.documentIds, route.folderId) },
+                    onMerged = { nav.navigate(DocumentRoute(it)) { popUpTo<MergeRoute> { inclusive = true } } },
                     onBack = { back(entry) },
                 )
             }
