@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +33,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.scanner.core.common.APP_NAME
 import io.github.chayanforyou.scanner.core.common.MviViewModel
 import io.github.chayanforyou.scanner.core.ui.AppIcons
-import io.github.chayanforyou.scanner.core.ui.Space
+import io.github.chayanforyou.scanner.core.ui.AppMenu
 import io.github.chayanforyou.scanner.core.ui.AppSwitch
+import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.choice
 import io.github.chayanforyou.scanner.domain.model.AppSettings
 import io.github.chayanforyou.scanner.domain.model.BorderHabit
@@ -140,7 +140,7 @@ private fun <T> Picker(icon: ImageVector, title: String, options: List<T>, selec
             Text(name(selected), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
         Box(Modifier.align(Alignment.BottomEnd)) {
-            DropdownMenu(open, { open = false }) {
+            AppMenu(open, { open = false }) {
                 options.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(name(option)) },

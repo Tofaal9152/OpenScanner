@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -112,7 +113,9 @@ private fun ToolCell(tool: ToolItem, style: ToolGridStyle, modifier: Modifier) {
             contentAlignment = Alignment.Center,
         ) { Icon(tool.icon, null, Modifier.size(24.dp), tint = tool.tint) }
         Text(
-            tool.label, Modifier.padding(top = if (style.tintedCircles) Space.xs else 6.dp),
+            tool.label,
+            if (style.tintedCircles) Modifier.padding(top = Space.xs)
+            else Modifier.padding(top = 6.dp).wrapContentWidth(unbounded = true),
             style = labelStyle, textAlign = TextAlign.Center, maxLines = 2,
         )
     }

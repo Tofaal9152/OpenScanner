@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -175,21 +176,23 @@ class SheetAction(val icon: ImageVector, val label: String, val onClick: () -> U
 fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     ModalBottomSheet(onDismiss, containerColor = scheme.background, shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp), dragHandle = null) {
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(start = Space.l, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            IconButton(onDismiss) {
-                Icon(AppIcons.Close, "Close", Modifier.size(24.dp).background(scheme.secondaryContainer, CircleShape).padding(5.dp))
+    LimitTextScale {
+            Row(Modifier.fillMaxWidth().height(64.dp).padding(start = Space.l, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                IconButton(onDismiss) {
+                    Icon(AppIcons.Close, "Close", Modifier.size(24.dp).background(scheme.secondaryContainer, CircleShape).padding(5.dp))
+                }
             }
-        }
-        HorizontalDivider(color = scheme.outlineVariant)
-        Column(Modifier.padding(Space.l).fillMaxWidth().background(scheme.surfaceContainer, MaterialTheme.shapes.large).padding(vertical = Space.xs)) {
-            actions.forEach { action ->
-                Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button) { onDismiss(); action.onClick() }.height(48.dp).padding(horizontal = Space.l),
-                    Arrangement.spacedBy(Space.l), Alignment.CenterVertically,
-                ) {
-                    Icon(action.icon, null)
-                    Text(action.label, style = MaterialTheme.typography.bodyLarge)
+            HorizontalDivider(color = scheme.outlineVariant)
+            Column(Modifier.padding(Space.l).fillMaxWidth().background(scheme.surfaceContainer, MaterialTheme.shapes.large).padding(vertical = Space.xs)) {
+                actions.forEach { action ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) { onDismiss(); action.onClick() }.height(48.dp).padding(horizontal = Space.l),
+                        Arrangement.spacedBy(Space.l), Alignment.CenterVertically,
+                    ) {
+                        Icon(action.icon, null)
+                        Text(action.label, style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
             }
         }
@@ -556,10 +559,12 @@ fun BusyOverlay(message: String, delayMillis: Long = 0, blocksBack: Boolean = fa
 @Composable
 fun DialogCard(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismiss) {
-        Surface(Modifier.width(320.dp), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 20.dp)) {
-                Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-                content()
+    LimitTextScale {
+            Surface(Modifier.width(320.dp), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 20.dp)) {
+                    Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                    content()
+                }
             }
         }
     }
@@ -592,6 +597,20 @@ private fun RowScope.DialogButton(text: String, color: Color, background: Color,
 }
 
 @Composable
+fun AppMenu(open: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = DropdownMenu(open, onDismiss) {
+    LimitTextScale { content() }
+}
+
+@Composable
+fun AppAlertDialog(title: String, onDismiss: () -> Unit, confirmButton: @Composable () -> Unit = {}, content: @Composable () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { LimitTextScale { Text(title) } },
+    text = { LimitTextScale(content) },
+    confirmButton = { LimitTextScale(confirmButton) },
+    dismissButton = { LimitTextScale { TextButton(onClick = onDismiss) { Text("Cancel") } } },
+)
+
+@Composable
 fun TextInputDialog(
     title: String,
     initial: String,
@@ -611,23 +630,17 @@ fun TextInputDialog(
         }
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value,
-                onValueChange = { value = it },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                singleLine = true,
-                supportingText = hint?.let { { Text(it) } },
-                keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-            )
-        },
-        confirmButton = { TextButton(onClick = submit, enabled = valid) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    AppAlertDialog(title, onDismiss, confirmButton = { TextButton(onClick = submit, enabled = valid) { Text(confirm) } }) {
+        OutlinedTextField(
+            value,
+            onValueChange = { value = it },
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            singleLine = true,
+            supportingText = hint?.let { { Text(it) } },
+            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { submit() }),
+        )
+    }
 }
 
 @Composable

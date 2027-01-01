@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.scanner.core.ui.AppIconButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
+import io.github.chayanforyou.scanner.core.ui.AppMenu
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
@@ -233,7 +233,7 @@ private fun MoreMenu(onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         AppIconButton(AppIcons.More, "More", { open = true }, Modifier.size(40.dp))
-        DropdownMenu(open, { open = false }) {
+        AppMenu(open, { open = false }) {
             DropdownMenuItem(
                 text = { Text("Delete document") },
                 onClick = { open = false; onDelete() },

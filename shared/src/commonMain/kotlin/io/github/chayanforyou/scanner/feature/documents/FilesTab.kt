@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.scanner.core.common.APP_NAME
 import io.github.chayanforyou.scanner.core.ui.AppIconButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
+import io.github.chayanforyou.scanner.core.ui.AppMenu
 import io.github.chayanforyou.scanner.core.ui.EmptyState
 import io.github.chayanforyou.scanner.core.ui.SearchBox
 import io.github.chayanforyou.scanner.core.ui.Space
@@ -204,7 +204,7 @@ private fun ListHeader(state: DocumentsState, send: (DocumentsEvent) -> Unit) {
         )
         Box {
             AppIconButton(AppIcons.Sort, "Sort", { open = true }, Modifier.size(40.dp))
-            DropdownMenu(open, { open = false }) {
+            AppMenu(open, { open = false }) {
                 DocumentSort.entries.forEach { sort ->
                     DropdownMenuItem(
                         text = { Text(sort.label()) },

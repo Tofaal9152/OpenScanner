@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -42,6 +41,7 @@ import io.github.chayanforyou.scanner.core.common.APP_NAME
 import io.github.chayanforyou.scanner.core.common.count
 import io.github.chayanforyou.scanner.core.ui.AppIconButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
+import io.github.chayanforyou.scanner.core.ui.AppMenu
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
@@ -212,7 +212,7 @@ private fun SelectionBar(count: Int, onShare: () -> Unit, onMerge: () -> Unit, o
             ToolButton(AppIcons.Trash, "Delete", { open(Sheet.DeleteDocuments) }, slot, enabled = count > 0)
             Box(slot) {
                 ToolButton(AppIcons.More, "More", { showingMore = true }, Modifier.fillMaxWidth(), enabled = count == 1)
-                DropdownMenu(showingMore, { showingMore = false }) {
+                AppMenu(showingMore, { showingMore = false }) {
                     DropdownMenuItem({ Text("Rename") }, { showingMore = false; open(Sheet.RenameDocument) })
                     DropdownMenuItem({ Text("Tags") }, { showingMore = false; open(Sheet.Tags) })
                 }
