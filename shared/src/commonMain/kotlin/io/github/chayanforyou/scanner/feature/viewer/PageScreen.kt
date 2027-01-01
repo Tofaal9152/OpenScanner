@@ -26,12 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.chayanforyou.scanner.core.ui.PageChip
-import io.github.chayanforyou.scanner.core.ui.Palette
+import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.AppTheme
+import io.github.chayanforyou.scanner.core.ui.PageNumber
+import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.RoundIconButton
 import io.github.chayanforyou.scanner.core.ui.RoundToolButton
-import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ZoomableImage
 import io.github.chayanforyou.scanner.core.ui.rememberFileSaver
@@ -64,7 +64,7 @@ fun PageScreen(
                 RoundIconButton(AppIcons.Back, "Back", onBack, Modifier.statusBarsPadding().padding(Space.xs))
                 Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                     SnackbarHost(snackbar)
-                    PageChip(height = 22.dp) { Text("${pager.currentPage + 1}/${state.pages.size}", style = MaterialTheme.typography.bodySmall) }
+                    PageNumber("${pager.currentPage + 1}/${state.pages.size}", coverAlpha = 0.3f, sidePadding = 13.dp)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = Space.l)) {
                         val slot = Modifier.weight(1f)
                         RoundToolButton(AppIcons.EditPage, "Edit", { onEdit(pager.currentPage) }, slot)

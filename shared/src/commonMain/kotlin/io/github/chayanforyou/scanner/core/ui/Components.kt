@@ -206,6 +206,13 @@ fun SheetTitleBar(title: String, onDiscard: () -> Unit, onAccept: () -> Unit, ac
     }
 }
 
+/** Which page this is, readable on any picture. */
+@Composable
+fun PageNumber(text: String, modifier: Modifier = Modifier, coverAlpha: Float = 0.68f, sidePadding: Dp = Space.xs) = Text(
+    text, modifier.background(Palette.Black.copy(alpha = coverAlpha), MaterialTheme.shapes.small).padding(horizontal = sidePadding, vertical = 3.dp),
+    color = Palette.White, style = MaterialTheme.typography.bodySmall,
+)
+
 @Composable
 fun PageChip(modifier: Modifier = Modifier, height: Dp = 28.dp, content: @Composable RowScope.() -> Unit) {
     Row(
@@ -444,7 +451,7 @@ fun SelectionBox(selected: Boolean, modifier: Modifier = Modifier, size: Dp = 16
     val shape = RoundedCornerShape(2.dp)
     Box(
         modifier.size(size + 4.dp).padding(2.dp)
-            .then(if (selected) Modifier.background(scheme.primary, shape) else Modifier.border(border, scheme.secondaryContainer, shape)),
+            .then(if (selected) Modifier.background(scheme.primary, shape) else Modifier.border(border, scheme.boxEdge, shape)),
         contentAlignment = Alignment.Center,
     ) { if (selected) Icon(mark, null, Modifier.size(size - 2.dp), tint = scheme.onPrimary) }
 }

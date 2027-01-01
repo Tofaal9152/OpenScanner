@@ -37,6 +37,7 @@ import io.github.chayanforyou.scanner.core.common.formatDateTime
 import io.github.chayanforyou.scanner.core.common.formatShortDateTime
 import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.PageSheet
+import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.SelectionBox
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolIcons
@@ -48,7 +49,7 @@ import io.github.chayanforyou.scanner.domain.model.Folder
 internal fun DocumentRow(doc: Document, selected: Boolean, onClick: () -> Unit, onSelect: () -> Unit, enabled: Boolean = true) {
     DocumentLine(
         doc,
-        Modifier.alpha(if (enabled) 1f else 0.5f).semantics { this.selected = selected }
+        Modifier.background(if (selected) Palette.RowMark else Color.Transparent).alpha(if (enabled) 1f else 0.5f).semantics { this.selected = selected }
             .combinedClickable(enabled, onLongClickLabel = "Select", onLongClick = onSelect, onClick = onClick),
     ) {
         Box(

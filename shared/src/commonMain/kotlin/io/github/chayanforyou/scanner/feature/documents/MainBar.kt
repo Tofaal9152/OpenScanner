@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.ToolIcons
 
 enum class MainTab(val label: String) { Home("Home"), Files("Files"), Tools("Tools"), Me("Me") }
@@ -45,7 +46,7 @@ internal fun MainBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
                     Modifier.weight(1f).height(48.dp).selectable(on, role = Role.Tab) { onSelect(tab) }.padding(top = 3.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(tab.icon(), null, Modifier.size(24.dp), tint = if (on) scheme.primary else scheme.onSurface.copy(alpha = 0.8f))
+                    Icon(tab.icon(), null, Modifier.size(24.dp), tint = if (on) scheme.primary else Palette.Grey4)
                     Text(
                         tab.label, Modifier.padding(top = 6.dp),
                         color = if (on) scheme.primary else scheme.onSurfaceVariant,

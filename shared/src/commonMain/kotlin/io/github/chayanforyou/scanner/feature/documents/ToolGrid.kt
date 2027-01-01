@@ -107,7 +107,7 @@ private fun ToolCell(tool: ToolItem, style: ToolGridStyle, modifier: Modifier) {
         Box(
             Modifier.size(44.dp).then(
                 if (style.tintedCircles) Modifier.background(tool.accent.copy(alpha = 0.12f), CircleShape)
-                else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                else Modifier.border(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant, CircleShape),
             ),
             contentAlignment = Alignment.Center,
         ) { Icon(tool.icon, null, Modifier.size(24.dp), tint = tool.tint) }

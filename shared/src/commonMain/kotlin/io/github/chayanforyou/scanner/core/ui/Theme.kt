@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -39,6 +40,10 @@ object Palette {
     val CardPaper = Color(0xFFDDEFEA)
     val Navy = Color(0xFF16203F)
     val GuideTeal = Color(0xFF2CAEA0)
+    val SheetLine = Color(0xFF2F565C)
+    val SheetBand = Color(0xFFE1E8E8)
+    val SheetFrame = Color(0x99E18D76)
+    val RowMark = Color(0x1A3FBCA0)
     val StarGold = Color(0xFFFFC65C)
     val WordBlue = Color(0xFF0088FF)
 
@@ -54,7 +59,9 @@ object Palette {
     val Grey1 = Color(0xFFF7F7F7)
     val Grey2 = Color(0xFFF1F1F1)
     val Grey3 = Color(0xFFDCDCDC)
+    val Grey4 = Color(0xFFCCCCCC)
     val Ink = Color(0xFF212121)
+    val InkMid = Color(0xFF5A5A5A)
     val InkSoft = Color(0xFF9C9C9C)
 
     val Night0 = Color(0xFF2C2C2E)
@@ -63,6 +70,7 @@ object Palette {
     val Night3 = Color(0xFF48484A)
     val Night4 = Color(0xFF525254)
     val Chalk = Color(0xFFF4F4F4)
+    val ChalkMid = Color(0xFFCECECE)
     val ChalkSoft = Color(0xFF8E8E93)
 }
 
@@ -84,6 +92,9 @@ private val Light = lightColorScheme(
     onSecondaryContainer = Palette.Ink,
     tertiary = Palette.Brand,
     onTertiary = Palette.White,
+    tertiaryContainer = Palette.Grey3,
+    onTertiaryContainer = Palette.InkMid,
+    surfaceDim = Palette.Grey4,
     background = Palette.Grey1,
     onBackground = Palette.Ink,
     surface = Palette.Grey1,
@@ -110,6 +121,9 @@ private val Dark = darkColorScheme(
     onSecondaryContainer = Palette.Chalk,
     tertiary = Palette.Brand,
     onTertiary = Palette.White,
+    tertiaryContainer = Palette.Night3,
+    onTertiaryContainer = Palette.ChalkMid,
+    surfaceDim = Palette.Night3,
     background = Palette.Night1,
     onBackground = Palette.Chalk,
     surface = Palette.Night1,
@@ -126,6 +140,10 @@ private val Dark = darkColorScheme(
     inverseOnSurface = Palette.Night1,
     error = Palette.Danger,
 )
+
+val ColorScheme.boxEdge: Color get() = tertiaryContainer
+val ColorScheme.tagEdge: Color get() = surfaceDim
+val ColorScheme.tagInk: Color get() = onTertiaryContainer
 
 /** Keeps the full line height for a single line, as Android's own text views do. */
 private val FullLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
@@ -147,6 +165,7 @@ private val Type = Typography(
 )
 
 val Typography.toolLabel: TextStyle get() = bodySmall.copy(lineHeight = 14.sp)
+val Typography.tagLabel: TextStyle get() = labelSmall.copy(fontSize = 11.sp)
 val Typography.barTitle: TextStyle get() = titleLarge.copy(fontWeight = FontWeight.Normal)
 val Typography.tallButton: TextStyle get() = titleMedium.copy(fontWeight = FontWeight.Medium)
 /** Black on the white paper of a Word page, in either theme. */

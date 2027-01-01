@@ -118,7 +118,7 @@ private fun NoRecentFile(onScan: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 75.dp, bottom = Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
         EmptyPage(Modifier.size(87.dp, 104.dp))
         Text(
-            "No Recent File", Modifier.padding(top = 14.dp, bottom = 20.dp),
+            "No Recent File", Modifier.padding(top = 15.dp, bottom = 12.dp),
             color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
         )
         AppButton("Scan new docs", onScan, outlined = true, size = ButtonSize.Outline, color = scheme.primary)
@@ -127,24 +127,21 @@ private fun NoRecentFile(onScan: () -> Unit) {
 
 /** A sheet with a few lines of text, and the dashed frame of a scan slightly off it. */
 @Composable
-private fun EmptyPage(modifier: Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Canvas(modifier) {
-        val sheet = Size(83.dp.toPx(), 101.dp.toPx())
-        val sheetPlace = Offset(size.width - sheet.width, 0f)
-        val corner = CornerRadius(1.dp.toPx())
-        drawRoundRect(scheme.background, sheetPlace, sheet, corner)
-        drawRoundRect(scheme.outlineVariant, sheetPlace, sheet, corner, Stroke(1.dp.toPx()))
-        val dash = 3.dp.toPx()
-        drawRoundRect(
-            Palette.ToolRed.copy(alpha = 0.4f), Offset(1.dp.toPx(), 4.dp.toPx()), Size(82.dp.toPx(), 99.dp.toPx()), corner,
-            Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))),
-        )
-        EmptyPageLines.forEachIndexed { index, (start, end) ->
-            val y = 16.dp.toPx() + index * 14.dp.toPx()
-            drawLine(scheme.primary.copy(alpha = 0.12f), Offset(start.toPx(), y - 1.dp.toPx()), Offset(end.toPx(), y - 1.dp.toPx()), 4.dp.toPx())
-            drawLine(scheme.primary, Offset(start.toPx(), y), Offset(end.toPx(), y), 1.dp.toPx())
-        }
+private fun EmptyPage(modifier: Modifier) = Canvas(modifier) {
+    val sheet = Size(83.dp.toPx(), 101.dp.toPx())
+    val sheetPlace = Offset(size.width - sheet.width, 0f)
+    val corner = CornerRadius(1.dp.toPx())
+    drawRoundRect(Palette.Grey1, sheetPlace, sheet, corner)
+    drawRoundRect(Palette.Grey3, sheetPlace, sheet, corner, Stroke(Stroke.HairlineWidth))
+    val dash = 3.dp.toPx()
+    drawRoundRect(
+        Palette.SheetFrame, Offset(1.dp.toPx(), 4.dp.toPx()), Size(82.dp.toPx(), 99.dp.toPx()), corner,
+        Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))),
+    )
+    EmptyPageLines.forEachIndexed { index, (start, end) ->
+        val y = 16.dp.toPx() + index * 14.dp.toPx()
+        drawLine(Palette.SheetBand, Offset(start.toPx(), y), Offset(end.toPx(), y), 4.5.dp.toPx())
+        drawLine(Palette.SheetLine, Offset(start.toPx(), y), Offset(end.toPx(), y), 0.7.dp.toPx())
     }
 }
 

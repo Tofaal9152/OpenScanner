@@ -52,7 +52,7 @@ import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.scanner.core.ui.ImportingPage
 import io.github.chayanforyou.scanner.core.ui.PAGE_TILE_RATIO
-import io.github.chayanforyou.scanner.core.ui.PageChip
+import io.github.chayanforyou.scanner.core.ui.PageNumber
 import io.github.chayanforyou.scanner.core.ui.PageSheet
 import io.github.chayanforyou.scanner.core.ui.PageTile
 import io.github.chayanforyou.scanner.core.ui.RenameDocumentDialog
@@ -62,6 +62,9 @@ import io.github.chayanforyou.scanner.core.ui.TagsDialog
 import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.dashedBorder
 import io.github.chayanforyou.scanner.core.ui.dashes
+import io.github.chayanforyou.scanner.core.ui.tagEdge
+import io.github.chayanforyou.scanner.core.ui.tagInk
+import io.github.chayanforyou.scanner.core.ui.tagLabel
 import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.usecase.WaitingPage
 import io.github.chayanforyou.scanner.feature.guide.EditTextGuide
@@ -180,7 +183,7 @@ private fun PageGrid(
 private fun PageInList(page: Page, index: Int, pageCount: Int) {
     Box {
         PageSheet(page.processedPath, "Page ${index + 1}", Modifier.fillMaxWidth().aspectRatio(page.aspectRatio), ContentScale.Fit)
-        PageChip(Modifier.offset(x = -Space.xs).padding(top = Space.xs), height = 22.dp) { Text("${index + 1}/$pageCount", style = MaterialTheme.typography.bodySmall) }
+        PageNumber("${index + 1}/$pageCount", Modifier.offset(x = -Space.xs).padding(top = Space.xs))
     }
 }
 
@@ -217,10 +220,10 @@ private fun AddPagesTile(layout: PageLayout, onAddPages: () -> Unit) {
 @Composable
 private fun TagsButton(onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(onClick, shape = MaterialTheme.shapes.medium, color = Color.Transparent, border = BorderStroke(1.dp, scheme.secondaryContainer)) {
+    Surface(onClick, shape = MaterialTheme.shapes.medium, color = Color.Transparent, contentColor = scheme.tagInk, border = BorderStroke(1.dp, scheme.tagEdge)) {
         Row(Modifier.height(20.dp).padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-            Text("Tags", style = MaterialTheme.typography.labelSmall)
-            Icon(AppIcons.Plus, null, Modifier.padding(start = Space.xs).size(10.dp))
+            Text("Tags", style = MaterialTheme.typography.tagLabel)
+            Icon(AppIcons.Plus, null, Modifier.padding(start = 2.dp).size(12.dp))
         }
     }
 }
