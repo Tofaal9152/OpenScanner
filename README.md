@@ -92,3 +92,12 @@ The [development guide](docs/development.md) explains how the app works inside a
   [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) for the app
 - [OpenCV](https://opencv.org) for finding and cleaning pages
 - [Tesseract](https://github.com/tesseract-ocr/tesseract) for reading text
+
+## License
+
+Copyright (C) 2027 Chayan Mistry
+
+OpenScanner is released under the [GPL-3.0 License](LICENSE). You may use, change and share it, with two conditions:
+
+- **Keep it open:** if you share a changed version, share its source code under the same license
+- **Give credit:** keep the copyright notice with my name
