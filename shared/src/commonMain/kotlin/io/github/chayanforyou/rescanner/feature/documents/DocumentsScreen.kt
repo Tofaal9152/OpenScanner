@@ -153,9 +153,13 @@ fun DocumentsScreen(
         }
     }
 
-    val importFinished = state.importing?.finished == true
-    LifecycleStartEffect(importFinished) {
-        onStopOrDispose { if (importFinished) send(DocumentsEvent.ImportEnded) }
+    LifecycleStartEffect(viewModel) {
+        // Read from the view model: a short import can end and open its pages before this screen is drawn again.
+        fun endFinishedImport() {
+            if (viewModel.state.value.importing?.finished == true) send(DocumentsEvent.ImportEnded)
+        }
+        endFinishedImport()
+        onStopOrDispose { endFinishedImport() }
     }
     state.importing?.let { ProgressOverlay(it.done, it.total) }
     Dialogs(sheet, state, send) { sheet = it }
