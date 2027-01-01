@@ -58,16 +58,26 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.chayanforyou.scanner.core.ui.AcceptButton
+import io.github.chayanforyou.scanner.core.ui.AppButton
+import io.github.chayanforyou.scanner.core.ui.AppIcons
+import io.github.chayanforyou.scanner.core.ui.AppTheme
+import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.ButtonSize
 import io.github.chayanforyou.scanner.core.ui.CompareButton
@@ -79,11 +89,7 @@ import io.github.chayanforyou.scanner.core.ui.PageLoader
 import io.github.chayanforyou.scanner.core.ui.PageStepper
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.ProgressOverlay
-import io.github.chayanforyou.scanner.core.ui.AppTheme
 import io.github.chayanforyou.scanner.core.ui.RenameDocumentDialog
-import io.github.chayanforyou.scanner.core.ui.AppButton
-import io.github.chayanforyou.scanner.core.ui.AppIcons
-import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.ScanSweep
 import io.github.chayanforyou.scanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.scanner.core.ui.Space
@@ -91,6 +97,7 @@ import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.ToolSheet
 import io.github.chayanforyou.scanner.core.ui.ZoomState
 import io.github.chayanforyou.scanner.core.ui.choice
+import io.github.chayanforyou.scanner.core.ui.dashedBorder
 import io.github.chayanforyou.scanner.core.ui.fadingSides
 import io.github.chayanforyou.scanner.core.ui.toneFilter
 import io.github.chayanforyou.scanner.core.ui.zoomGestures
@@ -100,6 +107,8 @@ import io.github.chayanforyou.scanner.domain.model.ScanFilter
 import io.github.chayanforyou.scanner.feature.camera.ScanMode
 import io.github.chayanforyou.scanner.feature.text.LanguagePanel
 import io.github.chayanforyou.scanner.feature.text.title
+import kotlin.math.abs
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -124,7 +133,9 @@ fun EnhanceScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
-    val pager = rememberPagerState { state.items.size }
+    val addsPages = afterImport && fromCamera && mode == ScanMode.Document
+    val pager = rememberPagerState { if (addsPages && state.items.isNotEmpty()) state.items.size + 1 else state.items.size }
+    val onAddCard = addsPages && state.items.isNotEmpty() && pager.currentPage >= state.items.size
     val density = LocalDensity.current
     var controlsHeight by remember { mutableStateOf(47.dp) }
     val zoom = remember(state.item?.page?.id, state.item?.look?.filter, state.item?.page?.edits?.quarterTurns) { ZoomState() }
@@ -142,7 +153,7 @@ fun EnhanceScreen(
             when (effect) {
                 is EnhanceEffect.Saved -> onSaved(effect.pageIds)
                 is EnhanceEffect.ShowPage -> {
-                    snapshotFlow { pager.pageCount }.first { it > effect.index }
+                    snapshotFlow { state.items.size }.first { it > effect.index }
                     pager.scrollToPage(effect.index)
                 }
                 EnhanceEffect.NoPagesLeft -> onBack()
@@ -150,7 +161,8 @@ fun EnhanceScreen(
             }
         }
     }
-    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { send(EnhanceEvent.PageShown(it)) } }
+    // A new page takes the place of the card that adds it, so the same index can turn into a page.
+    LaunchedEffect(pager) { snapshotFlow { pager.settledPage.takeIf { it in state.items.indices } }.filterNotNull().collect { send(EnhanceEvent.PageShown(it)) } }
 
     AppTheme(dark = true) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -159,7 +171,7 @@ fun EnhanceScreen(
                     LanguageTopBar(state.languages.title, onBack) { choosingLanguages = true }
                 } else if (afterImport) {
                     AppTopBar(state.title, onBack, onRename = { renaming = true }, background = MaterialTheme.colorScheme.background) {
-                        if (fromCamera && mode == ScanMode.Document) TextButton(onAdd) { Text("Add", style = MaterialTheme.typography.bodyLarge) }
+                        if (addsPages) TextButton(onAdd) { Text("Add", style = MaterialTheme.typography.bodyLarge) }
                     }
                 } else {
                     Spacer(Modifier.statusBarsPadding())
@@ -168,17 +180,27 @@ fun EnhanceScreen(
                     HorizontalPager(
                         pager, Modifier.fillMaxSize(),
                         // A zoomed page also covers the room of the controls, which hide then.
-                        contentPadding = (if (afterImport) 34.dp else 0.dp).let { PaddingValues(start = it, end = it, bottom = controlsHeight) },
+                        contentPadding = when {
+                            addsPages -> PaddingValues(start = 40.dp, top = Space.m, end = 40.dp, bottom = controlsHeight + 10.dp)
+                            afterImport -> PaddingValues(start = 34.dp, end = 34.dp, bottom = controlsHeight)
+                            else -> PaddingValues(bottom = controlsHeight)
+                        },
                         userScrollEnabled = !zoom.zoomed,
-                        key = { state.items[it].page.id },
+                        key = { state.items.getOrNull(it)?.page?.id ?: ADD_CARD_KEY },
                     ) { index ->
+                        val side = if (addsPages) Modifier.recedingFrom(pager, index) else Modifier
+                        if (index >= state.items.size) {
+                            AddPageCard(onAdd, side.fillMaxSize())
+                            return@HorizontalPager
+                        }
                         val current = index == pager.currentPage
-                        Box(Modifier.fillMaxSize().alpha(if (current || !zoom.zoomed) 1f else 0f).then(if (current) Modifier.zoomGestures(zoom, DOUBLE_TAP_SCALE) else Modifier)) {
+                        Box(side.fillMaxSize().alpha(if (current || !zoom.zoomed) 1f else 0f).then(if (current) Modifier.zoomGestures(zoom, DOUBLE_TAP_SCALE) else Modifier)) {
                             PagePreview(
                                 state.items[index], state, showingOriginal,
                                 current = current,
                                 revealing = current && afterImport && !state.revealed,
                                 deletable = !zoom.zoomed,
+                                margin = if (addsPages) 10.dp else Space.l,
                                 onRevealed = { send(EnhanceEvent.Revealed) },
                                 onDelete = { confirmingDelete = true },
                                 modifier = if (current) Modifier.zoomed(zoom) else Modifier,
@@ -193,6 +215,7 @@ fun EnhanceScreen(
                             } ?: PreviewControls(
                                 pager, state.items.size.coerceAtLeast(1),
                                 showStepper = afterImport || state.items.size > 1,
+                                hasAddCard = addsPages,
                                 stepperOnly = adjustingTone,
                                 changesLook = mode != ScanMode.Text,
                                 onApplyToAll = { send(EnhanceEvent.ApplyToAll) },
@@ -201,7 +224,7 @@ fun EnhanceScreen(
                         }
                     }
                 }
-                ToolSheet {
+                ToolSheet(if (onAddCard) Modifier.disabledCover() else Modifier) {
                     val item = state.item
                     if (!mode.readsText) FilterStrip(
                         state, showIcons = fromCamera && mode == ScanMode.Document, Modifier.padding(top = if (afterImport) 10.dp else 22.dp, bottom = Space.l),
@@ -239,6 +262,37 @@ fun EnhanceScreen(
     }
 }
 
+private const val ADD_CARD_KEY = "add"
+private const val SIDE_SCALE = 0.9f
+private const val SIDE_ALPHA = 0.5f
+
+/** Pages beside the one in the middle are smaller and fainter. */
+private fun Modifier.recedingFrom(pager: PagerState, index: Int) = graphicsLayer {
+    val distance = abs(pager.currentPage - index + pager.currentPageOffsetFraction).coerceAtMost(1f)
+    scaleX = lerp(1f, SIDE_SCALE, distance)
+    scaleY = scaleX
+    alpha = lerp(1f, SIDE_ALPHA, distance)
+}
+
+@Composable
+private fun AddPageCard(onAdd: () -> Unit, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier.dashedBorder(scheme.onBackground.copy(alpha = 0.8f)).clickable(role = Role.Button, onClick = onAdd),
+        Arrangement.spacedBy(Space.s, Alignment.CenterVertically), Alignment.CenterHorizontally,
+    ) {
+        Icon(AppIcons.AddPage, null, Modifier.size(48.dp), tint = scheme.primary)
+        Box(Modifier.size(85.dp, 27.dp).background(scheme.primary.copy(alpha = 0.12f), MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+            Text("Add Page", color = scheme.primary, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+        }
+    }
+}
+
+/** Dims what it lies on and keeps touches from it. */
+private fun Modifier.disabledCover() = clearAndSetSemantics {}.alpha(0.3f).pointerInput(Unit) {
+    awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+}
+
 @Composable
 private fun LanguageTopBar(title: String, onBack: () -> Unit, onLanguages: () -> Unit) = Box {
     AppTopBar("", onBack, background = MaterialTheme.colorScheme.background)
@@ -259,6 +313,7 @@ private fun PagePreview(
     current: Boolean,
     revealing: Boolean,
     deletable: Boolean,
+    margin: Dp,
     onRevealed: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -290,6 +345,7 @@ private fun PagePreview(
         colorFilter = shown.tone,
         deletable = deletable,
         quarterTurns = shown.quarterTurns,
+        margin = margin,
     ) {
         PageLoader(loading = current && (ready == null || swept == 1f && revealing) && !sweeping, atOnce = revealing && swept == 1f)
         if (sweeping) ScanSweep { swept }
@@ -303,6 +359,7 @@ private fun PreviewControls(
     pager: PagerState,
     pageCount: Int,
     showStepper: Boolean,
+    hasAddCard: Boolean,
     stepperOnly: Boolean,
     changesLook: Boolean,
     onApplyToAll: () -> Unit,
@@ -320,9 +377,9 @@ private fun PreviewControls(
             Spacer(Modifier.weight(1f))
         }
         if (showStepper) {
-            PageStepper(pager.currentPage, pageCount, { showPage(it) })
+            PageStepper(pager.currentPage, pageCount, { showPage(it) }, endsInCard = hasAddCard)
         }
-        if (!stepperOnly && changesLook) CompareButton(onShowOriginal)
+        if (!stepperOnly && changesLook) Box(if (pager.currentPage >= pageCount) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) { CompareButton(onShowOriginal) }
     }
 }
 

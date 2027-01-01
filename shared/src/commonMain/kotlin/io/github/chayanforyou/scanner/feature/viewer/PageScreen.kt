@@ -29,8 +29,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.scanner.core.ui.PageChip
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.AppTheme
+import io.github.chayanforyou.scanner.core.ui.RoundIconButton
 import io.github.chayanforyou.scanner.core.ui.RoundToolButton
-import io.github.chayanforyou.scanner.core.ui.AppIconButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ZoomableImage
@@ -61,7 +61,7 @@ fun PageScreen(
                 HorizontalPager(pager, Modifier.fillMaxSize(), key = { state.pages[it].id }) { index ->
                     ZoomableImage(state.pages[index].processedPath, "Page ${index + 1}", Modifier.fillMaxSize())
                 }
-                AppIconButton(AppIcons.Back, "Back", onBack, Modifier.statusBarsPadding().padding(Space.xs))
+                RoundIconButton(AppIcons.Back, "Back", onBack, Modifier.statusBarsPadding().padding(Space.xs))
                 Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                     SnackbarHost(snackbar)
                     PageChip(height = 22.dp) { Text("${pager.currentPage + 1}/${state.pages.size}", style = MaterialTheme.typography.bodySmall) }

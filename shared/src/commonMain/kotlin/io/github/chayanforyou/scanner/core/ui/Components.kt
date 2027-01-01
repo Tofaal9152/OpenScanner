@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -76,6 +77,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -102,6 +104,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.size.Size
 import io.github.chayanforyou.scanner.domain.model.Page
+import kotlin.math.min
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -214,12 +217,13 @@ fun PageChip(modifier: Modifier = Modifier, height: Dp = 28.dp, content: @Compos
     )
 }
 
+/** [endsInCard] when one more card, which is no page, follows the last one. */
 @Composable
-fun PageStepper(index: Int, count: Int, onShow: (index: Int) -> Unit, modifier: Modifier = Modifier) = PageChip(modifier.width(114.dp)) {
+fun PageStepper(index: Int, count: Int, onShow: (index: Int) -> Unit, modifier: Modifier = Modifier, endsInCard: Boolean = false) = PageChip(modifier.width(114.dp)) {
     val step = Modifier.size(28.dp)
     AppIconButton(AppIcons.Previous, "Previous page", { onShow(index - 1) }, step, index > 0)
-    Text("${index + 1}/$count", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-    AppIconButton(AppIcons.Next, "Next page", { onShow(index + 1) }, step, index < count - 1)
+    Text("${min(index + 1, count)}/$count", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+    AppIconButton(AppIcons.Next, "Next page", { onShow(index + 1) }, step, index < if (endsInCard) count else count - 1)
 }
 
 /** Shows the original for as long as it is held. */
@@ -258,7 +262,7 @@ fun AppIconButton(
 }
 
 enum class ButtonSize(internal val height: Dp, internal val sidePadding: Dp) {
-    Tall(48.dp, Space.s), Pill(40.dp, Space.xl), Step(39.dp, Space.m), Large(44.dp, Space.xl), Bar(31.dp, Space.m), Compact(31.6.dp, 6.5.dp)
+    Tall(48.dp, Space.s), Pill(40.dp, Space.xl), Guide(44.dp, Space.xl), Step(39.dp, Space.m), Large(44.dp, Space.xl), Bar(31.dp, Space.m), Compact(31.6.dp, 6.5.dp)
 }
 
 /** [accent] marks the one action a screen is about; everything else stays quiet. */
@@ -307,6 +311,7 @@ fun AppButton(
                     ButtonSize.Compact -> importButton
                     ButtonSize.Tall -> tallButton
                     ButtonSize.Pill -> pillButton
+                    ButtonSize.Guide -> titleLarge
                     ButtonSize.Step -> stepButton
                     else -> labelLarge
                 }
@@ -632,13 +637,14 @@ fun DeletablePage(
     colorFilter: ColorFilter? = null,
     deletable: Boolean = true,
     quarterTurns: Int = 0,
+    margin: Dp = Space.l,
     cover: @Composable BoxScope.() -> Unit = {},
 ) {
     var pageRatio by remember { mutableStateOf<Float?>(null) }
     var loadedPath by remember { mutableStateOf<String?>(null) }
     val turn = remember { PageTurn(quarterTurns) }
     LaunchedEffect(turn.quarterTurns) { turn.settle() }
-    BoxWithConstraints(modifier.fillMaxSize().padding(Space.l), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.fillMaxSize().padding(margin), contentAlignment = Alignment.Center) {
         val slotRatio = maxWidth / maxHeight
         // Until the image is loaded its shape is unknown and it fills the space.
         Box((pageRatio?.let { Modifier.aspectRatio(it) } ?: Modifier.fillMaxSize()).graphicsLayer {
@@ -707,9 +713,22 @@ private fun DeleteBadge(onDelete: () -> Unit) {
 @Composable
 fun RoundToolButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.clickable(role = Role.Button, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.background, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp))
-        }
+        RoundIcon(icon, description = null)
         Text(label, Modifier.padding(top = Space.xs), style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
+}
+
+/** For a button that lies over a picture. */
+@Composable
+fun RoundIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    IconButton(onClick, modifier) { RoundIcon(icon, label) }
+
+@Composable
+private fun RoundIcon(icon: ImageVector, description: String?) =
+    Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.background, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, description, Modifier.size(20.dp))
+    }
+
+fun Modifier.dashedBorder(color: Color) = drawBehind {
+    drawRoundRect(color, cornerRadius = CornerRadius(4.dp.toPx()), style = Stroke(1.dp.toPx(), pathEffect = dashes()))
 }

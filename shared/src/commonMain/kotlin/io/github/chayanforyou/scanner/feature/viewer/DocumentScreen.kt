@@ -39,8 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -62,6 +60,7 @@ import io.github.chayanforyou.scanner.core.ui.ReorderablePage
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.TagsDialog
 import io.github.chayanforyou.scanner.core.ui.ToolButton
+import io.github.chayanforyou.scanner.core.ui.dashedBorder
 import io.github.chayanforyou.scanner.core.ui.dashes
 import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.usecase.WaitingPage
@@ -211,10 +210,6 @@ private fun AddPagesTile(layout: PageLayout, onAddPages: () -> Unit) {
             )
         }
     }
-}
-
-private fun Modifier.dashedBorder(color: Color) = drawBehind {
-    drawRoundRect(color, cornerRadius = CornerRadius(4.dp.toPx()), style = Stroke(1.dp.toPx(), pathEffect = dashes()))
 }
 
 @Composable
