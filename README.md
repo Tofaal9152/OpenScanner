@@ -67,6 +67,7 @@ androidApp/                 Android entry point, CMake build of the C++ core, en
 iosApp/                     iOS entry point (Xcode)
 tools/parity/               compares our screens with CamScanner
 tools/camscanner-compare/   compares our filters with CamScanner
+tools/app_icon.py           makes both app icons from assets/app-icon.svg
 shared/src/cpp/             scan_core.cpp and text_reader.cpp with their JNI (Android) and C (iOS) bindings
 shared/src/*/kotlin/.../
     App.kt, AppModules.kt   navigation and DI start-up
