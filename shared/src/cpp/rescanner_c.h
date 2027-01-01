@@ -20,6 +20,12 @@ int rs_clear_paper(const char* in, const char* out, char* error, int errorSize);
 int rs_recompress(const char* in, const char* out, int maxSide, int quality, int* width, int* height, char* error,
                   int errorSize);
 
+// Text of an image as described in text_reader.h, to be given back to rs_free_text. onProgress returns 0 to stop.
+int rs_read_text(const char* path, const char* dataDir, const char* languages, int (*onProgress)(void* context, int percent),
+                 void* context, char** text, char* error, int errorSize);
+
+void rs_free_text(char* text);
+
 #ifdef __cplusplus
 }
 #endif

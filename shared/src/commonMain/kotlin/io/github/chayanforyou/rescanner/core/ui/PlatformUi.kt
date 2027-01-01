@@ -2,6 +2,7 @@ package io.github.chayanforyou.rescanner.core.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.ClipEntry
 import coil3.ComponentRegistry
 
 /** Status bar icon colour. The scan workspace is dark even when the system theme is light. */
@@ -32,6 +33,11 @@ expect fun rememberImagePicker(onPicked: (List<String>) -> Unit): () -> Unit
 
 @Composable
 expect fun rememberFileSharer(): (paths: List<String>, mimeType: String) -> Unit
+
+@Composable
+expect fun rememberTextSharer(): (text: String) -> Unit
+
+expect fun plainTextClip(text: String): ClipEntry
 
 /** Lets the user choose where to keep copies. [onResult] gets null when cancelled. */
 @Composable

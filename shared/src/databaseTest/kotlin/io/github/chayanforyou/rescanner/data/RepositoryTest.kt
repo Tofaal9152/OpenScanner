@@ -10,8 +10,11 @@ import io.github.chayanforyou.rescanner.domain.model.NormPoint
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.PageMarks
+import io.github.chayanforyou.rescanner.domain.model.PageText
 import io.github.chayanforyou.rescanner.domain.model.Quad
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
+import io.github.chayanforyou.rescanner.domain.model.TextArea
+import io.github.chayanforyou.rescanner.domain.model.TextLine
 import io.github.chayanforyou.rescanner.domain.model.TextMark
 import io.github.chayanforyou.rescanner.domain.repository.AppClock
 import io.github.chayanforyou.rescanner.domain.repository.IdGenerator
@@ -58,7 +61,7 @@ class RepositoryTest {
         val id = ids.newId()
         val page = Page(
             id, doc, 0, store.newOriginalPath(doc, id), store.newRenderPath(doc, id),
-            store.newThumbnailPath(doc, id), 10, 20, PageEdits(quad, 1, ScanFilter.BlackWhite, 5, -7, marks),
+            store.newThumbnailPath(doc, id), 10, 20, PageEdits(quad, 1, ScanFilter.BlackWhite, 5, -7, marks = marks),
         )
         listOf(page.originalPath, page.processedPath, page.thumbnailPath).forEach { store.write(it, byteArrayOf(1)) }
         docs.appendPage(page)
@@ -70,6 +73,14 @@ class RepositoryTest {
         val doc = docs.createDocument("A", null)
         val page = addPage(doc)
         assertEquals(page, docs.page(page.id))
+    }
+
+    @Test
+    fun readTextSurvivesRoundTrip() = runTest {
+        val page = addPage(docs.createDocument("A", null))
+        val text = PageText.of(listOf(TextLine("বার্ষিক \"প্রতিবেদন\"", TextArea(0.1f, 0.2f, 0.5f, 0.3f), startsParagraph = true)))
+        docs.updatePage(page.copy(text = text))
+        assertEquals(text, docs.page(page.id)?.text)
     }
 
     @Test

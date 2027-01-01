@@ -47,6 +47,7 @@ data class PageEntity(
     @ColumnInfo(defaultValue = "") val title: String = "",
     @ColumnInfo(defaultValue = "") val note: String = "",
     @ColumnInfo(defaultValue = "0") val details: Int = 0,
+    @ColumnInfo(defaultValue = "") val text: String = "",
 )
 
 @Entity(tableName = "setting")

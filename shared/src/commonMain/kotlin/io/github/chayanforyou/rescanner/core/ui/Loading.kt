@@ -7,6 +7,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -161,6 +165,24 @@ private fun DrawScope.drawArrows(color: Color, y: Float) {
     val half = 4.2.dp.toPx()
     for ((tip, base) in listOf(-gap to -gap - length, size.width + gap to size.width + gap + length)) {
         drawPath(Path().apply { moveTo(tip, y); lineTo(base, y - half); lineTo(base, y + half); close() }, color)
+    }
+}
+
+/** Covers the screen while text is read from pages. */
+@Composable
+fun ReadingOverlay(percent: Int, onCancel: () -> Unit) {
+    BackAction(onBack = onCancel)
+    BusyCover {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            DotSpinner()
+            Text("$percent%", Modifier.padding(top = Space.xl), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+            Text("Recognizing…", Modifier.padding(vertical = Space.xs), color = Palette.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
+            Box(
+                Modifier.padding(top = Space.s).size(120.dp, 40.dp).clip(CircleShape).border(1.dp, Palette.White.copy(alpha = 0.6f), CircleShape)
+                    .clickable(role = Role.Button, onClick = onCancel),
+                contentAlignment = Alignment.Center,
+            ) { Text("Cancel", color = Palette.White, style = MaterialTheme.typography.titleMedium) }
+        }
     }
 }
 

@@ -68,6 +68,8 @@ object RsIcons {
     val Retake by icon("M4 7h3.5L9 4h6l1.5 3H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM8.3 13.5a3.8 3.8 0 0 1 6.8-2.2M15.7 13a3.8 3.8 0 0 1-6.8 2.2M15.3 9.2v2.3H13M8.7 17.3V15H11")
     val Eraser by icon("M9.5 19.5L4.5 14.5a1 1 0 0 1 0-1.4l8.6-8.6a1 1 0 0 1 1.4 0l5 5a1 1 0 0 1 0 1.4L11 19.5zM8.5 9.2l6.4 6.4M9 20h11", lineWidth = 1.6f)
     val AddText by icon("M4 4h16v16H4zM8.5 16L12 7.5l3.5 8.5M9.8 13.3h4.4")
+    val Copy by icon("M8 7.5h12.5v13H8zM16.5 4H4v13M11 11.5h6.5M11 15.5h6.5")
+    val Letters by icon("M2.5 18.5L7.8 5.5l5.3 13M4.6 13.8H11M20.8 11v7.5M20.8 14.8a2.8 3.4 0 1 1 0-.1")
     val Brush by icon("M20.5 3.5L10 13.2l2.3 2.3zM9.5 13.7c-3-.5-4 1.3-4 3.3 0 1.5-1 2.5-2 3 3.5.8 8 .3 8.3-4M14 20.5h6")
     val Mosaic by icon("M4 4h16v16H4z", filled = "M4 4h5.3v5.3H4zM14.7 4H20v5.3h-5.3zM9.3 9.3h5.4v5.4H9.3zM4 14.7h5.3V20H4zM14.7 14.7H20V20h-5.3z", lineWidth = 1.5f)
     val Watermark by icon("M11 20.5H5v-17h14V10M12.5 13.5c1.5 1.2 3 1.2 4.3.4s2.7-.8 4.2.4M12.5 17c1.5 1.2 3 1.2 4.3.4s2.7-.8 4.2.4M12.5 20.5c1.5 1.2 3 1.2 4.3.4s2.7-.8 4.2.4", lineWidth = 1.6f)

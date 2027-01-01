@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
@@ -184,6 +185,16 @@ actual fun rememberFileSharer(): (paths: List<String>, mimeType: String) -> Unit
         }
     }
 }
+
+@Composable
+actual fun rememberTextSharer(): (text: String) -> Unit {
+    val context = LocalContext.current
+    return remember(context) {
+        { text -> context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) }
+    }
+}
+
+actual fun plainTextClip(text: String): ClipEntry = ClipEntry(ClipData.newPlainText("Text", text))
 
 @Composable
 actual fun rememberFileSaver(onResult: (saved: Boolean?) -> Unit): (paths: List<String>, mimeType: String) -> Unit {

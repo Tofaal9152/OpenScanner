@@ -55,11 +55,13 @@ internal class FakeDocuments : DocumentRepository {
 
     override fun observeDocuments() = error("Not used")
     override suspend fun document(id: String) = observeDocument(id).first()
-    override suspend fun page(id: String) = error("Not used")
+    override suspend fun page(id: String) = stored.value.values.flatten().firstOrNull { it.id == id }
     override suspend fun rename(id: String, title: String) = error("Not used")
     override suspend fun moveToFolder(ids: Set<String>, folderId: String?) = error("Not used")
     override suspend fun setTags(id: String, tags: List<String>) = Unit
-    override suspend fun updatePage(page: Page) = error("Not used")
+    override suspend fun updatePage(page: Page) {
+        stored.value += page.documentId to pages(page.documentId).map { if (it.id == page.id) page else it }
+    }
     override suspend fun reorderPages(documentId: String, orderedIds: List<String>) = error("Not used")
     override suspend fun deletePage(id: String) = error("Not used")
 }

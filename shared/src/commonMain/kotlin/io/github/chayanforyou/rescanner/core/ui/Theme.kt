@@ -141,6 +141,7 @@ private val Type = Typography(
 val Typography.toolLabel: TextStyle get() = bodySmall.copy(lineHeight = 14.sp)
 val Typography.barTitle: TextStyle get() = titleLarge.copy(fontWeight = FontWeight.Normal)
 val Typography.tallButton: TextStyle get() = titleMedium.copy(fontWeight = FontWeight.Medium)
+val Typography.readingText: TextStyle get() = bodyLarge.copy(lineHeight = 31.sp)
 val Typography.importTitle: TextStyle get() = barTitle.copy(letterSpacing = 0.2.sp)
 val Typography.importButton: TextStyle get() = bodyMedium.copy(letterSpacing = 0.2.sp)
 val Typography.sourceName: TextStyle get() = titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.15.sp)

@@ -223,7 +223,7 @@ internal fun ShutterPanel(state: CameraState, shutterEnabled: Boolean, actions: 
             if (state.choosingCard) Spacer(Modifier.size(64.dp)) else ShutterButton(shutterEnabled, state.capturing, actions.onShutter)
             Row(Modifier.weight(1f), Arrangement.SpaceEvenly) {
                 when {
-                    state.choosing && state.scanMode == ScanMode.Document -> {
+                    state.choosing && (state.scanMode == ScanMode.Document || state.scanMode == ScanMode.Text) -> {
                         val slot = ToolSlot.width(56.dp)
                         ToolButton(RsIcons.ImportImages, "Import Images", actions.onImportImages, slot, tint = Palette.White, maxLines = 2)
                         ToolButton(RsIcons.ImportFile, "Import Files", actions.onImportFiles, slot, tint = Palette.White, maxLines = 2)

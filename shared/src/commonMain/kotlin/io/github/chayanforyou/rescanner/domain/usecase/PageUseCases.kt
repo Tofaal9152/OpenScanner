@@ -38,7 +38,9 @@ class EditPage(private val documents: DocumentRepository, private val renderPage
         val page = documents.page(pageId) ?: return
         val edits = change(page.edits)
         if (edits == page.edits) return
-        documents.updatePage(renderPage(page.copy(edits = edits)))
+        // Another cut of the photo holds other text.
+        val text = page.text?.takeIf { edits.quad == page.edits.quad }?.turned(edits.quarterTurns - page.edits.quarterTurns)
+        documents.updatePage(renderPage(page.copy(edits = edits, text = text)))
     }
 }
 

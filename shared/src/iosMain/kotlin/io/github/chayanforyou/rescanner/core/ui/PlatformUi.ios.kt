@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.ClipEntry
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.ComponentRegistry
 import io.github.chayanforyou.rescanner.data.PhotoFetcher
@@ -163,17 +165,26 @@ private class PickerDelegate(private val onPicked: (List<String>) -> Unit) :
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun rememberFileSharer(): (paths: List<String>, mimeType: String) -> Unit = remember {
-    { paths, _ ->
-        val host = topController()
-        val sheet = UIActivityViewController(paths.map { NSURL.fileURLWithPath(it) }, null)
-        // iPad shows the sheet as a popover and crashes without an anchor.
-        host?.view?.let { view ->
-            sheet.popoverPresentationController?.sourceView = view
-            sheet.popoverPresentationController?.sourceRect = CGRectMake(0.0, 0.0, 1.0, 1.0)
-        }
-        host?.presentViewController(sheet, animated = true, completion = null)
-    }
+    { paths, _ -> share(paths.map { NSURL.fileURLWithPath(it) }) }
 }
+
+@Composable
+actual fun rememberTextSharer(): (text: String) -> Unit = remember { { text -> share(listOf(text)) } }
+
+@OptIn(ExperimentalForeignApi::class)
+private fun share(items: List<*>) {
+    val host = topController()
+    val sheet = UIActivityViewController(items, null)
+    // iPad shows the sheet as a popover and crashes without an anchor.
+    host?.view?.let { view ->
+        sheet.popoverPresentationController?.sourceView = view
+        sheet.popoverPresentationController?.sourceRect = CGRectMake(0.0, 0.0, 1.0, 1.0)
+    }
+    host?.presentViewController(sheet, animated = true, completion = null)
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+actual fun plainTextClip(text: String): ClipEntry = ClipEntry.withPlainText(text)
 
 @Composable
 actual fun rememberFileSaver(onResult: (saved: Boolean?) -> Unit): (paths: List<String>, mimeType: String) -> Unit {

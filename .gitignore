@@ -19,6 +19,10 @@ captures
 node_modules/
 # Fetched by scripts/fetch-opencv-ios.sh
 /third_party/opencv-ios/
+# Built by scripts/build-tesseract.sh
+/third_party/tesseract/
+# Fetched by scripts/fetch-text-data.sh
+/third_party/text-data/
 
 # Private test photos
 /samples/

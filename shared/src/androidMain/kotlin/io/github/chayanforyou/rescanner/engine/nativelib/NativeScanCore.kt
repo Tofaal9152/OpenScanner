@@ -1,5 +1,7 @@
 package io.github.chayanforyou.rescanner.engine.nativelib
 
+import io.github.chayanforyou.rescanner.engine.ReadingProgress
+
 /** Thin JNI surface over scan_core.cpp. Calls block and throw RuntimeException on failure. */
 object NativeScanCore {
     init {
@@ -25,6 +27,9 @@ object NativeScanCore {
         maxSide: Int,
         quality: Int,
     ): Long
+
+    /** UTF-8 text as described in text_reader.h. */
+    external fun readText(input: String, dataFolder: String, languages: String, progress: ReadingProgress): ByteArray
 
     external fun clearPaper(input: String, output: String)
 

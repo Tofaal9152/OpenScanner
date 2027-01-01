@@ -47,7 +47,6 @@ import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.core.ui.TagsDialog
 import io.github.chayanforyou.rescanner.core.ui.TextInputDialog
 import io.github.chayanforyou.rescanner.core.ui.ToolButton
-import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.model.Folder
 import io.github.chayanforyou.rescanner.feature.camera.ScanMode
@@ -92,9 +91,8 @@ fun DocumentsScreen(
         if (state.selecting) send(DocumentsEvent.SelectionToggled(doc.id)) else onOpenDocument(doc.id)
     }
     val isMain = onBack == null
-    val announceUnavailable = rememberUnavailableNotice(snackbar)
-    val tools = remember(onOpenCamera, onImportImages, onImportFiles, announceUnavailable) {
-        ToolCatalog(onOpenCamera, onImportImages, onImportFiles, onPdfTools, onPdfTool, { sheet = Sheet.NewFolder }, { tab = MainTab.Tools }, announceUnavailable)
+    val tools = remember(onOpenCamera, onImportImages, onImportFiles) {
+        ToolCatalog(onOpenCamera, onImportImages, onImportFiles, onPdfTools, onPdfTool, { sheet = Sheet.NewFolder }, { tab = MainTab.Tools })
     }
 
     BackAction(enabled = state.selecting) { send(DocumentsEvent.SelectionCleared) }

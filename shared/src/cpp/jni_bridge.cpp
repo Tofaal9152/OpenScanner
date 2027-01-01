@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "scan_core.h"
+#include "text_reader.h"
 
 namespace {
 
@@ -98,5 +99,22 @@ JNI_FN(void, clearPaper)(JNIEnv* env, jobject, jstring in, jstring out) {
 JNI_FN(jlong, recompress)(JNIEnv* env, jobject, jstring in, jstring out, jint maxSide, jint quality) {
     return guarded(env, [&]() -> jlong {
         return packSize(rescanner::recompressFile(toString(env, in), toString(env, out), maxSide, quality));
+    });
+}
+
+// Bytes instead of a string: JNI strings cannot hold every UTF-8 character.
+JNI_FN(jbyteArray, readText)(JNIEnv* env, jobject, jstring path, jstring dataDir, jstring languages, jobject progress) {
+    return guarded(env, [&]() -> jbyteArray {
+        const jmethodID report = env->GetMethodID(env->GetObjectClass(progress), "report", "(I)Z");
+        if (report == nullptr) return nullptr;
+        const std::string text =
+            rescanner::readTextFile(toString(env, path), toString(env, dataDir), toString(env, languages), [&](int percent) {
+                const bool goOn = env->CallBooleanMethod(progress, report, percent) == JNI_TRUE;
+                return goOn && !env->ExceptionCheck();
+            });
+        const auto size = static_cast<jsize>(text.size());
+        jbyteArray out = env->NewByteArray(size);
+        if (out != nullptr) env->SetByteArrayRegion(out, 0, size, reinterpret_cast<const jbyte*>(text.data()));
+        return out;
     });
 }

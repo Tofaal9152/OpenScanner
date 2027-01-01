@@ -1,9 +1,13 @@
 #include "rescanner_c.h"
 
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <exception>
+#include <new>
 
 #include "scan_core.h"
+#include "text_reader.h"
 
 namespace {
 
@@ -69,3 +73,15 @@ int rs_recompress(const char* in, const char* out, int maxSide, int quality, int
         *height = size.height;
     });
 }
+
+int rs_read_text(const char* path, const char* dataDir, const char* languages, int (*onProgress)(void* context, int percent),
+                 void* context, char** text, char* error, int errorSize) {
+    return guarded(error, errorSize, [&] {
+        const std::string found =
+            rescanner::readTextFile(path, dataDir, languages, [&](int percent) { return onProgress(context, percent) != 0; });
+        *text = strdup(found.c_str());
+        if (*text == nullptr) throw std::bad_alloc();
+    });
+}
+
+void rs_free_text(char* text) { std::free(text); }

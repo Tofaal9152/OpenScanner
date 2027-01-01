@@ -26,7 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 enum class CaptureMode(val label: String) { Single("Single"), Batch("Batch") }
 
 /** What is photographed. */
-enum class ScanMode(val label: String) { Document("Scan"), IdCards("ID Cards"), Book("Book") }
+enum class ScanMode(val label: String) { Document("Scan"), Text("Extract Text"), IdCards("ID Cards"), Book("Book") }
 
 enum class FlashMode(val label: String) { On("On"), Off("Off"), Auto("Auto"), Torch("Stay On") }
 
@@ -172,7 +172,7 @@ class CameraViewModel(
         val photos = current.photos.map { "file://$it" }
         viewModelScope.launch {
             when (current.scanMode) {
-                ScanMode.Document -> import(photos, PhotoContent.Page)
+                ScanMode.Document, ScanMode.Text -> import(photos, PhotoContent.Page)
                 ScanMode.Book -> import(photos, PhotoContent.OpenBook)
                 ScanMode.IdCards -> importCard(photos)
             }

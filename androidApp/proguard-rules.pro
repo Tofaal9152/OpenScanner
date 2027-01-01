@@ -21,3 +21,4 @@
 #-renamesourcefileattribute SourceFile
 # Called from C++ by name
 -keep class io.github.chayanforyou.rescanner.engine.nativelib.NativeScanCore { *; }
+-keep interface io.github.chayanforyou.rescanner.engine.ReadingProgress { *; }

@@ -118,6 +118,7 @@ class RoomDocumentRepository(
         ),
         title = title,
         note = note,
+        text = decodeOrNull(text),
     )
 
     private fun Page.toEntity() = PageEntity(
@@ -138,6 +139,7 @@ class RoomDocumentRepository(
         marks = if (edits.marks.items.isEmpty()) "" else marksJson.encodeToString(edits.marks),
         title = title,
         note = note,
+        text = text?.let { marksJson.encodeToString(it) }.orEmpty(),
     )
 }
 

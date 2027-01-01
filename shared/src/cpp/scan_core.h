@@ -45,6 +45,8 @@ Detection detectPageFile(const std::string& path);
 cv::Size renderFile(const std::string& in, const std::string& out, const Edits& edits, int maxSide, int quality);
 // Writes a small picture of the paper alone, without what is written on it.
 void clearPaperFile(const std::string& in, const std::string& out);
+// The page in gray with shadows evened out, which reading its text needs. [maxSide] caps the long edge.
+cv::Mat evenlyLitGray(const std::string& path, int maxSide);
 cv::Size recompressFile(const std::string& in, const std::string& out, int maxSide, int quality);
 
 }  // namespace rescanner

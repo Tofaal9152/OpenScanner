@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 
 actual fun createScanEngine(): ScanEngine = IosScanEngine()
 
-private const val ERROR_SIZE = 512
+internal const val ERROR_SIZE = 512
 private const val DETECTION_VALUES = 9
 
 /** Same C++ core as Android, reached through cinterop instead of JNI. */

@@ -23,6 +23,23 @@ val fetchOpenCvIos = tasks.register<Exec>("fetchOpenCvIos") {
     commandLine(rootProject.file("scripts/fetch-opencv-ios.sh").path)
 }
 
+val tesseract = rootProject.layout.projectDirectory.dir("third_party/tesseract")
+
+// The script skips what is already built.
+val buildTesseractIos = tasks.register<Exec>("buildTesseractIos") {
+    commandLine(rootProject.file("scripts/build-tesseract.sh").path, "iphoneos", "iphonesimulator")
+}
+
+val fetchTextData = tasks.register<Exec>("fetchTextData") {
+    commandLine(rootProject.file("scripts/fetch-text-data.sh").path)
+    outputs.dir(rootProject.layout.projectDirectory.dir("third_party/text-data"))
+}
+
+compose.resources {
+    packageOfResClass = "io.github.chayanforyou.rescanner.resources"
+    customDirectory("commonMain", fetchTextData.map { rootProject.layout.projectDirectory.dir("third_party/text-data") })
+}
+
 kotlin {
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
@@ -35,17 +52,18 @@ kotlin {
 
         val coreDir = layout.buildDirectory.dir("scan-core/$sdkName")
         val buildCore = tasks.register<BuildScanCoreTask>("buildScanCore${iosTarget.name.replaceFirstChar(Char::uppercase)}") {
-            dependsOn(fetchOpenCvIos)
+            dependsOn(fetchOpenCvIos, buildTesseractIos)
             sdk.set(sdkName)
             openCvVersion.set(libs.versions.opencv)
             openCvDir.set(openCvIos.dir(sdkName))
-            sources.from(listOf("scan_core.cpp", "scan_core.h", "rescanner_c.cpp", "rescanner_c.h").map { "src/cpp/$it" })
+            tesseractDir.set(tesseract.dir(sdkName))
+            sources.from(listOf("scan_core.cpp", "scan_core.h", "text_reader.cpp", "text_reader.h", "rescanner_c.cpp", "rescanner_c.h").map { "src/cpp/$it" })
             outputDir.set(coreDir)
         }
         val interop = iosTarget.compilations.getByName("main").cinterops.create("rescannerCore") {
             definitionFile.set(file("src/cpp/rescannerCore.def"))
             includeDirs(file("src/cpp"))
-            extraOpts("-libraryPath", coreDir.get().asFile.path)
+            extraOpts("-libraryPath", coreDir.get().asFile.path, "-libraryPath", tesseract.dir("$sdkName/lib").asFile.path)
         }
         tasks.named(interop.interopProcessingTaskName) { inputs.files(buildCore) }
 
@@ -157,6 +175,11 @@ abstract class BuildScanCoreTask @Inject constructor(private val exec: ExecOpera
     @get:Internal
     abstract val openCvDir: DirectoryProperty
 
+    /** Holds lib and include for this SDK. */
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val tesseractDir: DirectoryProperty
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
@@ -165,7 +188,7 @@ abstract class BuildScanCoreTask @Inject constructor(private val exec: ExecOpera
         val out = outputDir.get().asFile.apply { deleteRecursively(); mkdirs() }
         val suffix = if (sdk.get() == "iphonesimulator") "-simulator" else ""
         val cpp = sources.files.filter { it.extension == "cpp" }
-        val includes = sources.files.filter { it.extension == "h" }.map { "-I${it.parent}" }.distinct()
+        val includes = sources.files.filter { it.extension == "h" }.map { "-I${it.parent}" }.distinct() + "-I${tesseractDir.get().asFile.path}/include"
         val objects = cpp.map { file ->
             out.resolve("${file.nameWithoutExtension}.o").also { obj ->
                 exec.exec {

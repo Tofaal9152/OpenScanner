@@ -11,8 +11,10 @@ It asks for two permissions: the camera, and photos when you import from the gal
 | Import photos and PDF files, crop, filters, page editing, PDF/JPEG export | Works | Works |
 | Documents, folders, tags, search, sort, settings | Works | Works |
 | Camera: live page outline, auto capture, flash, grid, single and batch capture | Works | Built, not yet tried on a real iPhone (the Simulator has no camera) |
-| ID card, book, QR, OCR | Not built yet | Not built yet |
-| PDF Tools, To Word, Sign, Smart Erase, Edit Text, Details | Button only | Button only |
+| Extract Text in Bangla and English, on the device | Works | Built, not yet tried |
+| ID cards, book, PDF Tools, Sign, Smart Erase, Collage, Details | Works | Built, not yet tried |
+| To Word, Edit Text | Button only | Button only |
+| QR | Not built yet | Not built yet |
 
 ## Engine
 
@@ -45,6 +47,14 @@ which draws the live slider preview.
 
 Originals are never modified. A page stores its crop, rotation, filter and tone, and is re-rendered from the original.
 
+**Reading text.** Extract Text uses [Tesseract](https://github.com/tesseract-ocr/tesseract) 5.5.6 (Apache License 2.0)
+with [Leptonica](https://github.com/DanBloomberg/leptonica) 1.87.0 (BSD 2-Clause), through `text_reader.cpp`. Shadows are
+evened out first: without that Tesseract finds almost nothing on a shaded page.
+
+- `scripts/build-tesseract.sh` builds both from checked sources into `third_party/tesseract/`, one folder per platform.
+- `scripts/fetch-text-data.sh` downloads the language data (15 MB), which is packed into the app. Another language needs a
+  line there and an entry in `TextLanguage`.
+
 ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`.
 
 ## Layout
@@ -56,7 +66,7 @@ androidApp/                 Android entry point, CMake build of the C++ core, en
 iosApp/                     iOS entry point (Xcode)
 tools/parity/               compares our screens with CamScanner
 tools/camscanner-compare/   compares our filters with CamScanner
-shared/src/cpp/             scan_core.cpp with its JNI (Android) and C (iOS) bindings
+shared/src/cpp/             scan_core.cpp and text_reader.cpp with their JNI (Android) and C (iOS) bindings
 shared/src/*/kotlin/.../
     App.kt, AppModules.kt   navigation and DI start-up
     core/common             MVI base class, date and size formatting
@@ -64,7 +74,7 @@ shared/src/*/kotlin/.../
     domain                  models, use cases, PDF writer, interfaces (ScanEngine, repositories)
     data                    Room database, file storage, photo import
     engine                  ScanEngine per platform
-    feature/*               documents, crop, enhance, viewer, export, settings
+    feature/*               one package per screen or tool, such as camera, enhance, text and export
 ```
 
 `feature` code uses `domain` and `core`, never `data` or `engine`. The compiler does not enforce this.
@@ -83,7 +93,9 @@ Needs JDK 21, the Android SDK, NDK 28.2.13676358 and CMake 3.22.1.
 
 Faster build for one device: add `-Pandroid.injected.build.abi=arm64-v8a`.
 
-iOS: open `iosApp/iosApp.xcodeproj` in Xcode and run. The first build downloads OpenCV (200 MB); later builds reuse it.
+iOS: open `iosApp/iosApp.xcodeproj` in Xcode and run. The first build downloads OpenCV (200 MB).
+
+The first build on each platform also downloads and compiles Tesseract, which takes some minutes. Later builds reuse all of it.
 
 ## Test
 

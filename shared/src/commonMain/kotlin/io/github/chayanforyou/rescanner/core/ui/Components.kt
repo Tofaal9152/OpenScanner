@@ -37,10 +37,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -156,6 +158,35 @@ fun ToolSheet(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
     )
 }
 
+class SheetAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)
+
+/** A choice that comes up from the bottom of the screen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismiss, containerColor = scheme.background, shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp), dragHandle = null) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(start = Space.l, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            IconButton(onDismiss) {
+                Icon(RsIcons.Close, "Close", Modifier.size(24.dp).background(scheme.secondaryContainer, CircleShape).padding(5.dp))
+            }
+        }
+        HorizontalDivider(color = scheme.outlineVariant)
+        Column(Modifier.padding(Space.l).fillMaxWidth().background(scheme.surfaceContainer, MaterialTheme.shapes.large).padding(vertical = Space.xs)) {
+            actions.forEach { action ->
+                Row(
+                    Modifier.fillMaxWidth().clickable(role = Role.Button) { onDismiss(); action.onClick() }.height(48.dp).padding(horizontal = Space.l),
+                    Arrangement.spacedBy(Space.l), Alignment.CenterVertically,
+                ) {
+                    Icon(action.icon, null)
+                    Text(action.label, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun SheetTitleBar(title: String, onDiscard: () -> Unit, onAccept: () -> Unit, acceptEnabled: Boolean) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -175,6 +206,14 @@ fun PageChip(modifier: Modifier = Modifier, height: Dp = 28.dp, content: @Compos
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
+}
+
+@Composable
+fun PageStepper(index: Int, count: Int, onShow: (index: Int) -> Unit, modifier: Modifier = Modifier) = PageChip(modifier.width(114.dp)) {
+    val step = Modifier.size(28.dp)
+    RsIconButton(RsIcons.Previous, "Previous page", { onShow(index - 1) }, step, index > 0)
+    Text("${index + 1}/$count", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+    RsIconButton(RsIcons.Next, "Next page", { onShow(index + 1) }, step, index < count - 1)
 }
 
 /** Shows the original for as long as it is held. */

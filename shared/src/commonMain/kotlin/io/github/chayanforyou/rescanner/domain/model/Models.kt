@@ -44,6 +44,8 @@ data class Page(
     val edits: PageEdits,
     val title: String = "",
     val note: String = "",
+    /** Text read from the page and kept by the user. */
+    val text: PageText? = null,
 ) {
     /** Width over height; an unknown size counts as square. */
     val aspectRatio: Float get() = if (width > 0 && height > 0) width.toFloat() / height else 1f
@@ -97,4 +99,6 @@ data class AppSettings(
     val sort: DocumentSort = DocumentSort.UpdatedNewest,
     val autoCapture: Boolean = false,
     val cameraGrid: Boolean = false,
+    /** Empty when all languages are looked for. */
+    val textLanguages: Set<TextLanguage> = emptySet(),
 )

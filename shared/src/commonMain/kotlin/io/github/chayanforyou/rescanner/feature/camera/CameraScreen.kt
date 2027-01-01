@@ -50,12 +50,14 @@ internal enum class CameraMenu { Flash, Filter, Settings }
 @Composable
 fun CameraScreen(
     viewModel: CameraViewModel,
-    onImportImages: () -> Unit,
-    onImportFiles: () -> Unit,
+    onImportImages: (forText: Boolean) -> Unit,
+    onImportFiles: (forText: Boolean) -> Unit,
     onReviewPages: (documentId: String, pageIds: List<String>) -> Unit,
+    onExtractText: (documentId: String, pageIds: List<String>) -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val forText = state.scanMode == ScanMode.Text
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
     val announceUnavailable = rememberUnavailableNotice(snackbar)
@@ -83,7 +85,8 @@ fun CameraScreen(
                         },
                     )
                 }
-                is CameraEffect.ReviewPages -> onReviewPages(effect.documentId, effect.pageIds)
+                is CameraEffect.ReviewPages ->
+                    if (viewModel.state.value.scanMode == ScanMode.Text) onExtractText(effect.documentId, effect.pageIds) else onReviewPages(effect.documentId, effect.pageIds)
                 is CameraEffect.Message -> launch { snackbar.showSnackbar(effect.text) }
             }
         }
@@ -114,7 +117,7 @@ fun CameraScreen(
                                 if (state.scanMode == ScanMode.Book && !state.capturing) BookGuide(photoArea)
                             }
                             cameraMissing -> EmptyState("No camera found", "You can still import photos from your library.") {
-                                RsButton("Import photos", onImportImages)
+                                RsButton("Import photos", { onImportImages(forText) })
                             }
                             access.refused -> EmptyState(
                                 "Camera access is off",
@@ -146,8 +149,8 @@ fun CameraScreen(
                             onShutter = viewModel::pressShutter,
                             onDiscardBatch = { if (state.photos.isEmpty()) viewModel.discardBatch() else afterDiscard = viewModel::discardBatch },
                             onFinishBatch = { send(CameraEvent.BatchFinished) },
-                            onImportImages = onImportImages,
-                            onImportFiles = onImportFiles,
+                            onImportImages = { onImportImages(forText) },
+                            onImportFiles = { onImportFiles(forText) },
                             onMode = { send(CameraEvent.ScanModeSelected(it)) },
                             onUnavailable = announceUnavailable,
                         ),

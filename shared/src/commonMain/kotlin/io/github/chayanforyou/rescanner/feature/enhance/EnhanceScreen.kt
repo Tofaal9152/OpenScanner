@@ -74,14 +74,13 @@ import io.github.chayanforyou.rescanner.core.ui.DeletablePage
 import io.github.chayanforyou.rescanner.core.ui.DeletePagesDialog
 import io.github.chayanforyou.rescanner.core.ui.FilterChoice
 import io.github.chayanforyou.rescanner.core.ui.FilterIconTile
-import io.github.chayanforyou.rescanner.core.ui.PageChip
 import io.github.chayanforyou.rescanner.core.ui.PageLoader
+import io.github.chayanforyou.rescanner.core.ui.PageStepper
 import io.github.chayanforyou.rescanner.core.ui.Palette
 import io.github.chayanforyou.rescanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.rescanner.core.ui.ReScannerTheme
 import io.github.chayanforyou.rescanner.core.ui.RenameDocumentDialog
 import io.github.chayanforyou.rescanner.core.ui.RsButton
-import io.github.chayanforyou.rescanner.core.ui.RsIconButton
 import io.github.chayanforyou.rescanner.core.ui.RsIcons
 import io.github.chayanforyou.rescanner.core.ui.RsTopBar
 import io.github.chayanforyou.rescanner.core.ui.ScanSweep
@@ -92,7 +91,6 @@ import io.github.chayanforyou.rescanner.core.ui.ToolSheet
 import io.github.chayanforyou.rescanner.core.ui.ZoomState
 import io.github.chayanforyou.rescanner.core.ui.choice
 import io.github.chayanforyou.rescanner.core.ui.fadingSides
-import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.rescanner.core.ui.toneFilter
 import io.github.chayanforyou.rescanner.core.ui.zoomGestures
 import io.github.chayanforyou.rescanner.core.ui.zoomed
@@ -113,6 +111,7 @@ fun EnhanceScreen(
     onImportImages: () -> Unit,
     onRetake: (pageId: String) -> Unit,
     onCrop: (pageId: String) -> Unit,
+    onExtractText: (pageId: String) -> Unit,
     onSign: (pageId: String) -> Unit,
     onSaved: () -> Unit,
     onBack: () -> Unit,
@@ -120,7 +119,6 @@ fun EnhanceScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
-    val announceUnavailable = rememberUnavailableNotice(snackbar)
     val pager = rememberPagerState { state.items.size }
     val density = LocalDensity.current
     var controlsHeight by remember { mutableStateOf(47.dp) }
@@ -202,7 +200,7 @@ fun EnhanceScreen(
                         onAdjust = { adjustingTone = !adjustingTone },
                     )
                     if (afterImport) {
-                        ImportTools(state, send, announceUnavailable, onImportImages, onRetake.takeIf { fromCamera }, onCrop, onSign, onManagePages = { managingPages = true })
+                        ImportTools(state, send, onImportImages, onRetake.takeIf { fromCamera }, onCrop, onExtractText, onSign, onManagePages = { managingPages = true })
                     } else {
                         SheetTitleBar("Filter", onBack, { send(EnhanceEvent.Save) }, acceptEnabled = item != null)
                     }
@@ -297,15 +295,7 @@ private fun PreviewControls(
             Spacer(Modifier.weight(1f))
         }
         if (showStepper) {
-            PageChip(Modifier.width(114.dp)) {
-                val step = Modifier.size(28.dp)
-                RsIconButton(RsIcons.Previous, "Previous page", { showPage(pager.currentPage - 1) }, step, pager.currentPage > 0)
-                Text(
-                    "${pager.currentPage + 1}/$pageCount", Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
-                )
-                RsIconButton(RsIcons.Next, "Next page", { showPage(pager.currentPage + 1) }, step, pager.currentPage < pageCount - 1)
-            }
+            PageStepper(pager.currentPage, pageCount, { showPage(it) })
         }
         if (!stepperOnly) CompareButton(onShowOriginal)
     }
@@ -315,10 +305,10 @@ private fun PreviewControls(
 private fun ImportTools(
     state: EnhanceState,
     send: (EnhanceEvent) -> Unit,
-    announceUnavailable: (String) -> Unit,
     onImportImages: () -> Unit,
     onRetake: ((pageId: String) -> Unit)?,
     onCrop: (pageId: String) -> Unit,
+    onExtractText: (pageId: String) -> Unit,
     onSign: (pageId: String) -> Unit,
     onManagePages: () -> Unit,
 ) {
@@ -344,7 +334,7 @@ private fun ImportTools(
             }
             ToolButton(RsIcons.RotateLeft, "Left", { send(EnhanceEvent.TurnShownPage(quarterTurns = -1)) }, slot, hasPage)
             ToolButton(RsIcons.Crop, "Crop", { waitingScreen = onCrop }, slot, hasPage)
-            ToolButton(RsIcons.TextScan, "Extract Text", { announceUnavailable("Extract Text") }, slot)
+            ToolButton(RsIcons.TextScan, "Extract Text", { waitingScreen = onExtractText }, slot, hasPage)
             ToolButton(RsIcons.Sign, "Sign", { waitingScreen = onSign }, slot, hasPage)
             ToolButton(RsIcons.ManagePages, "Manage Pages", onManagePages, slot, hasPage, maxLines = 2)
         }

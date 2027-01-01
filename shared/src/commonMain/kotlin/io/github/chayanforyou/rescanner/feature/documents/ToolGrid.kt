@@ -50,12 +50,9 @@ internal class ToolCatalog(
     openPdfTool: (PdfTool) -> Unit,
     createFolder: () -> Unit,
     showAllTools: () -> Unit,
-    private val announceUnavailable: (toolName: String) -> Unit,
 ) {
-    private fun planned(icon: ImageVector, label: String) = ToolItem(icon, label) { announceUnavailable(label) }
-
     private val idCards = ToolItem(ToolIcons.IdCards, "ID Cards") { openCamera(ScanMode.IdCards) }
-    private val extractText = planned(ToolIcons.ExtractText, "Extract Text")
+    private val extractText = ToolItem(ToolIcons.ExtractText, "Extract Text") { openCamera(ScanMode.Text) }
     private val book = ToolItem(ToolIcons.Book, "Book") { openCamera(ScanMode.Book) }
     private val importFiles = ToolItem(ToolIcons.ImportFiles, "Import Files", Palette.ToolBlue, onClick = importFiles)
     private val importImages = ToolItem(ToolIcons.ImportPictures, "Import Images", onClick = importImages)

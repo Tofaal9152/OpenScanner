@@ -3,6 +3,7 @@ package io.github.chayanforyou.rescanner.data
 import io.github.chayanforyou.rescanner.data.db.SettingDao
 import io.github.chayanforyou.rescanner.data.db.SettingEntity
 import io.github.chayanforyou.rescanner.domain.model.AppSettings
+import io.github.chayanforyou.rescanner.domain.model.TextLanguage
 import io.github.chayanforyou.rescanner.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +31,7 @@ class RoomSettingsRepository(private val dao: SettingDao) : SettingsRepository {
             "sort" to next.sort.name,
             "autoCapture" to next.autoCapture.toString(),
             "cameraGrid" to next.cameraGrid.toString(),
+            "textLanguages" to next.textLanguages.joinToString(" ") { it.name },
         ).map { (key, value) -> SettingEntity(key, value) }
         runBlocking { dao.put(rows) }
     }
@@ -46,6 +48,7 @@ class RoomSettingsRepository(private val dao: SettingDao) : SettingsRepository {
             sort = saved["sort"].asEnum(base.sort),
             autoCapture = saved["autoCapture"].asBoolean(base.autoCapture),
             cameraGrid = saved["cameraGrid"].asBoolean(base.cameraGrid),
+            textLanguages = saved["textLanguages"].orEmpty().split(' ').let { names -> TextLanguage.entries.filter { it.name in names } }.toSet(),
         )
     }
 }

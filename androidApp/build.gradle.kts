@@ -25,6 +25,15 @@ dependencies {
     androidTestImplementation(libs.kotlin.testJunit)
 }
 
+val appAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+
+// The script skips what is already built.
+val buildTesseractAndroid = tasks.register<Exec>("buildTesseractAndroid") {
+    environment("ANDROID_NDK", androidComponents.sdkComponents.ndkDirectory.get().asFile.path)
+    commandLine(listOf(rootProject.file("scripts/build-tesseract.sh").path) + appAbis)
+}
+tasks.matching { it.name.startsWith("configureCMake") }.configureEach { dependsOn(buildTesseractAndroid) }
+
 android {
     namespace = "io.github.chayanforyou.rescanner"
     compileSdk {
@@ -48,7 +57,7 @@ android {
             }
         }
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            abiFilters += appAbis
         }
     }
     // Built here because the multiplatform library plugin has no CMake support. The sources live in :shared.

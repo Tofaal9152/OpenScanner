@@ -765,6 +765,11 @@ cv::Size renderFile(const std::string& in, const std::string& out, const Edits& 
 
 void clearPaperFile(const std::string& in, const std::string& out) { save(out, estimateSmallBackground(load(in)), 95); }
 
+cv::Mat evenlyLitGray(const std::string& path, int maxSide) {
+    const cv::Mat gray = toGray(limitSide(load(path), maxSide));
+    return divideByBackground(gray, estimateBackground(gray));
+}
+
 cv::Size recompressFile(const std::string& in, const std::string& out, int maxSide, int quality) {
     cv::Mat src = cv::imread(in, cv::IMREAD_ANYCOLOR);  // keeps grayscale pages single-channel
     if (src.empty()) throw std::runtime_error("Could not read image");
