@@ -102,7 +102,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
             SettingsCard("Developer") {
                 LinkRow(AppIcons.Person, "Chayan Mistry", "GitHub", "https://github.com/chayanforyou")
                 LinkRow(AppIcons.Globe, "Website", "chayanforyou.github.io", "https://chayanforyou.github.io")
-                LinkRow(AppIcons.Code, "Source code", "GitHub", "https://github.com/chayanforyou/ReScanner")
+                LinkRow(AppIcons.Code, "Source code", "GitHub", "https://github.com/chayanforyou/OpenScanner")
             }
             SettingsCard("About") {
                 Text(

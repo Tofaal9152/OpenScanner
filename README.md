@@ -30,7 +30,7 @@ Then save it, edit it or share it. Everything works offline.
 
 ## Download
 
-<a href="https://github.com/chayanforyou/ReScanner/releases/latest"><img src="assets/get-it-on-github.svg" alt="Get it on GitHub" width="200"></a>
+<a href="https://github.com/chayanforyou/OpenScanner/releases/latest"><img src="assets/get-it-on-github.svg" alt="Get it on GitHub" width="200"></a>
 
 ## Features
 
@@ -56,8 +56,8 @@ Then save it, edit it or share it. Everything works offline.
 First get the code:
 
 ```
-git clone https://github.com/chayanforyou/ReScanner.git
-cd ReScanner
+git clone https://github.com/chayanforyou/OpenScanner.git
+cd OpenScanner
 ```
 
 The first build downloads and compiles OpenCV and Tesseract, so it takes some minutes. Later builds are much faster.
