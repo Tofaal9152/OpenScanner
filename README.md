@@ -5,7 +5,7 @@
 <h1 align="center">OpenScanner</h1>
 
 <p align="center">
-  A free document scanner for Android and iOS.<br>
+  A free, open source alternative to paid scanner apps, for Android and iOS.<br>
   No account. No ads. Your files stay on your phone.
 </p>
 
@@ -25,8 +25,8 @@
   </picture>
 </p>
 
-Point your camera at a page. OpenScanner finds the edges, straightens the page and cleans it up.
-Then save it, edit it or share it. Everything works offline.
+Point your camera at a page and OpenScanner does the rest: it finds the edges, straightens the page and makes it
+easy to read. Save it, edit it or share it, all without an internet connection.
 
 ## Download
 
@@ -34,22 +34,22 @@ Then save it, edit it or share it. Everything works offline.
 
 ## Features
 
-- **Scan** papers, ID cards and books. The camera finds the page and can take the photo by itself
+- **Scan** papers, ID cards and books. The camera finds the page and can take the photo for you
 - **Import** photos and PDF files you already have
-- **Clean up** pages with 11 looks, such as Magic Pro, No Shadow, B&W and Grayscale
-- **Read text** from a page in English and Bangla, and copy it
-- **Turn a page into Word** and edit it on your computer
-- **Edit** pages: sign, add or change text, draw, erase and add a watermark
-- **Work with PDFs**: merge, compress, reorder pages, take pages out, or turn them into images
-- **Organise** documents with folders, tags, search and sorting
+- **Clean up** pages with 11 filters, such as Magic Pro, No Shadow, B&W and Grayscale
+- **Copy text** from a page, in English and Bangla
+- **Convert to Word** and keep editing on your computer
+- **Edit** pages: sign, draw, erase, add or change text, and add a watermark
+- **Manage PDFs**: merge, compress, reorder or extract pages, and turn them into images
+- **Stay organised** with folders, tags, search and sorting
 - **Share** as PDF, Word, images or one long image, or save to your gallery
 - **Light and dark** themes that follow your phone
 
 ## Privacy
 
-- Scanning, filters and text reading all run on your phone
-- The Android app does not ask for internet access, so it cannot send your files anywhere
-- There is no account and no tracking
+- Scanning, filters and text reading all happen on your phone
+- The Android app never asks for internet access, so it cannot send your files anywhere
+- No account and no tracking
 
 ## Build
 
@@ -60,7 +60,7 @@ git clone https://github.com/chayanforyou/OpenScanner.git
 cd OpenScanner
 ```
 
-The first build downloads and compiles OpenCV and Tesseract, so it takes some minutes. Later builds are much faster.
+The first build downloads OpenCV and compiles Tesseract, so it takes a while. Later builds are much faster.
 
 ### Android
 
@@ -95,7 +95,7 @@ Runs on iOS 18.2 and newer. You need a Mac.
 
 Copyright (C) 2027 Chayan Mistry
 
-OpenScanner is released under the [GPL-3.0 License](LICENSE). You may use, change and share it, with two conditions:
+OpenScanner is released under the [GPL-3.0 License](LICENSE). You are free to use, change and share it, with two conditions:
 
 - **Keep it open:** if you share a changed version, share its source code under the same license
 - **Give credit:** keep the copyright notice with my name
