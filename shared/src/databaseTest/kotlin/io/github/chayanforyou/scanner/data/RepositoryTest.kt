@@ -12,6 +12,7 @@ import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.model.PageEdits
 import io.github.chayanforyou.scanner.domain.model.PageMarks
 import io.github.chayanforyou.scanner.domain.model.PageText
+import io.github.chayanforyou.scanner.domain.model.PhotoSize
 import io.github.chayanforyou.scanner.domain.model.Quad
 import io.github.chayanforyou.scanner.domain.model.ScanFilter
 import io.github.chayanforyou.scanner.domain.model.TextArea
@@ -146,10 +147,11 @@ class RepositoryTest {
 
     @Test
     fun settingsPersist() {
-        RoomSettingsRepository(db.settingDao()).update { it.copy(defaultFilter = ScanFilter.NoShadow, sort = DocumentSort.NameAscending) }
+        RoomSettingsRepository(db.settingDao()).update { it.copy(defaultFilter = ScanFilter.NoShadow, sort = DocumentSort.NameAscending, photoSize = PhotoSize(3264, 2448)) }
         val reloaded = RoomSettingsRepository(db.settingDao()).settings.value
         assertEquals(ScanFilter.NoShadow, reloaded.defaultFilter)
         assertEquals(DocumentSort.NameAscending, reloaded.sort)
+        assertEquals(PhotoSize(3264, 2448), reloaded.photoSize)
     }
 
     @Test

@@ -1,9 +1,12 @@
 package io.github.chayanforyou.scanner.feature.camera
 
 import io.github.chayanforyou.scanner.domain.engine.CameraFrame
+import io.github.chayanforyou.scanner.domain.model.PhotoSize
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.cValue
 import kotlinx.cinterop.readValue
+import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.AVFoundation.*
@@ -11,6 +14,7 @@ import platform.CoreFoundation.CFRetain
 import platform.CoreGraphics.CGRectZero
 import platform.CoreMedia.CMSampleBufferGetImageBuffer
 import platform.CoreMedia.CMSampleBufferRef
+import platform.CoreMedia.CMVideoFormatDescriptionGetDimensions
 import platform.CoreVideo.CVPixelBufferGetBaseAddress
 import platform.CoreVideo.CVPixelBufferGetBytesPerRow
 import platform.CoreVideo.CVPixelBufferGetHeight
@@ -22,6 +26,7 @@ import platform.CoreVideo.kCVPixelBufferPixelFormatTypeKey
 import platform.CoreVideo.kCVPixelFormatType_32BGRA
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSError
+import platform.Foundation.NSValue
 import platform.Foundation.writeToFile
 import platform.QuartzCore.CATransaction
 import platform.UIKit.UIDevice
@@ -61,6 +66,10 @@ internal class IosCamera private constructor(
             setTorch(value == FlashMode.Torch)
         }
 
+    private val formats = device.formats.filterIsInstance<AVCaptureDeviceFormat>()
+    private val photoFormat: AVCaptureDeviceFormat
+    override val photoSizes: List<PhotoSize>
+
     val view: UIView = PreviewView(AVCaptureVideoPreviewLayer(session = session), frameOutput)
 
     init {
@@ -78,6 +87,25 @@ internal class IosCamera private constructor(
             frameOutput.setSampleBufferDelegate(frameReader, dispatch_queue_create("camera.frames", null))
         }
         session.commitConfiguration()
+        photoFormat = device.activeFormat
+        photoSizes = formats.flatMap { it.photoSizes() }.usable()
+    }
+
+    fun usePhotoSize(size: PhotoSize?) {
+        val wanted = photoSizes.chosen(size) ?: return
+        dispatch_async(sessionQueue) {
+            session.beginConfiguration()
+            session.sessionPreset = AVCaptureSessionPresetPhoto
+            val format = if (wanted in photoFormat.photoSizes()) photoFormat else formats.sharpestFor(wanted)
+            if (format != photoFormat && device.lockForConfiguration(null)) {
+                device.activeFormat = format
+                device.unlockForConfiguration()
+            }
+            if (wanted in device.activeFormat.photoSizes()) {
+                photoOutput.maxPhotoDimensions = cValue { width = wanted.width; height = wanted.height }
+            }
+            session.commitConfiguration()
+        }
     }
 
     fun start() {
@@ -111,6 +139,7 @@ internal class IosCamera private constructor(
         }
         // Asking for a mode the device lacks raises an exception.
         if (photoOutput.supportedFlashModes.any { (it as? Number)?.toLong() == wanted }) settings.flashMode = wanted
+        settings.maxPhotoDimensions = photoOutput.maxPhotoDimensions
         val receiver = PhotoReceiver(targetPath) { error ->
             dispatch_async(dispatch_get_main_queue()) {
                 photoReceiver = null
@@ -137,6 +166,18 @@ internal class IosCamera private constructor(
         }
     }
 }
+
+@OptIn(ExperimentalForeignApi::class)
+private fun AVCaptureDeviceFormat.photoSizes(): List<PhotoSize> = supportedMaxPhotoDimensions.filterIsInstance<NSValue>()
+    .map { value -> value.CMVideoDimensionsValue.useContents { PhotoSize(width, height) } }
+
+@OptIn(ExperimentalForeignApi::class)
+private fun AVCaptureDeviceFormat.frameSize(): PhotoSize =
+    CMVideoFormatDescriptionGetDimensions(formatDescription).useContents { PhotoSize(width, height) }
+
+/** The live picture comes in the format too: it must have the shape of the photo, and enough detail. */
+private fun List<AVCaptureDeviceFormat>.sharpestFor(size: PhotoSize): AVCaptureDeviceFormat =
+    filter { size in it.photoSizes() }.maxWith(compareBy({ it.frameSize().isWide == size.isWide }, { it.frameSize().pixels }))
 
 /** The screen stays upright, so a sideways photo is recognised by how the phone is held. Null while it lies flat. */
 private fun heldOrientation(): AVCaptureVideoOrientation? = when (UIDevice.currentDevice.orientation) {

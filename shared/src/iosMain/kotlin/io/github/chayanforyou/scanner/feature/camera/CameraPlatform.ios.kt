@@ -14,6 +14,7 @@ import io.github.chayanforyou.scanner.core.ui.PermissionAccess
 import io.github.chayanforyou.scanner.core.ui.rememberPermissionAccess
 import io.github.chayanforyou.scanner.core.ui.topController
 import io.github.chayanforyou.scanner.domain.engine.CameraFrame
+import io.github.chayanforyou.scanner.domain.model.PhotoSize
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.AVFoundation.AVAuthorizationStatusAuthorized
@@ -32,6 +33,7 @@ import platform.UIKit.setNeedsUpdateOfSupportedInterfaceOrientations
 @Composable
 actual fun CameraPreview(
     flash: FlashMode,
+    photoSize: PhotoSize?,
     onFrame: (read: () -> CameraFrame) -> Unit,
     onCamera: (PhotoCamera?) -> Unit,
     modifier: Modifier,
@@ -46,6 +48,7 @@ actual fun CameraPreview(
     }
     if (camera == null) return
     LaunchedEffect(flash) { camera.flash = flash }
+    LaunchedEffect(photoSize) { camera.usePhotoSize(photoSize) }
     UIKitView(factory = { camera.view }, modifier = modifier, properties = UIKitInteropProperties(interactionMode = null))
 }
 

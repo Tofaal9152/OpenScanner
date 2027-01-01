@@ -104,6 +104,21 @@ enum class BorderHabit(val label: String) { Ask("Ask"), EachScan("After each sca
 /** What is shown only until it was seen once. */
 enum class Guide { ImportFiles, EditText }
 
+/** The long side is the width, as camera sensors give it. */
+data class PhotoSize(val width: Int, val height: Int) {
+    val pixels: Int get() = width * height
+    val aspect: Float get() = width.toFloat() / height
+
+    override fun toString() = "${width}x$height"
+
+    companion object {
+        fun parse(text: String): PhotoSize? {
+            val sides = text.split('x').mapNotNull { it.toIntOrNull() }
+            return if (sides.size == 2) PhotoSize(sides[0], sides[1]) else null
+        }
+    }
+}
+
 data class AppSettings(
     val defaultFilter: ScanFilter = ScanFilter.Magic,
     val pageSize: PageSize = PageSize.A4,
@@ -113,6 +128,8 @@ data class AppSettings(
     val sort: DocumentSort = DocumentSort.UpdatedNewest,
     val autoCapture: Boolean = false,
     val cameraGrid: Boolean = false,
+    /** Null for the largest the camera has. */
+    val photoSize: PhotoSize? = null,
     val borderHabit: BorderHabit = BorderHabit.Ask,
     /** Empty when all languages are looked for. */
     val textLanguages: Set<TextLanguage> = emptySet(),

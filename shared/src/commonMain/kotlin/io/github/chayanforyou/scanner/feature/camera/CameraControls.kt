@@ -29,15 +29,19 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DividerDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +49,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -70,9 +75,13 @@ import io.github.chayanforyou.scanner.core.ui.AppSwitch
 import io.github.chayanforyou.scanner.core.ui.FilterChoice
 import io.github.chayanforyou.scanner.core.ui.FilterIconTile
 import io.github.chayanforyou.scanner.core.ui.Palette
+import io.github.chayanforyou.scanner.core.ui.RadioMark
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolButton
+import io.github.chayanforyou.scanner.core.ui.photoSizeName
+import io.github.chayanforyou.scanner.core.ui.photoSizeSides
 import io.github.chayanforyou.scanner.domain.model.AppSettings
+import io.github.chayanforyou.scanner.domain.model.PhotoSize
 import io.github.chayanforyou.scanner.domain.model.ScanFilter
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -93,7 +102,6 @@ internal fun CameraTopBar(
     hasFilter: Boolean,
     hasResolution: Boolean,
     onToggleMenu: (CameraMenu) -> Unit,
-    onResolution: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier,
 ) {
@@ -104,7 +112,7 @@ internal fun CameraTopBar(
             val button = Modifier.size(40.dp)
             AppIconButton(flash.icon(), "Flash: ${flash.label}", { onToggleMenu(CameraMenu.Flash) }, Modifier.padding(end = if (hasFilter) 19.dp else 15.4.dp).then(button))
             if (hasFilter) AppIconButton(AppIcons.AutoFilter, "Filter", { onToggleMenu(CameraMenu.Filter) }, Modifier.padding(end = 18.dp).then(button))
-            if (hasResolution) AppIconButton(AppIcons.HighResolution, "Resolution", onResolution, Modifier.padding(end = 16.dp).then(button))
+            if (hasResolution) AppIconButton(AppIcons.HighResolution, "Resolution", { onToggleMenu(CameraMenu.PhotoSize) }, Modifier.padding(end = 16.dp).then(button))
             AppIconButton(AppIcons.More, if (open == CameraMenu.Settings) "Hide settings" else "Settings", { onToggleMenu(CameraMenu.Settings) }, button)
         }
     }
@@ -114,6 +122,7 @@ internal fun CameraTopBar(
 internal fun CameraMenus(
     open: CameraMenu?,
     state: CameraState,
+    photoSizes: List<PhotoSize>,
     send: (CameraEvent) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -124,6 +133,12 @@ internal fun CameraMenus(
             CameraMenu.Filter -> FilterMenu(state.settings.defaultFilter) {
                 send(CameraEvent.SettingsChanged(state.settings.copy(defaultFilter = it.filter)))
                 onClose()
+            }
+            CameraMenu.PhotoSize -> photoSizes.chosen(state.settings.photoSize)?.let { selected ->
+                PhotoSizeMenu(photoSizes, selected) {
+                    send(CameraEvent.SettingsChanged(state.settings.copy(photoSize = it)))
+                    onClose()
+                }
             }
             CameraMenu.Settings -> SettingsPanel(state.settings, { send(CameraEvent.SettingsChanged(it)) }, onClose)
         }
@@ -164,6 +179,55 @@ private fun FilterMenu(selected: ScanFilter, onSelect: (FilterChoice) -> Unit) {
                 if (empty > 0) Spacer(Modifier.weight(empty.toFloat()))
             }
         }
+    }
+}
+
+private val PhotoSizePanelShape = RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp)
+
+@Composable
+private fun PhotoSizeMenu(sizes: List<PhotoSize>, selected: PhotoSize, onSelect: (PhotoSize) -> Unit) {
+    var listsAll by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = if (listsAll) 36.dp else 0.dp).background(Palette.Black, PhotoSizePanelShape)
+            .padding(horizontal = Space.s).padding(top = Space.m, bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (listsAll) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            sizes.forEach { PhotoSizeRow(it, it == selected) { onSelect(it) } }
+        } else Row(Modifier.fillMaxWidth()) {
+            sizes.quickChoices(selected).forEach { PhotoSizeTile(it, it == selected, { onSelect(it) }, Modifier.weight(1f)) }
+        }
+        Row(
+            Modifier.clickable(role = Role.Button) { listsAll = !listsAll }.padding(vertical = Space.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(if (listsAll) "Hide" else "List All Modes", style = MaterialTheme.typography.bodySmall)
+            Icon(AppIcons.ChevronRight, null, Modifier.padding(start = 2.dp).size(11.dp).rotate(if (listsAll) -90f else 90f), tint = Palette.Grey3)
+        }
+    }
+}
+
+@Composable
+private fun PhotoSizeTile(size: PhotoSize, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier.clip(MaterialTheme.shapes.small).background(if (selected) Palette.White.copy(alpha = 0.2f) else Color.Transparent)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick).padding(vertical = Space.m),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.xs),
+    ) {
+        Text(size.megapixelLabel, color = if (selected) Palette.CameraMark else Palette.White.copy(alpha = 0.8f), style = MaterialTheme.typography.photoSizeName)
+        Text("($size)", color = if (selected) Palette.CameraMark else Palette.White.copy(alpha = 0.6f), style = MaterialTheme.typography.photoSizeSides, maxLines = 1)
+    }
+}
+
+@Composable
+private fun PhotoSizeRow(size: PhotoSize, selected: Boolean, onClick: () -> Unit) {
+    Column(Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)) {
+        Row(Modifier.fillMaxWidth().padding(top = Space.l, bottom = Space.l - DividerDefaults.Thickness), verticalAlignment = Alignment.CenterVertically) {
+            Text("${size.megapixelLabel} ($size)", Modifier.weight(1f), style = MaterialTheme.typography.photoSizeName)
+            RadioMark(selected)
+        }
+        HorizontalDivider(color = Palette.White.copy(alpha = 0.2f))
     }
 }
 

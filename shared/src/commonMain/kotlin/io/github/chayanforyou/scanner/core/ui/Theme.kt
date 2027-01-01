@@ -155,6 +155,8 @@ val Typography.brandName: TextStyle get() = TextStyle(fontSize = 36.sp, lineHeig
 val Typography.guideTitle: TextStyle get() = brandName.copy(fontSize = 28.sp, lineHeight = 33.sp, textAlign = TextAlign.Center)
 /** For the small page of a guide, whose density is the one it was drawn for. */
 val Typography.samplePage: TextStyle get() = TextStyle(color = Palette.Ink, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium)
+val Typography.photoSizeName: TextStyle get() = bodyMedium.copy(letterSpacing = 0.3.sp)
+val Typography.photoSizeSides: TextStyle get() = labelSmall.copy(letterSpacing = 0.3.sp)
 val Typography.stepHint: TextStyle get() = bodyMedium.copy(lineHeight = 22.sp)
 val Typography.stepButton: TextStyle get() = bodyLarge.copy(fontSize = 16.sp)
 val Typography.pillButton: TextStyle get() = bodyLarge.copy(fontSize = 18.sp)

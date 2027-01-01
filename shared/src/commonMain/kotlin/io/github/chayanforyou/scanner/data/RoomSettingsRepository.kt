@@ -3,6 +3,7 @@ package io.github.chayanforyou.scanner.data
 import io.github.chayanforyou.scanner.data.db.SettingDao
 import io.github.chayanforyou.scanner.data.db.SettingEntity
 import io.github.chayanforyou.scanner.domain.model.AppSettings
+import io.github.chayanforyou.scanner.domain.model.PhotoSize
 import io.github.chayanforyou.scanner.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +31,7 @@ class RoomSettingsRepository(private val dao: SettingDao) : SettingsRepository {
             "sort" to next.sort.name,
             "autoCapture" to next.autoCapture.toString(),
             "cameraGrid" to next.cameraGrid.toString(),
+            "photoSize" to next.photoSize?.toString().orEmpty(),
             "borderHabit" to next.borderHabit.name,
             "textLanguages" to next.textLanguages.asNames(),
             "seenGuides" to next.seenGuides.asNames(),
@@ -49,6 +51,7 @@ class RoomSettingsRepository(private val dao: SettingDao) : SettingsRepository {
             sort = saved["sort"].asEnum(base.sort),
             autoCapture = saved["autoCapture"].asBoolean(base.autoCapture),
             cameraGrid = saved["cameraGrid"].asBoolean(base.cameraGrid),
+            photoSize = saved["photoSize"]?.let(PhotoSize::parse),
             borderHabit = saved["borderHabit"].asEnum(base.borderHabit),
             textLanguages = saved["textLanguages"].asEnums(),
             seenGuides = saved["seenGuides"].asEnums(),

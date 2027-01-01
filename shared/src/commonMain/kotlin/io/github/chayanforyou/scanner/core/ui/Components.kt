@@ -380,6 +380,15 @@ fun AppSwitch(on: Boolean) {
     }
 }
 
+/** Shows whether an option is the chosen one. The row around it handles the touch. */
+@Composable
+fun RadioMark(on: Boolean) {
+    val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    Box(Modifier.size(16.dp).border(1.dp, color, CircleShape), contentAlignment = Alignment.Center) {
+        if (on) Box(Modifier.size(8.dp).background(color, CircleShape))
+    }
+}
+
 @Composable
 fun ToolButton(
     icon: ImageVector,

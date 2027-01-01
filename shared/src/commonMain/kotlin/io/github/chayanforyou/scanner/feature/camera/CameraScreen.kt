@@ -49,7 +49,7 @@ private const val PHOTO_RATIO = 3f / 4f
 private val TopBarHeight = 72.dp
 private val ShutterPanelMinHeight = 160.dp
 
-internal enum class CameraMenu { Flash, Filter, Settings }
+internal enum class CameraMenu { Flash, Filter, PhotoSize, Settings }
 
 @Composable
 fun CameraScreen(
@@ -109,7 +109,6 @@ fun CameraScreen(
                     if (border != null) Spacer(Modifier.height(topHeight)) else CameraTopBar(
                         state.flash, menu, hasFilter = state.scanMode == ScanMode.Document, hasResolution = state.scanMode != ScanMode.Text,
                         onToggleMenu = { menu = if (menu == it) null else it },
-                        onResolution = { announceUnavailable("Choosing the resolution") },
                         onClose = leave,
                         Modifier.height(topHeight),
                     )
@@ -117,7 +116,7 @@ fun CameraScreen(
                         when {
                             access.granted && !cameraMissing -> {
                                 val photoArea = Modifier.size(photoHeight * PHOTO_RATIO, photoHeight)
-                                CameraPreview(state.flash, viewModel::checkFrame, { camera = it; cameraMissing = it == null }, photoArea)
+                                CameraPreview(state.flash, state.settings.photoSize, viewModel::checkFrame, { camera = it; cameraMissing = it == null }, photoArea)
                                 if (state.scanMode == ScanMode.IdCards) state.cardSide?.let { CardGuide(state.card, it, PHOTO_RATIO, photoArea) }
                                 else ViewfinderOverlay(
                                     state.tracker, state.settings.cameraGrid, outlined = state.scanMode == ScanMode.Document && !state.busy, photoArea,
@@ -148,7 +147,7 @@ fun CameraScreen(
                                 Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = Space.s),
                             )
                         }
-                        CameraMenus(menu, state, send) { menu = null }
+                        CameraMenus(menu, state, camera?.photoSizes.orEmpty(), send) { menu = null }
                         if (border != null) {
                             CropCanvas(
                                 border.path, border.quad, turns = 0, { send(CameraEvent.BorderMoved(it)) },
