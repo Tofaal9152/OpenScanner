@@ -14,9 +14,9 @@ BACKGROUND = ("background", "band")
 LETTERS = ("o", "s")
 
 SIZE = 512
-# An adaptive icon is 108 wide, of which launchers show the middle 72. They cut it round, so the letters are a bit smaller.
-VISIBLE = 72 / SIZE
-LETTERS_SCALE = VISIBLE * 0.9
+# An adaptive icon is 108 wide, of which launchers show the middle 72.
+SCALE = 72 / SIZE
+OFFSET = 54 - SIZE / 2 * SCALE
 ROUNDED = "M112,0H400A112,112 0,0 1,512 112V400A112,112 0,0 1,400 512H112A112,112 0,0 1,0 400V112A112,112 0,0 1,112 0Z"
 
 
@@ -43,14 +43,10 @@ def write_vector(path, dp, viewport, group, names):
 """)
 
 
-def adaptive(scale):
-    offset = 54 - SIZE / 2 * scale
-    return "".join(f'\n        android:{name}="{value:g}"' for name, value in
-                   (("scaleX", scale), ("scaleY", scale), ("translateX", offset), ("translateY", offset))) + ">"
-
-
-write_vector(ANDROID / "drawable/ic_launcher_background.xml", 108, 108, adaptive(VISIBLE), BACKGROUND)
-write_vector(ANDROID / "drawable/ic_launcher_foreground.xml", 108, 108, adaptive(LETTERS_SCALE), LETTERS)
+ADAPTIVE = "".join(f'\n        android:{name}="{value:g}"' for name, value in
+                   (("scaleX", SCALE), ("scaleY", SCALE), ("translateX", OFFSET), ("translateY", OFFSET))) + ">"
+write_vector(ANDROID / "drawable/ic_launcher_background.xml", 108, 108, ADAPTIVE, BACKGROUND)
+write_vector(ANDROID / "drawable/ic_launcher_foreground.xml", 108, 108, ADAPTIVE, LETTERS)
 write_vector(ANDROID / "mipmap/ic_launcher.xml", 48, SIZE, f'>\n        <clip-path android:pathData="{ROUNDED}" />', BACKGROUND + LETTERS)
 
 with tempfile.TemporaryDirectory() as folder:
