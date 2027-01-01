@@ -16,6 +16,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.Window
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
@@ -23,6 +24,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,16 +60,33 @@ internal tailrec fun Context.activity(): Activity? = when (this) {
     else -> null
 }
 
+private class BarIcons(var light: Boolean)
+
+/** One for each theme on screen. The newest decides, and closing it gives the one below its colour back. */
+private val barIconsOnScreen = mutableListOf<BarIcons>()
+
+private fun showBarIcons(window: Window) {
+    val light = barIconsOnScreen.lastOrNull()?.light ?: return
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+        isAppearanceLightStatusBars = !light
+        isAppearanceLightNavigationBars = !light
+    }
+}
+
 @Composable
 actual fun LightStatusBarIcons(light: Boolean) {
-    val view = LocalView.current
-    if (view.isInEditMode) return
-    SideEffect {
-        val window = view.context.activity()?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = !light
-            isAppearanceLightNavigationBars = !light
+    val window = LocalView.current.context.activity()?.window ?: return
+    val icons = remember { BarIcons(light) }
+    DisposableEffect(window) {
+        barIconsOnScreen += icons
+        onDispose {
+            barIconsOnScreen -= icons
+            showBarIcons(window)
         }
+    }
+    SideEffect {
+        icons.light = light
+        showBarIcons(window)
     }
 }
 
