@@ -95,7 +95,4 @@ Runs on iOS 18.2 and newer. You need a Mac.
 
 Copyright (C) 2027 Chayan Mistry
 
-OpenScanner is released under the [GPL-3.0 License](LICENSE). You are free to use, change and share it, with two conditions:
-
-- **Keep it open:** if you share a changed version, share its source code under the same license
-- **Give credit:** keep the copyright notice with my name
+OpenScanner is released under the [GPL-3.0 License](LICENSE).
