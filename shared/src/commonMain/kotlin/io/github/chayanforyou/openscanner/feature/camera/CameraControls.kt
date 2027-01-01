@@ -57,12 +57,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.github.chayanforyou.openscanner.core.common.count
+import io.github.chayanforyou.openscanner.core.ui.AppIconButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppSwitch
 import io.github.chayanforyou.openscanner.core.ui.FilterChoice
 import io.github.chayanforyou.openscanner.core.ui.FilterIconTile
 import io.github.chayanforyou.openscanner.core.ui.Palette
-import io.github.chayanforyou.openscanner.core.ui.RsIconButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsSwitch
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ToolButton
 import io.github.chayanforyou.openscanner.domain.model.AppSettings
@@ -72,10 +72,10 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private fun FlashMode.icon(): ImageVector = when (this) {
-    FlashMode.On -> RsIcons.FlashOn
-    FlashMode.Off -> RsIcons.FlashOff
-    FlashMode.Auto -> RsIcons.FlashAuto
-    FlashMode.Torch -> RsIcons.Torch
+    FlashMode.On -> AppIcons.FlashOn
+    FlashMode.Off -> AppIcons.FlashOff
+    FlashMode.Auto -> AppIcons.FlashAuto
+    FlashMode.Torch -> AppIcons.Torch
 }
 
 @Composable
@@ -91,13 +91,13 @@ internal fun CameraTopBar(
 ) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         Row(Modifier.fillMaxWidth().height(40.dp).padding(start = Space.xs, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            RsIconButton(RsIcons.Close, "Close camera", onClose, Modifier.size(40.dp))
+            AppIconButton(AppIcons.Close, "Close camera", onClose, Modifier.size(40.dp))
             Spacer(Modifier.weight(1f))
             val button = Modifier.size(40.dp)
-            RsIconButton(flash.icon(), "Flash: ${flash.label}", { onToggleMenu(CameraMenu.Flash) }, Modifier.padding(end = if (hasFilter) 19.dp else 15.4.dp).then(button))
-            if (hasFilter) RsIconButton(RsIcons.AutoFilter, "Filter", { onToggleMenu(CameraMenu.Filter) }, Modifier.padding(end = 18.dp).then(button))
-            if (hasResolution) RsIconButton(RsIcons.HighResolution, "Resolution", onResolution, Modifier.padding(end = 16.dp).then(button))
-            RsIconButton(RsIcons.More, if (open == CameraMenu.Settings) "Hide settings" else "Settings", { onToggleMenu(CameraMenu.Settings) }, button)
+            AppIconButton(flash.icon(), "Flash: ${flash.label}", { onToggleMenu(CameraMenu.Flash) }, Modifier.padding(end = if (hasFilter) 19.dp else 15.4.dp).then(button))
+            if (hasFilter) AppIconButton(AppIcons.AutoFilter, "Filter", { onToggleMenu(CameraMenu.Filter) }, Modifier.padding(end = 18.dp).then(button))
+            if (hasResolution) AppIconButton(AppIcons.HighResolution, "Resolution", onResolution, Modifier.padding(end = 16.dp).then(button))
+            AppIconButton(AppIcons.More, if (open == CameraMenu.Settings) "Hide settings" else "Settings", { onToggleMenu(CameraMenu.Settings) }, button)
         }
     }
 }
@@ -167,10 +167,10 @@ private fun SettingsPanel(settings: AppSettings, onChange: (AppSettings) -> Unit
             .padding(horizontal = Space.xl).padding(top = 20.dp).verticalScroll(rememberScrollState()),
     ) {
         Row(Modifier.fillMaxWidth().padding(bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
-            Icon(RsIcons.Gear, null, Modifier.size(20.dp))
+            Icon(AppIcons.Gear, null, Modifier.size(20.dp))
             Text("Settings", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.titleLarge)
-            RsIconButton(
-                RsIcons.Close, "Close settings", onClose,
+            AppIconButton(
+                AppIcons.Close, "Close settings", onClose,
                 Modifier.size(32.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape).padding(Space.s),
             )
         }
@@ -190,7 +190,7 @@ private fun SettingToggle(title: String, on: Boolean, onChange: (Boolean) -> Uni
             Text(title, style = MaterialTheme.typography.bodyMedium)
             Text(if (on) "On" else "Off", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
         }
-        RsSwitch(on)
+        AppSwitch(on)
     }
 }
 
@@ -227,20 +227,20 @@ internal fun ShutterPanel(state: CameraState, shutterEnabled: Boolean, actions: 
             Row(Modifier.weight(1f), Arrangement.Center) {
                 when {
                     state.choosing -> ToolButton(
-                        RsIcons.AllFeatures, "All Features", { actions.onUnavailable("All Features") }, (if (state.scanMode.importsFiles) ToolSlot else Modifier).width(72.dp), tint = Palette.White,
+                        AppIcons.AllFeatures, "All Features", { actions.onUnavailable("All Features") }, (if (state.scanMode.importsFiles) ToolSlot else Modifier).width(72.dp), tint = Palette.White,
                     )
-                    state.photos.isNotEmpty() || state.copyingCard -> RsIconButton(RsIcons.Undo, "Discard scans", actions.onDiscardBatch, enabled = !state.busy)
+                    state.photos.isNotEmpty() || state.copyingCard -> AppIconButton(AppIcons.Undo, "Discard scans", actions.onDiscardBatch, enabled = !state.busy)
                 }
             }
             if (state.choosingCard) Spacer(Modifier.size(64.dp)) else ShutterButton(shutterEnabled, state.capturing, actions.onShutter)
             Row(Modifier.weight(1f), Arrangement.SpaceEvenly) {
                 when {
                     state.choosing && state.scanMode == ScanMode.Erase ->
-                        ToolButton(RsIcons.ImportImages, "Import Images", actions.onImportImages, Modifier.width(88.dp), tint = Palette.White)
+                        ToolButton(AppIcons.ImportImages, "Import Images", actions.onImportImages, Modifier.width(88.dp), tint = Palette.White)
                     state.choosing && state.scanMode.importsImages -> {
                         val slot = ToolSlot.width(56.dp)
-                        ToolButton(RsIcons.ImportImages, "Import Images", actions.onImportImages, slot, tint = Palette.White, maxLines = 2)
-                        ToolButton(RsIcons.ImportFile, "Import Files", actions.onImportFiles, slot, tint = Palette.White, maxLines = 2)
+                        ToolButton(AppIcons.ImportImages, "Import Images", actions.onImportImages, slot, tint = Palette.White, maxLines = 2)
+                        ToolButton(AppIcons.ImportFile, "Import Files", actions.onImportFiles, slot, tint = Palette.White, maxLines = 2)
                     }
                     state.photos.isNotEmpty() && state.scanMode == ScanMode.Book -> BatchThumbnail(state.photos, !state.busy, actions.onFinishBatch, Modifier, labelled = false)
                     state.photos.isNotEmpty() && state.collects -> CompleteButton(!state.busy, actions.onFinishBatch)
@@ -300,7 +300,7 @@ internal fun BatchThumbnail(photos: List<String>, enabled: Boolean, onClick: () 
                 contentAlignment = Alignment.Center,
             ) { Text("${photos.size}", style = MaterialTheme.typography.bodySmall) }
         }
-        Icon(RsIcons.ChevronRight, null, Modifier.padding(top = 30.dp).size(16.dp))
+        Icon(AppIcons.ChevronRight, null, Modifier.padding(top = 30.dp).size(16.dp))
     }
 }
 

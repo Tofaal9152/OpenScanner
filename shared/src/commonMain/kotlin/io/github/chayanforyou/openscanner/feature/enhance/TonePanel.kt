@@ -24,10 +24,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.chayanforyou.openscanner.core.ui.AppIconButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.Palette
-import io.github.chayanforyou.openscanner.core.ui.RsIconButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ThinSlider
 import io.github.chayanforyou.openscanner.core.ui.ToolButton
@@ -39,9 +39,9 @@ private enum class ToneControl(
     val level: (Look) -> Int,
     val change: (Int) -> EnhanceEvent,
 ) {
-    Contrast("Contrast", RsIcons.Contrast, Look::contrast, EnhanceEvent::ContrastChanged),
-    Brightness("Brightness", RsIcons.Brightness, Look::brightness, EnhanceEvent::BrightnessChanged),
-    Details("Details", RsIcons.Details, Look::details, EnhanceEvent::DetailsChanged),
+    Contrast("Contrast", AppIcons.Contrast, Look::contrast, EnhanceEvent::ContrastChanged),
+    Brightness("Brightness", AppIcons.Brightness, Look::brightness, EnhanceEvent::BrightnessChanged),
+    Details("Details", AppIcons.Details, Look::details, EnhanceEvent::DetailsChanged),
 }
 
 // Levels run from -100 to 100 inside the app; the slider shows them as 0 to 100 with 50 as neutral.
@@ -77,7 +77,7 @@ internal fun TonePanel(
             Text(percent.toString(), Modifier.width(40.dp), style = MaterialTheme.typography.bodyMedium)
         }
         Row(Modifier.fillMaxWidth().height(69.dp).padding(top = 2.dp)) {
-            RsIconButton(RsIcons.Close, "Discard", discard, Modifier.size(60.dp, 56.dp))
+            AppIconButton(AppIcons.Close, "Discard", discard, Modifier.size(60.dp, 56.dp))
             Row(Modifier.weight(1f).padding(start = Space.m, end = Space.s)) {
                 val slot = Modifier.weight(1f)
                 ToneControl.entries.forEach { control ->
@@ -87,7 +87,7 @@ internal fun TonePanel(
                     )
                 }
             }
-            RsIconButton(RsIcons.Check, "Accept", onClose, Modifier.size(64.dp, 56.dp))
+            AppIconButton(AppIcons.Check, "Accept", onClose, Modifier.size(64.dp, 56.dp))
         }
     }
 }

@@ -42,13 +42,13 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.openscanner.core.common.count
 import io.github.chayanforyou.openscanner.core.ui.ActionSheet
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.ButtonSize
 import io.github.chayanforyou.openscanner.core.ui.PageChip
 import io.github.chayanforyou.openscanner.core.ui.Palette
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.SheetAction
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ToolSheet
@@ -75,7 +75,7 @@ internal fun WordPanel(
     BackAction(onBack = onClose)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.imePadding()) {
-            RsTopBar(if (state.title.startsWith("To Word")) state.title else "To Word_${state.title}", onClose)
+            AppTopBar(if (state.title.startsWith("To Word")) state.title else "To Word_${state.title}", onClose)
             Text(
                 count(state.texts.values.sumOf { it.text.length }, "character"), Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
@@ -95,7 +95,7 @@ internal fun WordPanel(
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
             ToolSheet {
-                RsButton(
+                AppButton(
                     "Export Document", { exporting = true }, Modifier.align(Alignment.End).padding(horizontal = Space.l, vertical = Space.s).width(157.dp),
                     enabled = state.texts.isNotEmpty(), size = ButtonSize.Step, color = Palette.WordBlue,
                 )
@@ -107,8 +107,8 @@ internal fun WordPanel(
         ActionSheet(
             "Export Document",
             listOf(
-                SheetAction(RsIcons.Share, "Share") { export(Destination.Share) },
-                SheetAction(RsIcons.Save, "Save to this device") { export(Destination.Save) },
+                SheetAction(AppIcons.Share, "Share") { export(Destination.Share) },
+                SheetAction(AppIcons.Save, "Save to this device") { export(Destination.Save) },
             ),
         ) { exporting = false }
     }

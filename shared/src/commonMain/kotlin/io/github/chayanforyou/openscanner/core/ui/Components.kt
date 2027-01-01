@@ -106,15 +106,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun RsTopBar(
+fun AppTopBar(
     title: String,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    backIcon: ImageVector = RsIcons.Back,
+    backIcon: ImageVector = AppIcons.Back,
     titleStyle: TextStyle = MaterialTheme.typography.barTitle,
     onRename: (() -> Unit)? = null,
     background: Color = MaterialTheme.colorScheme.surfaceContainer,
-    titleOffset: DpOffset = DpOffset(if (onBack == null || backIcon == RsIcons.Close) Space.m else Space.xs, 0.dp),
+    titleOffset: DpOffset = DpOffset(if (onBack == null || backIcon == AppIcons.Close) Space.m else Space.xs, 0.dp),
     onTitle: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -123,7 +123,7 @@ fun RsTopBar(
             .height(56.dp).padding(horizontal = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) RsIconButton(backIcon, if (backIcon == RsIcons.Close || backIcon == RsIcons.BoldClose) "Close" else "Back", onBack)
+        if (onBack != null) AppIconButton(backIcon, if (backIcon == AppIcons.Close || backIcon == AppIcons.BoldClose) "Close" else "Back", onBack)
         Row(
             Modifier.weight(1f).offset(titleOffset.x, titleOffset.y)
                 .then(if (onTitle != null) Modifier.clickable(role = Role.DropdownList, onClick = onTitle) else Modifier),
@@ -136,8 +136,8 @@ fun RsTopBar(
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis,
             )
-            if (onTitle != null) Icon(RsIcons.OpenList, null, Modifier.padding(start = 6.dp).size(7.8.dp), tint = MaterialTheme.colorScheme.primary)
-            if (onRename != null) RsIconButton(RsIcons.Edit, "Rename", onRename, Modifier.size(36.dp))
+            if (onTitle != null) Icon(AppIcons.OpenList, null, Modifier.padding(start = 6.dp).size(7.8.dp), tint = MaterialTheme.colorScheme.primary)
+            if (onRename != null) AppIconButton(AppIcons.Edit, "Rename", onRename, Modifier.size(36.dp))
         }
         actions()
     }
@@ -175,7 +175,7 @@ fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit
         Row(Modifier.fillMaxWidth().height(64.dp).padding(start = Space.l, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             IconButton(onDismiss) {
-                Icon(RsIcons.Close, "Close", Modifier.size(24.dp).background(scheme.secondaryContainer, CircleShape).padding(5.dp))
+                Icon(AppIcons.Close, "Close", Modifier.size(24.dp).background(scheme.secondaryContainer, CircleShape).padding(5.dp))
             }
         }
         HorizontalDivider(color = scheme.outlineVariant)
@@ -197,9 +197,9 @@ fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit
 fun SheetTitleBar(title: String, onDiscard: () -> Unit, onAccept: () -> Unit, acceptEnabled: Boolean) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth().height(51.dp).padding(start = Space.xs, end = Space.xs, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        RsIconButton(RsIcons.Close, "Discard", onDiscard)
+        AppIconButton(AppIcons.Close, "Discard", onDiscard)
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        RsIconButton(RsIcons.Check, "Accept", onAccept, enabled = acceptEnabled)
+        AppIconButton(AppIcons.Check, "Accept", onAccept, enabled = acceptEnabled)
     }
 }
 
@@ -217,9 +217,9 @@ fun PageChip(modifier: Modifier = Modifier, height: Dp = 28.dp, content: @Compos
 @Composable
 fun PageStepper(index: Int, count: Int, onShow: (index: Int) -> Unit, modifier: Modifier = Modifier) = PageChip(modifier.width(114.dp)) {
     val step = Modifier.size(28.dp)
-    RsIconButton(RsIcons.Previous, "Previous page", { onShow(index - 1) }, step, index > 0)
+    AppIconButton(AppIcons.Previous, "Previous page", { onShow(index - 1) }, step, index > 0)
     Text("${index + 1}/$count", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-    RsIconButton(RsIcons.Next, "Next page", { onShow(index + 1) }, step, index < count - 1)
+    AppIconButton(AppIcons.Next, "Next page", { onShow(index + 1) }, step, index < count - 1)
 }
 
 /** Shows the original for as long as it is held. */
@@ -235,7 +235,7 @@ fun CompareButton(onShowOriginal: (Boolean) -> Unit) {
             })
         },
     ) {
-        Icon(RsIcons.Compare, null)
+        Icon(AppIcons.Compare, null)
         Text("Compare", style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -247,7 +247,7 @@ fun rememberUnavailableNotice(snackbar: SnackbarHostState): (toolName: String) -
 }
 
 @Composable
-fun RsIconButton(
+fun AppIconButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
@@ -263,7 +263,7 @@ enum class ButtonSize(internal val height: Dp, internal val sidePadding: Dp) {
 
 /** [accent] marks the one action a screen is about; everything else stays quiet. */
 @Composable
-fun RsButton(
+fun AppButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -334,12 +334,12 @@ fun AcceptButton(description: String, onClick: () -> Unit, modifier: Modifier = 
     Surface(
         onClick, modifier.size(56.dp, 32.dp), enabled,
         shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.5f),
-    ) { Icon(RsIcons.Check, description, Modifier.padding(Space.xs)) }
+    ) { Icon(AppIcons.Check, description, Modifier.padding(Space.xs)) }
 }
 
 /** One of several choices. The row around it handles the touch. */
 @Composable
-fun RsRadio(on: Boolean) {
+fun AppRadio(on: Boolean) {
     val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
     Box(Modifier.size(20.dp).border(2.dp, color, CircleShape), contentAlignment = Alignment.Center) {
         if (on) Box(Modifier.size(11.dp).background(color, CircleShape))
@@ -359,13 +359,13 @@ fun CropToolText(text: String, modifier: Modifier = Modifier, style: TextStyle =
             append(after)
         },
         modifier, style = style,
-        inlineContent = mapOf(CROP_ICON to InlineTextContent(Placeholder(26.sp, 20.sp, PlaceholderVerticalAlign.TextCenter)) { Icon(RsIcons.Crop, null, Modifier.padding(horizontal = 3.dp)) }),
+        inlineContent = mapOf(CROP_ICON to InlineTextContent(Placeholder(26.sp, 20.sp, PlaceholderVerticalAlign.TextCenter)) { Icon(AppIcons.Crop, null, Modifier.padding(horizontal = 3.dp)) }),
     )
 }
 
 /** Shows a setting's state. The row around it handles the touch. */
 @Composable
-fun RsSwitch(on: Boolean) {
+fun AppSwitch(on: Boolean) {
     val place by animateFloatAsState(if (on) 1f else 0f)
     val thumb = if (on) MaterialTheme.colorScheme.primary else Palette.Grey2
     Box(Modifier.size(34.dp, 20.dp), contentAlignment = Alignment.CenterStart) {
@@ -408,7 +408,7 @@ fun PageSheet(path: String?, description: String?, modifier: Modifier = Modifier
         contentAlignment = Alignment.Center,
     ) {
         if (path == null) {
-            Icon(RsIcons.Page, contentDescription = description, tint = MaterialTheme.colorScheme.outline)
+            Icon(AppIcons.Page, contentDescription = description, tint = MaterialTheme.colorScheme.outline)
         } else {
             AsyncImage(
                 model = path,
@@ -422,7 +422,7 @@ fun PageSheet(path: String?, description: String?, modifier: Modifier = Modifier
 }
 
 @Composable
-fun SelectionBox(selected: Boolean, modifier: Modifier = Modifier, size: Dp = 16.dp, border: Dp = 1.dp, mark: ImageVector = RsIcons.Check) {
+fun SelectionBox(selected: Boolean, modifier: Modifier = Modifier, size: Dp = 16.dp, border: Dp = 1.dp, mark: ImageVector = AppIcons.Check) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(2.dp)
     Box(
@@ -439,7 +439,7 @@ fun SearchBox(iconSize: Dp, color: Color, modifier: Modifier = Modifier, content
         horizontalArrangement = Arrangement.spacedBy(Space.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(RsIcons.Search, null, Modifier.size(iconSize), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(AppIcons.Search, null, Modifier.size(iconSize), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         content()
     }
 }
@@ -693,7 +693,7 @@ private class PageTurn(quarterTurns: Int) {
 private fun DeleteBadge(onDelete: () -> Unit) {
     IconButton(onDelete) {
         Box(Modifier.size(24.dp).background(Palette.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(RsIcons.Trash, "Delete page", Modifier.size(18.dp), tint = Palette.White)
+            Icon(AppIcons.Trash, "Delete page", Modifier.size(18.dp), tint = Palette.White)
         }
     }
 }

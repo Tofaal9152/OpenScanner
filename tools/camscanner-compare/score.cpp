@@ -15,7 +15,7 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 
-using openscanner::Filter;
+using scanner::Filter;
 
 struct Mode { int id; Filter filter; const char* name; };
 const Mode kModes[] = {{-1, Filter::Original, "original"}, {15, Filter::Lighten, "lighten"}, {17, Filter::Magic, "enhance"},
@@ -85,7 +85,7 @@ int main(int argc, char** argv) {
         const float px = static_cast<float>(photo.cols), py = static_cast<float>(photo.rows);
         std::vector<cv::Point2f> theirs, ours, common;
         cv::perspectiveTransform(std::vector<cv::Point2f>{{0, 0}, {w, 0}, {w, t}, {0, t}}, theirs, h);
-        for (const auto& p : openscanner::detectPage(photo).quad) ours.emplace_back(p.x * px, p.y * py);
+        for (const auto& p : scanner::detectPage(photo).quad) ours.emplace_back(p.x * px, p.y * py);
         const double inter = cv::intersectConvexConvex(theirs, ours, common);
         const double iou = inter / (cv::contourArea(theirs) + cv::contourArea(ours) - inter);
 
@@ -97,7 +97,7 @@ int main(int argc, char** argv) {
         for (size_t i = 0; i < std::size(kModes); ++i) {
             const cv::Mat reference = shot(kModes[i].id);
             if (reference.empty()) { printf(" %8s", "nan"); continue; }  // not every filter is captured for every page
-            cv::Mat out = openscanner::applyFilter(flat, kModes[i].filter), diff;
+            cv::Mat out = scanner::applyFilter(flat, kModes[i].filter), diff;
             if (out.channels() == 1) cv::cvtColor(out, out, cv::COLOR_GRAY2BGR);
             cv::resize(out, out, box.size(), 0, 0, cv::INTER_AREA);
             cv::imwrite(dir + "ours_" + page + "_" + std::to_string(kModes[i].id) + ".png", out);

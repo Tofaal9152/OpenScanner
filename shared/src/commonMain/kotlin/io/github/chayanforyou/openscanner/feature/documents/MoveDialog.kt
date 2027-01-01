@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.domain.model.Folder
 import io.github.chayanforyou.openscanner.domain.model.Page
@@ -30,11 +30,11 @@ internal fun MoveDialog(state: DocumentsState, onMove: (String?) -> Unit, onNewF
         title = { Text("Move to") },
         text = {
             LazyColumn {
-                if (state.folderId != null) item { Target(RsIcons.Page, "No folder") { onMove(null) } }
+                if (state.folderId != null) item { Target(AppIcons.Page, "No folder") { onMove(null) } }
                 items(state.folders.filter { it.id != state.folderId }, key = { it.id }) { folder ->
-                    Target(RsIcons.Folder, folder.name) { onMove(folder.id) }
+                    Target(AppIcons.Folder, folder.name) { onMove(folder.id) }
                 }
-                item { Target(RsIcons.FolderPlus, "New folder", onNewFolder) }
+                item { Target(AppIcons.FolderPlus, "New folder", onNewFolder) }
             }
         },
         confirmButton = {},

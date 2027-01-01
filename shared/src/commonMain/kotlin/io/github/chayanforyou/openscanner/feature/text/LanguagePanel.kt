@@ -23,10 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.ButtonSize
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.SelectionBox
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.domain.model.TextLanguage
@@ -41,7 +41,7 @@ internal fun LanguagePanel(languages: Set<TextLanguage>, action: String, onChoos
     BackAction(onBack = onClose)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column {
-            RsTopBar("Select Language", onClose)
+            AppTopBar("Select Language", onClose)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Text(
                     "Languages Supported", Modifier.padding(start = Space.l, top = 20.dp, bottom = Space.l),
@@ -53,7 +53,7 @@ internal fun LanguagePanel(languages: Set<TextLanguage>, action: String, onChoos
                 }
             }
             Box(Modifier.navigationBarsPadding().padding(Space.l)) {
-                RsButton(action, { onChoose(chosen) }, Modifier.fillMaxWidth(), size = ButtonSize.Tall)
+                AppButton(action, { onChoose(chosen) }, Modifier.fillMaxWidth(), size = ButtonSize.Tall)
             }
         }
     }

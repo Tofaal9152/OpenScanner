@@ -25,11 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BusyOverlay
 import io.github.chayanforyou.openscanner.core.ui.PageSheet
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.SegmentedChoice
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.rememberFileDelivery
@@ -56,7 +56,7 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
     }
 
     Scaffold(
-        topBar = { RsTopBar("Share", onBack) },
+        topBar = { AppTopBar("Share", onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -65,8 +65,8 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(Space.m),
                 ) {
                     val ready = state.document != null && !state.working
-                    RsButton("Save", { send(ExportEvent.Export(Destination.Save)) }, Modifier.weight(1f), RsIcons.Save, outlined = true, enabled = ready)
-                    RsButton("Share", { send(ExportEvent.Export(Destination.Share)) }, Modifier.weight(1f), RsIcons.Share, accent = true, enabled = ready)
+                    AppButton("Save", { send(ExportEvent.Export(Destination.Save)) }, Modifier.weight(1f), AppIcons.Save, outlined = true, enabled = ready)
+                    AppButton("Share", { send(ExportEvent.Export(Destination.Share)) }, Modifier.weight(1f), AppIcons.Share, accent = true, enabled = ready)
                 }
             }
         },

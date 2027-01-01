@@ -38,7 +38,7 @@ import io.github.chayanforyou.openscanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.openscanner.core.ui.EmptyState
 import io.github.chayanforyou.openscanner.core.ui.Palette
 import io.github.chayanforyou.openscanner.core.ui.OpenScannerTheme
-import io.github.chayanforyou.openscanner.core.ui.RsButton
+import io.github.chayanforyou.openscanner.core.ui.AppButton
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.openscanner.domain.model.BorderHabit
@@ -125,12 +125,12 @@ fun CameraScreen(
                                 if (state.scanMode == ScanMode.Book) BookGuide(state.spread, photoArea)
                             }
                             cameraMissing -> EmptyState("No camera found", "You can still import photos from your library.") {
-                                RsButton("Import photos", { onImportImages(returnsFiles) })
+                                AppButton("Import photos", { onImportImages(returnsFiles) })
                             }
                             access.refused -> EmptyState(
                                 "Camera access is off",
                                 "Allow the camera in Settings to scan paper. Photos stay on this device.",
-                            ) { RsButton("Open Settings", access.openSettings) }
+                            ) { AppButton("Open Settings", access.openSettings) }
                         }
                         if (state.choosingCard) {
                             CardChoice(

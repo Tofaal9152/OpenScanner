@@ -33,13 +33,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppIconButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.ButtonSize
 import io.github.chayanforyou.openscanner.core.ui.ColorChoice
 import io.github.chayanforyou.openscanner.core.ui.Palette
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsIconButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ThinSlider
 import io.github.chayanforyou.openscanner.core.ui.drawSignature
@@ -67,21 +67,21 @@ internal fun SignaturePad(onDone: (Signature) -> Unit, onCancel: () -> Unit) {
                     Text("Cancel", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
                 Text("Create a Signature", style = MaterialTheme.typography.titleMedium)
-                RsButton("Done", { lines.trimmed()?.let(onDone) }, Modifier.align(Alignment.CenterEnd), enabled = lines.isNotEmpty(), size = ButtonSize.Bar)
+                AppButton("Done", { lines.trimmed()?.let(onDone) }, Modifier.align(Alignment.CenterEnd), enabled = lines.isNotEmpty(), size = ButtonSize.Bar)
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 SigningArea(lines, color, thickness * THICKEST_PEN) { lines += it; undone = emptyList(); choosingPen = false }
                 if (choosingPen) PenChoice(color, { color = it }, thickness, { thickness = it }, Modifier.align(Alignment.BottomStart))
             }
             Row(Modifier.fillMaxWidth().height(57.dp), verticalAlignment = Alignment.CenterVertically) {
-                RsIconButton(RsIcons.Brush, "Pen", { choosingPen = !choosingPen })
+                AppIconButton(AppIcons.Brush, "Pen", { choosingPen = !choosingPen })
                 Text(
                     "Please sign your name clearly", Modifier.weight(1f).padding(horizontal = Space.m),
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                 )
-                RsIconButton(RsIcons.Undo, "Undo", { undone += lines.last(); lines = lines.dropLast(1) }, enabled = lines.isNotEmpty())
-                RsIconButton(RsIcons.Redo, "Redo", { lines += undone.last(); undone = undone.dropLast(1) }, enabled = undone.isNotEmpty())
-                RsIconButton(RsIcons.Trash, "Clear", { lines = emptyList(); undone = emptyList() }, enabled = lines.isNotEmpty())
+                AppIconButton(AppIcons.Undo, "Undo", { undone += lines.last(); lines = lines.dropLast(1) }, enabled = lines.isNotEmpty())
+                AppIconButton(AppIcons.Redo, "Redo", { lines += undone.last(); undone = undone.dropLast(1) }, enabled = undone.isNotEmpty())
+                AppIconButton(AppIcons.Trash, "Clear", { lines = emptyList(); undone = emptyList() }, enabled = lines.isNotEmpty())
             }
         }
     }

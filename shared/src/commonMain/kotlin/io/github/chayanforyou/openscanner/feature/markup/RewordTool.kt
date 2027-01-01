@@ -37,14 +37,14 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppIconButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.ButtonSize
 import io.github.chayanforyou.openscanner.core.ui.Palette
 import io.github.chayanforyou.openscanner.core.ui.ReadingOverlay
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsIconButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.fits
 import io.github.chayanforyou.openscanner.core.ui.plainTextClip
@@ -70,8 +70,8 @@ internal fun RewordTool(state: MarkupState, send: (MarkupEvent) -> Unit, onLeave
     var rewording by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
-        RsTopBar("", onLeave, backIcon = RsIcons.Close) {
-            RsButton("Save", onSave, Modifier.padding(horizontal = Space.m), enabled = state.changed, size = ButtonSize.Bar)
+        AppTopBar("", onLeave, backIcon = AppIcons.Close) {
+            AppButton("Save", onSave, Modifier.padding(horizontal = Space.m), enabled = state.changed, size = ButtonSize.Bar)
         }
         RewordingBar(state, send) { selection = null }
         if (state.pages.isNotEmpty()) LazyColumn(
@@ -135,8 +135,8 @@ private fun RewordingBar(state: MarkupState, send: (MarkupEvent) -> Unit, onChan
         if (state.rewordings.isEmpty() && state.undoneRewordings.isEmpty()) {
             Text("Tap text to edit.", Modifier.padding(start = Space.s), color = Palette.InkOrange, style = MaterialTheme.typography.bodyMedium)
         } else {
-            RsIconButton(RsIcons.Undo, "Undo", { onChange(); send(MarkupEvent.RewordingUndone) }, Modifier.size(44.dp, 32.dp), state.rewordings.isNotEmpty())
-            RsIconButton(RsIcons.Redo, "Redo", { onChange(); send(MarkupEvent.RewordingRedone) }, Modifier.size(44.dp, 32.dp), state.undoneRewordings.isNotEmpty())
+            AppIconButton(AppIcons.Undo, "Undo", { onChange(); send(MarkupEvent.RewordingUndone) }, Modifier.size(44.dp, 32.dp), state.rewordings.isNotEmpty())
+            AppIconButton(AppIcons.Redo, "Redo", { onChange(); send(MarkupEvent.RewordingRedone) }, Modifier.size(44.dp, 32.dp), state.undoneRewordings.isNotEmpty())
         }
         Spacer(Modifier.weight(1f))
         Text("${state.characters} characters", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -178,10 +178,10 @@ private fun LineMenu(
             .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium)
             .padding(vertical = Space.s),
     ) {
-        MenuRow(RsIcons.Copy, "Copy", onCopy)
-        MenuRow(RsIcons.Trash, "Delete", onDelete)
-        MenuRow(RsIcons.AddText, if (wholePage) "Deselect All" else "Select All", onSelectAll)
-        if (!wholePage) MenuRow(RsIcons.TextScan, "Edit Text", onReword)
+        MenuRow(AppIcons.Copy, "Copy", onCopy)
+        MenuRow(AppIcons.Trash, "Delete", onDelete)
+        MenuRow(AppIcons.AddText, if (wholePage) "Deselect All" else "Select All", onSelectAll)
+        if (!wholePage) MenuRow(AppIcons.TextScan, "Edit Text", onReword)
     }
 }
 

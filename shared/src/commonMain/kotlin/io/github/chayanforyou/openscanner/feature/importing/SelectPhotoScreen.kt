@@ -64,13 +64,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.ButtonSize
 import io.github.chayanforyou.openscanner.core.ui.EmptyState
 import io.github.chayanforyou.openscanner.core.ui.Palette
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.importTitle
 import io.github.chayanforyou.openscanner.core.ui.rememberImagePicker
@@ -100,8 +100,8 @@ fun SelectPhotoScreen(viewModel: SelectPhotoViewModel, onImport: (List<String>) 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box {
             Column {
-                RsTopBar(
-                    "Select Photo", onBack, backIcon = RsIcons.BoldClose, titleOffset = ImportTitleOffset,
+                AppTopBar(
+                    "Select Photo", onBack, backIcon = AppIcons.BoldClose, titleOffset = ImportTitleOffset,
                     titleStyle = MaterialTheme.typography.importTitle,
                     onTitle = { choosingAlbum = true }.takeIf { access.granted },
                 ) {
@@ -114,7 +114,7 @@ fun SelectPhotoScreen(viewModel: SelectPhotoViewModel, onImport: (List<String>) 
                         "Photo access is off",
                         "Allow photos in Settings to see your gallery here. Photos stay on this device.",
                     ) {
-                        RsButton("Open Settings", access.openSettings)
+                        AppButton("Open Settings", access.openSettings)
                         TextButton(pickWithoutAccess) { Text("Pick without access") }
                     }
                 }
@@ -138,7 +138,7 @@ fun SelectPhotoScreen(viewModel: SelectPhotoViewModel, onImport: (List<String>) 
 
 @Composable
 internal fun ImportButton(count: Int, onClick: () -> Unit) {
-    RsButton("Import($count)", onClick, Modifier.padding(end = Space.m), enabled = count > 0, size = ButtonSize.Compact)
+    AppButton("Import($count)", onClick, Modifier.padding(end = Space.m), enabled = count > 0, size = ButtonSize.Compact)
 }
 
 @Composable

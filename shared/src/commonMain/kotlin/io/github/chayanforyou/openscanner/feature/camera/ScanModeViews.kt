@@ -40,9 +40,9 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.chayanforyou.openscanner.core.ui.AppButton
 import io.github.chayanforyou.openscanner.core.ui.ButtonSize
 import io.github.chayanforyou.openscanner.core.ui.Palette
-import io.github.chayanforyou.openscanner.core.ui.RsButton
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.guideLetter
 import io.github.chayanforyou.openscanner.domain.model.CardKind
@@ -72,7 +72,7 @@ internal fun CardChoice(selected: CardKind, onSelect: (CardKind) -> Unit, onStar
                 }
             }
         }
-        RsButton("Make it now", onStart, Modifier.fillMaxWidth().padding(horizontal = 49.dp, vertical = Space.xl), size = ButtonSize.Pill)
+        AppButton("Make it now", onStart, Modifier.fillMaxWidth().padding(horizontal = 49.dp, vertical = Space.xl), size = ButtonSize.Pill)
     }
 }
 

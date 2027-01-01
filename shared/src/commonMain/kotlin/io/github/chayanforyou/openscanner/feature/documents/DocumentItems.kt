@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.openscanner.core.common.count
 import io.github.chayanforyou.openscanner.core.common.formatDateTime
 import io.github.chayanforyou.openscanner.core.common.formatShortDateTime
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
 import io.github.chayanforyou.openscanner.core.ui.PageSheet
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
 import io.github.chayanforyou.openscanner.core.ui.SelectionBox
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ToolIcons
@@ -82,7 +82,7 @@ private fun DocumentDetails(doc: Document, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(formatDateTime(doc.updatedAt), color = muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
         Box(Modifier.padding(horizontal = 6.dp).size(1.dp, 8.dp).background(MaterialTheme.colorScheme.secondaryContainer))
-        Icon(RsIcons.Pages, null, Modifier.size(12.dp), tint = muted)
+        Icon(AppIcons.Pages, null, Modifier.size(12.dp), tint = muted)
         Text(
             doc.pageCount.toString(),
             Modifier.padding(start = 2.dp).semantics { contentDescription = count(doc.pageCount, "page") },
@@ -109,7 +109,7 @@ internal fun DocumentCard(doc: Document, selected: Boolean, onClick: () -> Unit,
     ) {
         Text(formatShortDateTime(doc.updatedAt), Modifier.padding(top = 3.dp), color = muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(RsIcons.Pages, null, Modifier.size(10.dp), tint = muted)
+            Icon(AppIcons.Pages, null, Modifier.size(10.dp), tint = muted)
             Text(
                 doc.pageCount.toString(),
                 Modifier.weight(1f).padding(start = 2.dp).semantics { contentDescription = count(doc.pageCount, "page") },

@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-object RsIcons {
+object AppIcons {
     val Back by icon("M20 12H6M12.5 4.8L5.5 12l7 7.2")
     val Close by icon("M4.5 4.5l15 15M19.5 4.5l-15 15")
     val Check by icon("M4 12.5l5.5 5.5L20.5 7")

@@ -44,9 +44,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.openscanner.core.common.APP_NAME
+import io.github.chayanforyou.openscanner.core.ui.AppIconButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
 import io.github.chayanforyou.openscanner.core.ui.EmptyState
-import io.github.chayanforyou.openscanner.core.ui.RsIconButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
 import io.github.chayanforyou.openscanner.core.ui.SearchBox
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.domain.model.Document
@@ -176,7 +176,7 @@ private fun SearchField(query: String, focus: Boolean, onFocused: () -> Unit, on
                 if (query.isEmpty()) Text("Search", color = scheme.onSurfaceVariant, style = textStyle)
                 field()
             }
-            if (query.isNotEmpty()) RsIconButton(RsIcons.Close, "Clear search", { onChange("") }, Modifier.size(30.dp))
+            if (query.isNotEmpty()) AppIconButton(AppIcons.Close, "Clear search", { onChange("") }, Modifier.size(30.dp))
         }
     }
 }
@@ -198,22 +198,22 @@ private fun ListHeader(state: DocumentsState, send: (DocumentsEvent) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall,
         )
         Box {
-            RsIconButton(RsIcons.Sort, "Sort", { open = true }, Modifier.size(40.dp))
+            AppIconButton(AppIcons.Sort, "Sort", { open = true }, Modifier.size(40.dp))
             DropdownMenu(open, { open = false }) {
                 DocumentSort.entries.forEach { sort ->
                     DropdownMenuItem(
                         text = { Text(sort.label()) },
                         onClick = { open = false; send(DocumentsEvent.SortChosen(sort)) },
-                        trailingIcon = { if (sort == state.sort) Icon(RsIcons.Check, "Selected") },
+                        trailingIcon = { if (sort == state.sort) Icon(AppIcons.Check, "Selected") },
                     )
                 }
             }
         }
-        RsIconButton(
-            if (state.grid) RsIcons.Sections else RsIcons.Grid,
+        AppIconButton(
+            if (state.grid) AppIcons.Sections else AppIcons.Grid,
             if (state.grid) "Show as list" else "Show as grid",
             { send(DocumentsEvent.LayoutToggled) }, Modifier.size(40.dp),
         )
-        RsIconButton(RsIcons.SelectAll, "Select", { send(DocumentsEvent.SelectionStarted) }, Modifier.size(40.dp), enabled = state.visible.isNotEmpty())
+        AppIconButton(AppIcons.SelectAll, "Select", { send(DocumentsEvent.SelectionStarted) }, Modifier.size(40.dp), enabled = state.visible.isNotEmpty())
     }
 }

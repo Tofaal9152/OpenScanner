@@ -39,14 +39,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.BusyOverlay
 import io.github.chayanforyou.openscanner.core.ui.ButtonSize
 import io.github.chayanforyou.openscanner.core.ui.ReorderHint
 import io.github.chayanforyou.openscanner.core.ui.ReorderablePage
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.SelectionBox
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.domain.model.Document
@@ -67,7 +67,7 @@ fun MergeScreen(viewModel: MergeViewModel, onMerged: (documentId: String) -> Uni
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { RsTopBar("Merge Documents", onBack) },
+        topBar = { AppTopBar("Merge Documents", onBack) },
         bottomBar = { MergeBar(state, viewModel::send, onAdd = { adding = true }) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -97,7 +97,7 @@ private fun DocumentOrder(documents: List<Document>, onMove: (id: String, ontoId
                     titleStyle = MaterialTheme.typography.titleMedium,
                 ) {
                     Box(Modifier.width(48.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        Icon(RsIcons.List, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(AppIcons.List, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -120,8 +120,8 @@ private fun MergeBar(state: MergeState, send: (MergeEvent) -> Unit, onAdd: () ->
             Text("Keep originals", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         Row(Modifier.padding(start = Space.l, end = Space.l, bottom = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            RsButton("Add File", onAdd, Modifier.weight(1f), quiet = true, size = ButtonSize.Tall)
-            RsButton("Merge Documents", { send(MergeEvent.Merge) }, Modifier.weight(1f), enabled = state.canMerge, size = ButtonSize.Tall)
+            AppButton("Add File", onAdd, Modifier.weight(1f), quiet = true, size = ButtonSize.Tall)
+            AppButton("Merge Documents", { send(MergeEvent.Merge) }, Modifier.weight(1f), enabled = state.canMerge, size = ButtonSize.Tall)
         }
     }
 }
@@ -132,13 +132,13 @@ private fun AddDocuments(library: List<Document>, alreadyChosen: Set<String>, on
     BackAction(onBack = onClose)
     Scaffold(
         topBar = {
-            RsTopBar("Add Documents", onClose) {
+            AppTopBar("Add Documents", onClose) {
                 TextButton(onClose) { Text("Cancel", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge) }
             }
         },
         bottomBar = {
             Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding().padding(horizontal = Space.l, vertical = Space.l)) {
-                RsButton("Add", { onAdd(chosen) }, Modifier.fillMaxWidth(), enabled = chosen.isNotEmpty(), size = ButtonSize.Tall)
+                AppButton("Add", { onAdd(chosen) }, Modifier.fillMaxWidth(), enabled = chosen.isNotEmpty(), size = ButtonSize.Tall)
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainer,

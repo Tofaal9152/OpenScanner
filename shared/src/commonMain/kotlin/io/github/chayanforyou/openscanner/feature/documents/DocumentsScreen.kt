@@ -37,13 +37,13 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.openscanner.core.common.APP_NAME
 import io.github.chayanforyou.openscanner.core.common.count
+import io.github.chayanforyou.openscanner.core.ui.AppIconButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.openscanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.openscanner.core.ui.RenameDocumentDialog
-import io.github.chayanforyou.openscanner.core.ui.RsIconButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.TagsDialog
 import io.github.chayanforyou.openscanner.core.ui.TextInputDialog
@@ -102,18 +102,18 @@ fun DocumentsScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             when {
-                state.selecting -> RsTopBar(
+                state.selecting -> AppTopBar(
                     "${state.selection.size} selected",
                     onBack = { send(DocumentsEvent.SelectionCleared) },
-                    backIcon = RsIcons.Close,
+                    backIcon = AppIcons.Close,
                 ) {
                     TextButton({ send(DocumentsEvent.AllSelected) }) {
                         Text(if (state.allSelected) "Deselect All" else "Select All", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                !isMain -> RsTopBar(state.folder?.name.orEmpty(), onBack) {
-                    RsIconButton(RsIcons.Edit, "Rename folder", { sheet = Sheet.RenameFolder })
-                    RsIconButton(RsIcons.Trash, "Delete folder", { sheet = Sheet.DeleteFolder })
+                !isMain -> AppTopBar(state.folder?.name.orEmpty(), onBack) {
+                    AppIconButton(AppIcons.Edit, "Rename folder", { sheet = Sheet.RenameFolder })
+                    AppIconButton(AppIcons.Trash, "Delete folder", { sheet = Sheet.DeleteFolder })
                 }
             }
         },
@@ -189,12 +189,12 @@ private fun SelectionBar(count: Int, onShare: () -> Unit, onMerge: () -> Unit, o
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.l)) {
             val slot = Modifier.weight(1f)
-            ToolButton(RsIcons.ShareNodes, "Share", onShare, slot, enabled = count == 1)
-            ToolButton(RsIcons.Folder, "Move", { open(Sheet.Move) }, slot, enabled = count > 0)
-            ToolButton(RsIcons.Merge, "Merge", onMerge, slot, enabled = count > 1)
-            ToolButton(RsIcons.Trash, "Delete", { open(Sheet.DeleteDocuments) }, slot, enabled = count > 0)
+            ToolButton(AppIcons.ShareNodes, "Share", onShare, slot, enabled = count == 1)
+            ToolButton(AppIcons.Folder, "Move", { open(Sheet.Move) }, slot, enabled = count > 0)
+            ToolButton(AppIcons.Merge, "Merge", onMerge, slot, enabled = count > 1)
+            ToolButton(AppIcons.Trash, "Delete", { open(Sheet.DeleteDocuments) }, slot, enabled = count > 0)
             Box(slot) {
-                ToolButton(RsIcons.More, "More", { showingMore = true }, Modifier.fillMaxWidth(), enabled = count == 1)
+                ToolButton(AppIcons.More, "More", { showingMore = true }, Modifier.fillMaxWidth(), enabled = count == 1)
                 DropdownMenu(showingMore, { showingMore = false }) {
                     DropdownMenuItem({ Text("Rename") }, { showingMore = false; open(Sheet.RenameDocument) })
                     DropdownMenuItem({ Text("Tags") }, { showingMore = false; open(Sheet.Tags) })

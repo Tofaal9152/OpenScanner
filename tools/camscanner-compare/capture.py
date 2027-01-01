@@ -1,14 +1,14 @@
 """capture.py id ...   Imports pages into CamScanner and stores a screenshot of each filter in data/reference.
 
 Works on CamScanner 7.31.5 with a 1080 px wide screen. The app must be installed, past its first-run screens and
-allowed to read photos. Only the page being captured is kept in the device's rs_compare folder.
+allowed to read photos. Only the page being captured is kept in the device's openscanner_compare folder.
 CamScanner uploads the page for Magic Pro, No Watermark and No Handwriting: do not feed it anything private without the owner's consent.
 """
 import io, re, sys, time
 from PIL import Image, ImageChops
 from common import FILTERS, PAGES, REFERENCE, REFERENCE_DEVICE, adb
 
-FOLDER = "/sdcard/Pictures/rs_compare"
+FOLDER = "/sdcard/Pictures/openscanner_compare"
 APP = "com.intsig.camscanner"
 
 def shell(*args): return adb(REFERENCE_DEVICE, "shell", *args)
@@ -56,9 +56,9 @@ def shoot(page, names):
 
 def capture(page):
     shell("am", "force-stop", APP)
-    shell(f"content delete --uri content://media/external/images/media --where \"_data like '%rs_compare%'\"; mkdir -p {FOLDER}; rm -f {FOLDER}/*")
-    adb(REFERENCE_DEVICE, "push", PAGES / f"{page}.jpg", f"{FOLDER}/rs_{page}.jpg")
-    shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", f"file://{FOLDER}/rs_{page}.jpg")
+    shell(f"content delete --uri content://media/external/images/media --where \"_data like '%openscanner_compare%'\"; mkdir -p {FOLDER}; rm -f {FOLDER}/*")
+    adb(REFERENCE_DEVICE, "push", PAGES / f"{page}.jpg", f"{FOLDER}/openscanner_{page}.jpg")
+    shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", f"file://{FOLDER}/openscanner_{page}.jpg")
     time.sleep(1)
     shell("monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", 1)
     time.sleep(6)

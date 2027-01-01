@@ -81,9 +81,9 @@ import io.github.chayanforyou.openscanner.core.ui.Palette
 import io.github.chayanforyou.openscanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.openscanner.core.ui.OpenScannerTheme
 import io.github.chayanforyou.openscanner.core.ui.RenameDocumentDialog
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.ScanSweep
 import io.github.chayanforyou.openscanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.openscanner.core.ui.Space
@@ -158,7 +158,7 @@ fun EnhanceScreen(
                 if (mode == ScanMode.Text) {
                     LanguageTopBar(state.languages.title, onBack) { choosingLanguages = true }
                 } else if (afterImport) {
-                    RsTopBar(state.title, onBack, onRename = { renaming = true }, background = MaterialTheme.colorScheme.background) {
+                    AppTopBar(state.title, onBack, onRename = { renaming = true }, background = MaterialTheme.colorScheme.background) {
                         if (fromCamera && mode == ScanMode.Document) TextButton(onAdd) { Text("Add", style = MaterialTheme.typography.bodyLarge) }
                     }
                 } else {
@@ -241,13 +241,13 @@ fun EnhanceScreen(
 
 @Composable
 private fun LanguageTopBar(title: String, onBack: () -> Unit, onLanguages: () -> Unit) = Box {
-    RsTopBar("", onBack, background = MaterialTheme.colorScheme.background)
+    AppTopBar("", onBack, background = MaterialTheme.colorScheme.background)
     Row(
         Modifier.align(Alignment.BottomCenter).height(56.dp).clickable(role = Role.Button, onClick = onLanguages),
         horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-        Icon(RsIcons.ChevronRight, null, Modifier.size(Space.m))
+        Icon(AppIcons.ChevronRight, null, Modifier.size(Space.m))
     }
 }
 
@@ -316,7 +316,7 @@ private fun PreviewControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (pageCount > 1 && !stepperOnly && changesLook) {
-            RsButton("Use on all", onApplyToAll, outlined = true, size = ButtonSize.Bar)
+            AppButton("Use on all", onApplyToAll, outlined = true, size = ButtonSize.Bar)
             Spacer(Modifier.weight(1f))
         }
         if (showStepper) {
@@ -354,16 +354,16 @@ private fun ImportTools(
             val slot = if (allTools) Modifier.width(68.dp) else Modifier.weight(1f)
             val hasPage = state.item != null
             if (onRetake == null) {
-                ToolButton(RsIcons.Images, "Import", onImportImages, slot)
+                ToolButton(AppIcons.Images, "Import", onImportImages, slot)
             } else {
-                ToolButton(RsIcons.Retake, "Retake", { state.item?.let { onRetake(it.page.id) } }, slot, hasPage)
+                ToolButton(AppIcons.Retake, "Retake", { state.item?.let { onRetake(it.page.id) } }, slot, hasPage)
             }
-            ToolButton(RsIcons.RotateLeft, "Left", { send(EnhanceEvent.TurnShownPage(quarterTurns = -1)) }, slot, hasPage)
-            ToolButton(RsIcons.Crop, "Crop", { waitingScreen = onCrop }, slot, hasPage)
+            ToolButton(AppIcons.RotateLeft, "Left", { send(EnhanceEvent.TurnShownPage(quarterTurns = -1)) }, slot, hasPage)
+            ToolButton(AppIcons.Crop, "Crop", { waitingScreen = onCrop }, slot, hasPage)
             if (!allTools) return@Row
-            ToolButton(RsIcons.TextScan, "Extract Text", { waitingScreen = onExtractText }, slot, hasPage)
-            ToolButton(RsIcons.Sign, "Sign", { waitingScreen = onSign }, slot, hasPage)
-            ToolButton(RsIcons.ManagePages, "Manage Pages", onManagePages, slot, hasPage, maxLines = 2)
+            ToolButton(AppIcons.TextScan, "Extract Text", { waitingScreen = onExtractText }, slot, hasPage)
+            ToolButton(AppIcons.Sign, "Sign", { waitingScreen = onSign }, slot, hasPage)
+            ToolButton(AppIcons.ManagePages, "Manage Pages", onManagePages, slot, hasPage, maxLines = 2)
         }
         AcceptButton(
             "Save", { send(EnhanceEvent.Save) },
@@ -416,13 +416,13 @@ private fun FilterTile(label: String, thumbnail: String?, chosen: Boolean, onCli
     ) {
         if (thumbnail == null) {
             Box(Modifier.fillMaxWidth().height(40.dp).background(Palette.Grey1), contentAlignment = Alignment.Center) {
-                Icon(RsIcons.Images, null, tint = Palette.Grey3)
+                Icon(AppIcons.Images, null, tint = Palette.Grey3)
             }
         }
         AsyncImage(thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
         AnimatedVisibility(chosen, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxWidth().height(40.dp).background(scheme.primary.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
-                Icon(RsIcons.Tone, "Adjust", tint = scheme.primary)
+                Icon(AppIcons.Tone, "Adjust", tint = scheme.primary)
             }
         }
         Text(

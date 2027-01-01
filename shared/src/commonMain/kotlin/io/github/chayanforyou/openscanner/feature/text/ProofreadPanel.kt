@@ -42,10 +42,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.PageStepper
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.domain.model.NormPoint
 import io.github.chayanforyou.openscanner.domain.model.Page
@@ -66,12 +66,12 @@ internal fun ProofreadPanel(state: TextState, field: TextFieldState, onShowPage:
     BackAction(onBack = onClose)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.imePadding()) {
-            RsTopBar("Proofread", onClose)
+            AppTopBar("Proofread", onClose)
             Row(
                 Modifier.fillMaxWidth().height(40.dp).padding(horizontal = Space.l), Arrangement.spacedBy(Space.xs), Alignment.CenterVertically,
             ) {
                 val color = MaterialTheme.colorScheme.onSurfaceVariant
-                Icon(RsIcons.Info, null, Modifier.size(16.dp), tint = color)
+                Icon(AppIcons.Info, null, Modifier.size(16.dp), tint = color)
                 Text("Tap text to locate extraction results.", color = color, style = MaterialTheme.typography.bodySmall)
             }
             Box(Modifier.weight(1f)) {

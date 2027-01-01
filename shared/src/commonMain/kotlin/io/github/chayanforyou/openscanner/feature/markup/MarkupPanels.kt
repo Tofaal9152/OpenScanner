@@ -43,14 +43,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppIconButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.BarSlider
 import io.github.chayanforyou.openscanner.core.ui.ButtonSize
 import io.github.chayanforyou.openscanner.core.ui.ColorChoice
 import io.github.chayanforyou.openscanner.core.ui.Palette
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsIconButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ToolButton
 import io.github.chayanforyou.openscanner.core.ui.ToolSheet
@@ -115,8 +115,8 @@ internal fun MarkPanel(
             is TextMark -> ColorChoice(MarkColors, mark.color, { onChange(mark.copy(color = it)) })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            if (mark is TextMark) RsButton("Edit text", onEditText, quiet = true, size = ButtonSize.Bar)
-            if (onApplyToAll != null) RsButton("Apply to all pages", { onApplyToAll(); onClose() }, quiet = true, size = ButtonSize.Bar)
+            if (mark is TextMark) AppButton("Edit text", onEditText, quiet = true, size = ButtonSize.Bar)
+            if (onApplyToAll != null) AppButton("Apply to all pages", { onApplyToAll(); onClose() }, quiet = true, size = ButtonSize.Bar)
         }
     }
 }
@@ -149,7 +149,7 @@ internal fun SignatureSheet(
         if (signatures.isNotEmpty()) TextButton({ managing = !managing }) {
             Text(if (managing) "Done" else "Manage", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
         }
-        RsIconButton(RsIcons.Close, "Close", onClose)
+        AppIconButton(AppIcons.Close, "Close", onClose)
     }
     if (signatures.isEmpty()) {
         Text(
@@ -161,7 +161,7 @@ internal fun SignatureSheet(
         Modifier.fillMaxWidth().padding(vertical = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m),
         contentPadding = PaddingValues(horizontal = Space.l), verticalAlignment = Alignment.CenterVertically,
     ) {
-        item { ToolButton(RsIcons.Brush, "Draw", onDraw, Modifier.size(64.dp, 56.dp)) }
+        item { ToolButton(AppIcons.Brush, "Draw", onDraw, Modifier.size(64.dp, 56.dp)) }
         items(signatures) { signature ->
             Box {
                 Canvas(
@@ -172,7 +172,7 @@ internal fun SignatureSheet(
                     drawContext.transform.translate((size.width - width) / 2, (size.height - width / signature.aspectRatio) / 2)
                     drawSignature(signature, width)
                 }
-                if (managing) RsIconButton(RsIcons.Trash, "Delete signature", { onForget(signature) }, Modifier.align(Alignment.Center).background(Palette.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small))
+                if (managing) AppIconButton(AppIcons.Trash, "Delete signature", { onForget(signature) }, Modifier.align(Alignment.Center).background(Palette.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small))
             }
         }
     }
@@ -201,8 +201,8 @@ internal fun TextEntry(initial: String, hint: String, title: String?, onConfirm:
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                    RsButton("Cancel", onCancel, Modifier.weight(1f), quiet = true, size = ButtonSize.Tall)
-                    RsButton("Confirm", { onConfirm(value.text.trim()) }, Modifier.weight(1f), enabled = value.text.isNotBlank(), size = ButtonSize.Tall)
+                    AppButton("Cancel", onCancel, Modifier.weight(1f), quiet = true, size = ButtonSize.Tall)
+                    AppButton("Confirm", { onConfirm(value.text.trim()) }, Modifier.weight(1f), enabled = value.text.isNotBlank(), size = ButtonSize.Tall)
                 }
             }
         }

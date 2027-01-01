@@ -21,11 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppRadio
 import io.github.chayanforyou.openscanner.core.ui.ButtonSize
 import io.github.chayanforyou.openscanner.core.ui.CropToolText
 import io.github.chayanforyou.openscanner.core.ui.DialogCard
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsRadio
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.stepHint
 import io.github.chayanforyou.openscanner.domain.model.BorderHabit
@@ -40,12 +40,12 @@ internal fun BorderPanel(autoCrop: Boolean, onAutoCrop: (Boolean) -> Unit, onRet
         )
         Row(Modifier.fillMaxWidth().padding(top = 26.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.toggleable(autoCrop, role = Role.Checkbox, onValueChange = onAutoCrop).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                RsRadio(autoCrop)
+                AppRadio(autoCrop)
                 Text("Auto Crop", Modifier.padding(start = Space.xs), style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.weight(1f))
             TextButton(onRetake) { Text("Retake", style = MaterialTheme.typography.bodyMedium) }
-            RsButton("Continue", onContinue, Modifier.padding(start = Space.s).width(111.dp), size = ButtonSize.Step)
+            AppButton("Continue", onContinue, Modifier.padding(start = Space.s).width(111.dp), size = ButtonSize.Step)
         }
     }
 }
@@ -62,14 +62,14 @@ internal fun BorderHabitDialog(onChosen: (BorderHabit) -> Unit, onDismiss: () ->
             "You can always change this in the settings.", Modifier.padding(top = Space.m, bottom = Space.l),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
         )
-        RsButton("OK", { onChosen(habit) }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
+        AppButton("OK", { onChosen(habit) }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
     }
 }
 
 @Composable
 private fun HabitRow(text: String, on: Boolean, onSelect: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(40.dp).selectable(on, role = Role.RadioButton, onClick = onSelect), verticalAlignment = Alignment.CenterVertically) {
-        RsRadio(on)
+        AppRadio(on)
         val place = Modifier.padding(start = Space.m)
         if ("{crop}" in text) CropToolText(text, place) else Text(text, place, style = MaterialTheme.typography.bodyMedium)
     }

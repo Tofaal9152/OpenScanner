@@ -27,8 +27,8 @@ import io.github.chayanforyou.openscanner.core.ui.AcceptButton
 import io.github.chayanforyou.openscanner.core.ui.BusyOverlay
 import io.github.chayanforyou.openscanner.core.ui.Palette
 import io.github.chayanforyou.openscanner.core.ui.OpenScannerTheme
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ToolButton
@@ -55,7 +55,7 @@ fun CropScreen(viewModel: CropViewModel, afterImport: Boolean, onSaved: () -> Un
             contentColor = MaterialTheme.colorScheme.onBackground,
         ) {
             Column(Modifier.fillMaxSize()) {
-                if (afterImport) RsTopBar("Crop", onBack, background = MaterialTheme.colorScheme.background) else Spacer(Modifier.statusBarsPadding())
+                if (afterImport) AppTopBar("Crop", onBack, background = MaterialTheme.colorScheme.background) else Spacer(Modifier.statusBarsPadding())
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     state.item?.let { item ->
                         key(item.page.id) {
@@ -96,8 +96,8 @@ private fun RowScope.CropTools(state: CropState, send: (CropEvent) -> Unit) =
 @Composable
 internal fun RowScope.CropTools(onTurn: (quarterTurns: Int) -> Unit, onAutoCrop: () -> Unit, onWhole: () -> Unit, canDetect: Boolean = true) {
     val slot = Modifier.weight(1f)
-    ToolButton(RsIcons.RotateLeft, "Left", { onTurn(-1) }, slot)
-    ToolButton(RsIcons.RotateRight, "Right", { onTurn(1) }, slot)
-    ToolButton(RsIcons.AutoCrop, "Auto Crop", onAutoCrop, slot, enabled = canDetect)
-    ToolButton(RsIcons.Expand, "All", onWhole, slot)
+    ToolButton(AppIcons.RotateLeft, "Left", { onTurn(-1) }, slot)
+    ToolButton(AppIcons.RotateRight, "Right", { onTurn(1) }, slot)
+    ToolButton(AppIcons.AutoCrop, "Auto Crop", onAutoCrop, slot, enabled = canDetect)
+    ToolButton(AppIcons.Expand, "All", onWhole, slot)
 }

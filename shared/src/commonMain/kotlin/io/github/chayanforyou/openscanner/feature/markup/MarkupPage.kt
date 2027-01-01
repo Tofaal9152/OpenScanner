@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.chayanforyou.openscanner.core.ui.Palette
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
 import io.github.chayanforyou.openscanner.core.ui.drawMarks
 import io.github.chayanforyou.openscanner.domain.model.InkLine
 import io.github.chayanforyou.openscanner.domain.model.MarkFrame
@@ -151,10 +151,10 @@ private fun SelectedFrame(mark: PlacedMark, unit: Float, actions: FrameActions) 
                 },
         ) {
             Box(Modifier.fillMaxSize().padding(HandleSize / 2).border(2.dp, color))
-            actions.onRemove?.let { FrameHandle(RsIcons.BoldClose, "Remove", Modifier.align(Alignment.TopStart).clickable(role = Role.Button, onClick = it)) }
-            actions.onEdit?.let { FrameHandle(RsIcons.MoreSideways, "Edit", Modifier.align(Alignment.TopEnd).clickable(role = Role.Button, onClick = it)) }
+            actions.onRemove?.let { FrameHandle(AppIcons.BoldClose, "Remove", Modifier.align(Alignment.TopStart).clickable(role = Role.Button, onClick = it)) }
+            actions.onEdit?.let { FrameHandle(AppIcons.MoreSideways, "Edit", Modifier.align(Alignment.TopEnd).clickable(role = Role.Button, onClick = it)) }
             FrameHandle(
-                RsIcons.Resize, "Resize",
+                AppIcons.Resize, "Resize",
                 Modifier.align(Alignment.BottomEnd).pointerInput(unit) {
                     detectDragGestures { pointer, amount ->
                         pointer.consume()

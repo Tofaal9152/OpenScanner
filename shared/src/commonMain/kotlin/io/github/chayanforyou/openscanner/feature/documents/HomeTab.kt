@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
 import io.github.chayanforyou.openscanner.core.ui.SearchBox
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.domain.model.Document
@@ -73,7 +73,7 @@ internal fun HomeTab(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("View All", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            Icon(RsIcons.ChevronRight, null, Modifier.padding(start = 2.dp).size(12.dp), tint = scheme.onSurfaceVariant)
+                            Icon(AppIcons.ChevronRight, null, Modifier.padding(start = 2.dp).size(12.dp), tint = scheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -100,7 +100,7 @@ internal fun HomeTab(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(RsIcons.Shield, null, Modifier.size(12.dp), tint = scheme.onSurfaceVariant)
+                Icon(AppIcons.Shield, null, Modifier.size(12.dp), tint = scheme.onSurfaceVariant)
                 Text(
                     "Your files stay on this device.", Modifier.padding(start = Space.xs),
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,

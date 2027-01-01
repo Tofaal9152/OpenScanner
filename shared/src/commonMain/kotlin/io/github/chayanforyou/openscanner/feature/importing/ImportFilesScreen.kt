@@ -25,8 +25,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ToolIcons
 import io.github.chayanforyou.openscanner.core.ui.importTitle
@@ -38,7 +38,7 @@ fun ImportFilesScreen(onPicked: (List<String>) -> Unit, onOpenPhotos: () -> Unit
     val picker = rememberFilePicker(onPicked)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column {
-            RsTopBar("Import Files", onBack, backIcon = RsIcons.BoldBack, titleOffset = DpOffset((-4).dp, 1.dp), titleStyle = MaterialTheme.typography.importTitle)
+            AppTopBar("Import Files", onBack, backIcon = AppIcons.BoldBack, titleOffset = DpOffset((-4).dp, 1.dp), titleStyle = MaterialTheme.typography.importTitle)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
                 Text(
                     "Supports PDF and image files", Modifier.padding(start = 22.dp, top = 11.dp, bottom = 17.3.dp),

@@ -14,8 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.EmptyState
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.openscanner.feature.documents.DocumentLine
@@ -30,7 +30,7 @@ internal fun pdfToolSections(onOpen: (PdfTool) -> Unit): List<Pair<String, List<
 
 @Composable
 fun PdfToolsScreen(onOpen: (PdfTool) -> Unit, onBack: () -> Unit) {
-    Scaffold(topBar = { RsTopBar("PDF Tools", onBack) }) { padding ->
+    Scaffold(topBar = { AppTopBar("PDF Tools", onBack) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.xl)) {
             ToolSections(pdfToolSections(onOpen))
         }
@@ -42,7 +42,7 @@ fun PdfToolsScreen(onOpen: (PdfTool) -> Unit, onBack: () -> Unit) {
 fun PickDocumentScreen(tool: PdfTool, documents: DocumentRepository, onPicked: (documentId: String) -> Unit, onBack: () -> Unit) {
     val all by remember { documents.observeDocuments() }.collectAsStateWithLifecycle(null)
     val usable = all?.filter { it.pageCount > 0 }?.sortedByDescending { it.updatedAt }
-    Scaffold(topBar = { RsTopBar(tool.label, onBack) }) { padding ->
+    Scaffold(topBar = { AppTopBar(tool.label, onBack) }) { padding ->
         if (usable?.isEmpty() == true) EmptyState("No documents yet", "Scan or import a document first.", Modifier.padding(padding))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             items(usable.orEmpty(), key = { it.id }) { doc -> DocumentLine(doc, Modifier.clickable { onPicked(doc.id) }) {} }

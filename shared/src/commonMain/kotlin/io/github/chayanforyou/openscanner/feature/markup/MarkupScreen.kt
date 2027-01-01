@@ -47,9 +47,9 @@ import io.github.chayanforyou.openscanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.openscanner.core.ui.PageChip
 import io.github.chayanforyou.openscanner.core.ui.Palette
 import io.github.chayanforyou.openscanner.core.ui.OpenScannerTheme
-import io.github.chayanforyou.openscanner.core.ui.RsIconButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
+import io.github.chayanforyou.openscanner.core.ui.AppIconButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ToolButton
@@ -141,7 +141,7 @@ private fun SignTool(state: MarkupState, send: (MarkupEvent) -> Unit, onLeave: (
     fun place(signature: Signature) = place { SignatureMark(signature, MarkFrame(it.center(), 0.3f, 0.3f / signature.aspectRatio)) }
 
     Column(Modifier.fillMaxSize()) {
-        RsTopBar(state.title, onLeave)
+        AppTopBar(state.title, onLeave)
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(Space.m),
@@ -178,8 +178,8 @@ private fun SignTool(state: MarkupState, send: (MarkupEvent) -> Unit, onLeave: (
             )
             else -> ToolSheet {
                 Row(Modifier.fillMaxWidth().padding(end = Space.l), verticalAlignment = Alignment.CenterVertically) {
-                    ToolButton(RsIcons.Sign, "Signature", { choosing = true }, Modifier.weight(1f))
-                    ToolButton(RsIcons.Calendar, "Date", {
+                    ToolButton(AppIcons.Sign, "Signature", { choosing = true }, Modifier.weight(1f))
+                    ToolButton(AppIcons.Calendar, "Date", {
                         val today = formatNumericDate(Clock.System.now().toEpochMilliseconds())
                         place { TextMark(today, Palette.Black.toArgb(), textFrame(texts, today, it.center(), 0.045f)) }
                     }, Modifier.weight(1f))
@@ -249,8 +249,8 @@ private fun PenTool(state: MarkupState, send: (MarkupEvent) -> Unit, onLeave: ()
             Row(Modifier.fillMaxWidth().padding(start = Space.l, end = Space.l, bottom = Space.m), horizontalArrangement = Arrangement.SpaceBetween) {
                 if (state.drawnLines > 0 || state.undoneLines.isNotEmpty()) {
                     PageChip(height = 30.dp) {
-                        RsIconButton(RsIcons.Undo, "Undo", { send(MarkupEvent.LineUndone) }, Modifier.size(30.dp), state.drawnLines > 0)
-                        RsIconButton(RsIcons.Redo, "Redo", { send(MarkupEvent.LineRedone) }, Modifier.size(30.dp), state.undoneLines.isNotEmpty())
+                        AppIconButton(AppIcons.Undo, "Undo", { send(MarkupEvent.LineUndone) }, Modifier.size(30.dp), state.drawnLines > 0)
+                        AppIconButton(AppIcons.Redo, "Redo", { send(MarkupEvent.LineRedone) }, Modifier.size(30.dp), state.undoneLines.isNotEmpty())
                     }
                     CompareButton { showsMarks = !it }
                 }
@@ -267,8 +267,8 @@ private fun PenTool(state: MarkupState, send: (MarkupEvent) -> Unit, onLeave: ()
             erasing = eraser
         }
         Row(Modifier.fillMaxWidth().padding(vertical = Space.s), horizontalArrangement = Arrangement.SpaceEvenly) {
-            PenButton(RsIcons.Brush, "Brush", !erasing || !canErase, { use(eraser = false) }, tint = if (hasColor) Color(ink.color) else MaterialTheme.colorScheme.onSurface)
-            PenButton(RsIcons.Eraser, "Eraser", erasing && canErase, { use(eraser = true) }, canErase)
+            PenButton(AppIcons.Brush, "Brush", !erasing || !canErase, { use(eraser = false) }, tint = if (hasColor) Color(ink.color) else MaterialTheme.colorScheme.onSurface)
+            PenButton(AppIcons.Eraser, "Eraser", erasing && canErase, { use(eraser = true) }, canErase)
         }
         PanelDivider()
     }
@@ -337,9 +337,9 @@ private fun WatermarkTool(state: MarkupState, send: (MarkupEvent) -> Unit, onLea
         }
         Row(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
             val slot = Modifier.weight(1f)
-            ToolButton(RsIcons.AddText, "Edit Text", { rewording = true }, slot)
-            ToolButton(RsIcons.Sliders, "Adjust", { adjusting = !adjusting }, slot, enabled = mark != null)
-            ToolButton(RsIcons.Trash, "Remove Watermark", { adjusting = false; send(MarkupEvent.SelectedRemoved) }, slot, enabled = mark != null)
+            ToolButton(AppIcons.AddText, "Edit Text", { rewording = true }, slot)
+            ToolButton(AppIcons.Sliders, "Adjust", { adjusting = !adjusting }, slot, enabled = mark != null)
+            ToolButton(AppIcons.Trash, "Remove Watermark", { adjusting = false; send(MarkupEvent.SelectedRemoved) }, slot, enabled = mark != null)
         }
         PanelDivider()
     }

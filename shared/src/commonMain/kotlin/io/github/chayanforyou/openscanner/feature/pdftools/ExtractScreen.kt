@@ -24,10 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.openscanner.core.common.count
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BusyOverlay
 import io.github.chayanforyou.openscanner.core.ui.ButtonSize
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.SelectablePageTile
 import io.github.chayanforyou.openscanner.core.ui.Space
 
@@ -45,10 +45,10 @@ fun ExtractScreen(viewModel: ExtractViewModel, onExtracted: (documentId: String)
     }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { RsTopBar("Select Pages", onBack) },
+        topBar = { AppTopBar("Select Pages", onBack) },
         bottomBar = {
             Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding().padding(Space.l)) {
-                RsButton(
+                AppButton(
                     if (state.chosen.isEmpty()) "Extract" else "Extract ${count(state.chosen.size, "page")}",
                     { viewModel.send(ExtractEvent.Extract) }, Modifier.fillMaxWidth(), enabled = state.chosen.isNotEmpty(), size = ButtonSize.Tall,
                 )

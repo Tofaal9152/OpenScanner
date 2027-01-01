@@ -30,8 +30,8 @@ import io.github.chayanforyou.openscanner.core.ui.PageChip
 import io.github.chayanforyou.openscanner.core.ui.Palette
 import io.github.chayanforyou.openscanner.core.ui.OpenScannerTheme
 import io.github.chayanforyou.openscanner.core.ui.RoundToolButton
-import io.github.chayanforyou.openscanner.core.ui.RsIconButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
+import io.github.chayanforyou.openscanner.core.ui.AppIconButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ZoomableImage
 import io.github.chayanforyou.openscanner.core.ui.rememberFileSaver
@@ -61,16 +61,16 @@ fun PageScreen(
                 HorizontalPager(pager, Modifier.fillMaxSize(), key = { state.pages[it].id }) { index ->
                     ZoomableImage(state.pages[index].processedPath, "Page ${index + 1}", Modifier.fillMaxSize())
                 }
-                RsIconButton(RsIcons.Back, "Back", onBack, Modifier.statusBarsPadding().padding(Space.xs))
+                AppIconButton(AppIcons.Back, "Back", onBack, Modifier.statusBarsPadding().padding(Space.xs))
                 Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                     SnackbarHost(snackbar)
                     PageChip(height = 22.dp) { Text("${pager.currentPage + 1}/${state.pages.size}", style = MaterialTheme.typography.bodySmall) }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = Space.l)) {
                         val slot = Modifier.weight(1f)
-                        RoundToolButton(RsIcons.EditPage, "Edit", { onEdit(pager.currentPage) }, slot)
-                        RoundToolButton(RsIcons.ToWord, "To Word", { page?.let { onToWord(it.id) } }, slot)
-                        RoundToolButton(RsIcons.Save, "Save to Gallery", { page?.let { savePage(listOf(it.processedPath), "image/jpeg") } }, slot)
-                        RoundToolButton(RsIcons.Share, "Share", onShare, slot)
+                        RoundToolButton(AppIcons.EditPage, "Edit", { onEdit(pager.currentPage) }, slot)
+                        RoundToolButton(AppIcons.ToWord, "To Word", { page?.let { onToWord(it.id) } }, slot)
+                        RoundToolButton(AppIcons.Save, "Save to Gallery", { page?.let { savePage(listOf(it.processedPath), "image/jpeg") } }, slot)
+                        RoundToolButton(AppIcons.Share, "Share", onShare, slot)
                     }
                 }
             }

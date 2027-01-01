@@ -47,9 +47,9 @@ import io.github.chayanforyou.openscanner.core.ui.ButtonSize
 import io.github.chayanforyou.openscanner.core.ui.DeletablePage
 import io.github.chayanforyou.openscanner.core.ui.DeletePagesDialog
 import io.github.chayanforyou.openscanner.core.ui.OpenScannerTheme
-import io.github.chayanforyou.openscanner.core.ui.RsButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
+import io.github.chayanforyou.openscanner.core.ui.AppButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ToolButton
 import io.github.chayanforyou.openscanner.core.ui.ToolSheet
@@ -83,9 +83,9 @@ fun PageEditScreen(
         val page = state.pages.getOrNull(pager.currentPage)
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column {
-                RsTopBar("", onClose, backIcon = RsIcons.Close) {
-                    RsButton("Share", onShare, outlined = true, size = ButtonSize.Bar)
-                    RsButton("Done", onClose, Modifier.padding(horizontal = Space.m), size = ButtonSize.Bar)
+                AppTopBar("", onClose, backIcon = AppIcons.Close) {
+                    AppButton("Share", onShare, outlined = true, size = ButtonSize.Bar)
+                    AppButton("Done", onClose, Modifier.padding(horizontal = Space.m), size = ButtonSize.Bar)
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     HorizontalPager(pager, Modifier.fillMaxSize(), key = { state.pages[it].id }) { index ->
@@ -102,29 +102,29 @@ fun PageEditScreen(
                             EditGroup(
                                 "Images",
                                 listOf(
-                                    EditTool(RsIcons.Crop, "Crop", onPage(onCrop)),
-                                    EditTool(RsIcons.Filter, "Filter", onPage(onFilter)),
-                                    markup(RsIcons.TextScan, "Edit Text", MarkupTool.Reword),
-                                    markup(RsIcons.Eraser, "Smart Erase", MarkupTool.Erase),
-                                    EditTool(RsIcons.Retake, "Retake", onPage(onRetake)),
+                                    EditTool(AppIcons.Crop, "Crop", onPage(onCrop)),
+                                    EditTool(AppIcons.Filter, "Filter", onPage(onFilter)),
+                                    markup(AppIcons.TextScan, "Edit Text", MarkupTool.Reword),
+                                    markup(AppIcons.Eraser, "Smart Erase", MarkupTool.Erase),
+                                    EditTool(AppIcons.Retake, "Retake", onPage(onRetake)),
                                 ),
                             ),
                             EditGroup(
                                 "Markup",
                                 listOf(
-                                    markup(RsIcons.Sign, "Sign", MarkupTool.Sign),
-                                    markup(RsIcons.AddText, "Add Text", MarkupTool.Text),
-                                    markup(RsIcons.Brush, "Brush", MarkupTool.Brush),
-                                    markup(RsIcons.Mosaic, "Mosaic", MarkupTool.Mosaic),
-                                    markup(RsIcons.Watermark, "Add Watermark", MarkupTool.Watermark),
+                                    markup(AppIcons.Sign, "Sign", MarkupTool.Sign),
+                                    markup(AppIcons.AddText, "Add Text", MarkupTool.Text),
+                                    markup(AppIcons.Brush, "Brush", MarkupTool.Brush),
+                                    markup(AppIcons.Mosaic, "Mosaic", MarkupTool.Mosaic),
+                                    markup(AppIcons.Watermark, "Add Watermark", MarkupTool.Watermark),
                                 ),
                             ),
                             EditGroup(
                                 "Page",
                                 listOf(
-                                    EditTool(RsIcons.RotateRight, "Right", onPage { viewModel.send(ViewerEvent.RotatePage(it)) }),
-                                    EditTool(RsIcons.Collage, "Collage", onCollage),
-                                    EditTool(RsIcons.PageTitle, "Page Title") { titling = true },
+                                    EditTool(AppIcons.RotateRight, "Right", onPage { viewModel.send(ViewerEvent.RotatePage(it)) }),
+                                    EditTool(AppIcons.Collage, "Collage", onCollage),
+                                    EditTool(AppIcons.PageTitle, "Page Title") { titling = true },
                                 ),
                             ),
                         ),

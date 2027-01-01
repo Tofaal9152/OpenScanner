@@ -30,6 +30,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.chayanforyou.openscanner.core.ui.AcceptButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.CompareButton
 import io.github.chayanforyou.openscanner.core.ui.FilterChoice
@@ -39,8 +41,6 @@ import io.github.chayanforyou.openscanner.core.ui.PageLoader
 import io.github.chayanforyou.openscanner.core.ui.PageStepper
 import io.github.chayanforyou.openscanner.core.ui.Palette
 import io.github.chayanforyou.openscanner.core.ui.RenameDocumentDialog
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ToolButton
 import io.github.chayanforyou.openscanner.core.ui.ToolSheet
@@ -65,7 +65,7 @@ internal fun CardSheetScreen(sheet: CardSheet, card: CardKind, send: (CameraEven
     BackAction { if (choosingFilter) choosingFilter = false else onBack() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column {
-            RsTopBar(sheet.title, onBack, onRename = { renaming = true })
+            AppTopBar(sheet.title, onBack, onRename = { renaming = true })
             Hint("Tap the image to rotate or retake", Modifier.padding(start = 10.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Box(Modifier.padding(horizontal = 10.dp).align(Alignment.TopCenter).aspectRatio(A4_ASPECT).background(Palette.White)) {
@@ -87,12 +87,12 @@ internal fun CardSheetScreen(sheet: CardSheet, card: CardKind, send: (CameraEven
             }
             SheetTools({ send(CameraEvent.SheetAccepted(addsWatermark = false)) }) {
                 val slot = Modifier.weight(1f)
-                ToolButton(RsIcons.Crop, "Crop", { croppedSide = 0 }, slot)
+                ToolButton(AppIcons.Crop, "Crop", { croppedSide = 0 }, slot)
                 ToolButton(
-                    RsIcons.Filter, "Filter", { choosingFilter = !choosingFilter }, slot,
+                    AppIcons.Filter, "Filter", { choosingFilter = !choosingFilter }, slot,
                     tint = if (choosingFilter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
-                ToolButton(RsIcons.Watermark, "Add Watermark", { send(CameraEvent.SheetAccepted(addsWatermark = true)) }, slot)
+                ToolButton(AppIcons.Watermark, "Add Watermark", { send(CameraEvent.SheetAccepted(addsWatermark = true)) }, slot)
             }
         }
     }
@@ -111,7 +111,7 @@ internal fun CardSheetScreen(sheet: CardSheet, card: CardKind, send: (CameraEven
 private fun Hint(text: String, modifier: Modifier) {
     Row(modifier.height(32.dp), Arrangement.spacedBy(Space.xs), Alignment.CenterVertically) {
         val color = MaterialTheme.colorScheme.onSurfaceVariant
-        Icon(RsIcons.Info, null, Modifier.size(14.dp), tint = color)
+        Icon(AppIcons.Info, null, Modifier.size(14.dp), tint = color)
         Text(text, color = color, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -151,7 +151,7 @@ private fun SideCropScreen(sides: List<CardSide>, first: Int, onRetake: (Int) ->
     BackAction(onBack = onBack)
     Surface(Modifier.fillMaxSize(), color = Palette.Black, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column {
-            RsTopBar("Crop", onBack)
+            AppTopBar("Crop", onBack)
             Hint("Drag the frame to adjust the area", Modifier.padding(start = Space.xl))
             val side = edited[index]
             key(side.photo) {
@@ -159,7 +159,7 @@ private fun SideCropScreen(sides: List<CardSide>, first: Int, onRetake: (Int) ->
             }
             PageStepper(index, edited.size, { index = it }, Modifier.align(Alignment.CenterHorizontally).padding(bottom = Space.s))
             SheetTools({ onDone(edited) }) {
-                ToolButton(RsIcons.Retake, "Retake", { onRetake(index) }, Modifier.weight(1f))
+                ToolButton(AppIcons.Retake, "Retake", { onRetake(index) }, Modifier.weight(1f))
                 CropTools({ change { copy(quarterTurns = (quarterTurns + it).mod(4)) } }, { change { copy(quad = found) } }, { change { copy(quad = Quad.Full) } })
             }
         }

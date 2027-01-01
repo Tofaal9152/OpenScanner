@@ -33,9 +33,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.openscanner.core.common.APP_NAME
 import io.github.chayanforyou.openscanner.core.common.MviViewModel
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
 import io.github.chayanforyou.openscanner.core.ui.Space
-import io.github.chayanforyou.openscanner.core.ui.RsSwitch
+import io.github.chayanforyou.openscanner.core.ui.AppSwitch
 import io.github.chayanforyou.openscanner.core.ui.choice
 import io.github.chayanforyou.openscanner.domain.model.AppSettings
 import io.github.chayanforyou.openscanner.domain.model.BorderHabit
@@ -87,15 +87,15 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
         ) {
             SettingsCard("New scans") {
                 SettingRow(
-                    RsIcons.Crop, "Find page edges",
+                    AppIcons.Crop, "Find page edges",
                     Modifier.toggleable(state.autoCrop, role = Role.Switch) { send(SettingsEvent.AutoCropChanged(it)) },
-                ) { RsSwitch(state.autoCrop) }
-                Picker(RsIcons.AutoCrop, "Adjust borders", BorderHabit.entries, state.borderHabit, { it.label }) { send(SettingsEvent.BorderHabitChosen(it)) }
-                Picker(RsIcons.Filter, "Filter", ScanFilter.entries, state.defaultFilter, { it.choice().label }) { send(SettingsEvent.FilterChosen(it)) }
+                ) { AppSwitch(state.autoCrop) }
+                Picker(AppIcons.AutoCrop, "Adjust borders", BorderHabit.entries, state.borderHabit, { it.label }) { send(SettingsEvent.BorderHabitChosen(it)) }
+                Picker(AppIcons.Filter, "Filter", ScanFilter.entries, state.defaultFilter, { it.choice().label }) { send(SettingsEvent.FilterChosen(it)) }
             }
             SettingsCard("Export") {
-                Picker(RsIcons.Page, "Page size", PageSize.entries, state.pageSize, { it.name }) { send(SettingsEvent.PageSizeChosen(it)) }
-                Picker(RsIcons.Images, "Quality", ExportQuality.entries, state.quality, { it.name }) { send(SettingsEvent.QualityChosen(it)) }
+                Picker(AppIcons.Page, "Page size", PageSize.entries, state.pageSize, { it.name }) { send(SettingsEvent.PageSizeChosen(it)) }
+                Picker(AppIcons.Images, "Quality", ExportQuality.entries, state.quality, { it.name }) { send(SettingsEvent.QualityChosen(it)) }
             }
             SettingsCard("About") {
                 Text(
@@ -145,7 +145,7 @@ private fun <T> Picker(icon: ImageVector, title: String, options: List<T>, selec
                     DropdownMenuItem(
                         text = { Text(name(option)) },
                         onClick = { open = false; onSelect(option) },
-                        trailingIcon = { if (option == selected) Icon(RsIcons.Check, "Selected") },
+                        trailingIcon = { if (option == selected) Icon(AppIcons.Check, "Selected") },
                     )
                 }
             }

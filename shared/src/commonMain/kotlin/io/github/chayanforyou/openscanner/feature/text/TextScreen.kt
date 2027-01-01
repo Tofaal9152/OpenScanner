@@ -42,12 +42,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.openscanner.core.ui.AcceptButton
 import io.github.chayanforyou.openscanner.core.ui.ActionSheet
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.openscanner.core.ui.PageStepper
 import io.github.chayanforyou.openscanner.core.ui.ReadingOverlay
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.SheetAction
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.TextEntry
@@ -102,7 +102,7 @@ fun TextScreen(viewModel: TextViewModel, asWord: Boolean, onClose: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             Box {
-                RsTopBar("", leave) {
+                AppTopBar("", leave) {
                     TextButton({ panel = Panel.Proofread }, enabled = state.text != null) { Text("Proofread", style = MaterialTheme.typography.bodyLarge) }
                 }
                 LanguageButton(state.languages, { panel = Panel.Languages }, Modifier.align(Alignment.BottomCenter).height(56.dp))
@@ -115,15 +115,15 @@ fun TextScreen(viewModel: TextViewModel, asWord: Boolean, onClose: () -> Unit) {
                 Row(Modifier.fillMaxWidth().height(56.dp).padding(start = Space.l, end = Space.l), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).fadingSides(scroll).horizontalScroll(scroll)) {
                         val slot = Modifier.width(68.dp)
-                        ToolButton(RsIcons.Copy, "Copy", {
+                        ToolButton(AppIcons.Copy, "Copy", {
                             scope.launch {
                                 clipboard.setClipEntry(plainTextClip(field.text.toString()))
                                 snackbar.showSnackbar("Copied")
                             }
                         }, slot, hasText)
-                        ToolButton(RsIcons.AddText, "Select Text", { focus.requestFocus(); field.edit { selectAll() } }, slot, hasText)
-                        ToolButton(RsIcons.ToWord, "To Word", { panel = Panel.Word }, slot, hasText)
-                        ToolButton(RsIcons.ShareNodes, "Share", { panel = Panel.Share }, slot, hasText)
+                        ToolButton(AppIcons.AddText, "Select Text", { focus.requestFocus(); field.edit { selectAll() } }, slot, hasText)
+                        ToolButton(AppIcons.ToWord, "To Word", { panel = Panel.Word }, slot, hasText)
+                        ToolButton(AppIcons.ShareNodes, "Share", { panel = Panel.Share }, slot, hasText)
                     }
                     AcceptButton("Save", { send(TextEvent.Save) }, Modifier.padding(start = Space.xs), enabled = state.texts.isNotEmpty())
                 }
@@ -149,9 +149,9 @@ fun TextScreen(viewModel: TextViewModel, asWord: Boolean, onClose: () -> Unit) {
         Panel.Share -> ActionSheet(
             "Share",
             listOf(
-                SheetAction(RsIcons.Page, "Share as TXT") { send(TextEvent.Export(TextFormat.Txt, Destination.Share)) },
-                SheetAction(RsIcons.Letters, "Share as Text") { shareText(field?.text?.toString().orEmpty()) },
-                SheetAction(RsIcons.ToWord, "Share as Word") { send(TextEvent.Export(TextFormat.Word, Destination.Share)) },
+                SheetAction(AppIcons.Page, "Share as TXT") { send(TextEvent.Export(TextFormat.Txt, Destination.Share)) },
+                SheetAction(AppIcons.Letters, "Share as Text") { shareText(field?.text?.toString().orEmpty()) },
+                SheetAction(AppIcons.ToWord, "Share as Word") { send(TextEvent.Export(TextFormat.Word, Destination.Share)) },
             ),
             dismiss,
         )
@@ -173,6 +173,6 @@ private fun LanguageButton(languages: Set<TextLanguage>, onClick: () -> Unit, mo
         Arrangement.spacedBy(Space.xs), Alignment.CenterVertically,
     ) {
         Text(languages.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-        Icon(RsIcons.ChevronRight, null, Modifier.size(12.dp))
+        Icon(AppIcons.ChevronRight, null, Modifier.size(12.dp))
     }
 }

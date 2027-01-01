@@ -44,7 +44,7 @@ import io.github.chayanforyou.openscanner.core.ui.BusyOverlay
 import io.github.chayanforyou.openscanner.core.ui.PageChip
 import io.github.chayanforyou.openscanner.core.ui.Palette
 import io.github.chayanforyou.openscanner.core.ui.OpenScannerTheme
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ToolSheet
 import io.github.chayanforyou.openscanner.domain.model.A4_ASPECT
@@ -66,7 +66,7 @@ fun CollageScreen(viewModel: CollageViewModel, onSaved: (documentId: String) -> 
     OpenScannerTheme(dark = true) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column {
-                RsTopBar("Collage", onBack)
+                AppTopBar("Collage", onBack)
                 Box(Modifier.weight(1f)) {
                     LazyColumn(contentPadding = PaddingValues(6.dp), verticalArrangement = Arrangement.spacedBy(Space.m)) {
                         itemsIndexed(state.sheets) { index, placed -> Sheet(placed, "${index + 1}/${state.sheets.size}") }

@@ -146,7 +146,7 @@ fun ReorderHint(padding: Dp = Space.m) {
         horizontalArrangement = Arrangement.spacedBy(Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(RsIcons.Info, null, Modifier.size(16.dp), tint = color)
+        Icon(AppIcons.Info, null, Modifier.size(16.dp), tint = color)
         Text("Hold and drag to reorder", color = color, style = MaterialTheme.typography.bodySmall)
     }
 }

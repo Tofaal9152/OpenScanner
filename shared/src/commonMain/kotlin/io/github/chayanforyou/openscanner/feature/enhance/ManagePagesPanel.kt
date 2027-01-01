@@ -30,11 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.openscanner.core.common.moved
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.DeletePagesDialog
 import io.github.chayanforyou.openscanner.core.ui.ReorderHint
 import io.github.chayanforyou.openscanner.core.ui.ReorderablePage
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
 import io.github.chayanforyou.openscanner.core.ui.SelectablePageTile
 import io.github.chayanforyou.openscanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.openscanner.core.ui.Space
@@ -82,9 +82,9 @@ internal fun ManagePagesPanel(state: EnhanceState, send: (EnhanceEvent) -> Unit,
                 Row(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
                     val slot = Modifier.weight(1f)
                     val anySelected = selection.isNotEmpty()
-                    ToolButton(RsIcons.RotateLeft, "Left", { send(EnhanceEvent.TurnPages(selection, quarterTurns = -1)) }, slot, anySelected)
-                    ToolButton(RsIcons.RotateRight, "Right", { send(EnhanceEvent.TurnPages(selection, quarterTurns = 1)) }, slot, anySelected)
-                    ToolButton(RsIcons.Trash, "Delete", { confirmingDelete = true }, slot, anySelected)
+                    ToolButton(AppIcons.RotateLeft, "Left", { send(EnhanceEvent.TurnPages(selection, quarterTurns = -1)) }, slot, anySelected)
+                    ToolButton(AppIcons.RotateRight, "Right", { send(EnhanceEvent.TurnPages(selection, quarterTurns = 1)) }, slot, anySelected)
+                    ToolButton(AppIcons.Trash, "Delete", { confirmingDelete = true }, slot, anySelected)
                 }
                 SheetTitleBar("Manage Pages", onClose, { send(EnhanceEvent.PagesReordered(order)); onClose() }, acceptEnabled = true)
             }

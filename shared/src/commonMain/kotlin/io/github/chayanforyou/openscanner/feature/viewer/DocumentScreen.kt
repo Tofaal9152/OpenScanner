@@ -47,6 +47,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.chayanforyou.openscanner.core.ui.AppIconButton
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BusyOverlay
 import io.github.chayanforyou.openscanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.openscanner.core.ui.ImportingPage
@@ -56,9 +59,6 @@ import io.github.chayanforyou.openscanner.core.ui.PageSheet
 import io.github.chayanforyou.openscanner.core.ui.PageTile
 import io.github.chayanforyou.openscanner.core.ui.RenameDocumentDialog
 import io.github.chayanforyou.openscanner.core.ui.ReorderablePage
-import io.github.chayanforyou.openscanner.core.ui.RsIconButton
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.TagsDialog
 import io.github.chayanforyou.openscanner.core.ui.ToolButton
@@ -92,10 +92,10 @@ fun DocumentScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            RsTopBar(state.document?.title.orEmpty(), onBack, onRename = { dialog = DocumentDialog.Rename }) {
+            AppTopBar(state.document?.title.orEmpty(), onBack, onRename = { dialog = DocumentDialog.Rename }) {
                 TagsButton { dialog = DocumentDialog.Tags }
-                RsIconButton(
-                    if (layout == PageLayout.List) RsIcons.Grid else RsIcons.PageList,
+                AppIconButton(
+                    if (layout == PageLayout.List) AppIcons.Grid else AppIcons.PageList,
                     if (layout == PageLayout.List) "Show as grid" else "Show as list",
                     { layout = if (layout == PageLayout.List) PageLayout.Grid else PageLayout.List },
                     Modifier.size(40.dp),
@@ -107,11 +107,11 @@ fun DocumentScreen(
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding().padding(horizontal = Space.m)) {
                 val slot = Modifier.weight(1f)
                 val hasPages = state.pages.isNotEmpty()
-                ToolButton(RsIcons.AddPage, "Add", onAddPages, slot)
-                ToolButton(RsIcons.EditPage, "Edit", onEdit, slot, hasPages)
-                ToolButton(RsIcons.ShareNodes, "Share", onShare, slot, hasPages)
-                ToolButton(RsIcons.ToWord, "To Word", onToWord, slot, hasPages)
-                ToolButton(RsIcons.Sign, "Sign", onSign, slot, hasPages)
+                ToolButton(AppIcons.AddPage, "Add", onAddPages, slot)
+                ToolButton(AppIcons.EditPage, "Edit", onEdit, slot, hasPages)
+                ToolButton(AppIcons.ShareNodes, "Share", onShare, slot, hasPages)
+                ToolButton(AppIcons.ToWord, "To Word", onToWord, slot, hasPages)
+                ToolButton(AppIcons.Sign, "Sign", onSign, slot, hasPages)
             }
         },
     ) { padding ->
@@ -194,7 +194,7 @@ private fun AddPagesTile(layout: PageLayout, onAddPages: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(RsIcons.AddPage, null, tint = scheme.onSurfaceVariant)
+            Icon(AppIcons.AddPage, null, tint = scheme.onSurfaceVariant)
             Text("Add", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
     } else {
@@ -203,7 +203,7 @@ private fun AddPagesTile(layout: PageLayout, onAddPages: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterVertically),
         ) {
-            Icon(RsIcons.AddPage, null, Modifier.size(48.dp), tint = scheme.onSurfaceVariant)
+            Icon(AppIcons.AddPage, null, Modifier.size(48.dp), tint = scheme.onSurfaceVariant)
             Text(
                 "Add Pages",
                 Modifier.background(scheme.secondaryContainer, MaterialTheme.shapes.small).padding(horizontal = Space.s, vertical = Space.xs),
@@ -223,7 +223,7 @@ private fun TagsButton(onClick: () -> Unit) {
     Surface(onClick, shape = MaterialTheme.shapes.medium, color = Color.Transparent, border = BorderStroke(1.dp, scheme.secondaryContainer)) {
         Row(Modifier.height(20.dp).padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
             Text("Tags", style = MaterialTheme.typography.labelSmall)
-            Icon(RsIcons.Plus, null, Modifier.padding(start = Space.xs).size(10.dp))
+            Icon(AppIcons.Plus, null, Modifier.padding(start = Space.xs).size(10.dp))
         }
     }
 }
@@ -232,12 +232,12 @@ private fun TagsButton(onClick: () -> Unit) {
 private fun MoreMenu(onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        RsIconButton(RsIcons.More, "More", { open = true }, Modifier.size(40.dp))
+        AppIconButton(AppIcons.More, "More", { open = true }, Modifier.size(40.dp))
         DropdownMenu(open, { open = false }) {
             DropdownMenuItem(
                 text = { Text("Delete document") },
                 onClick = { open = false; onDelete() },
-                leadingIcon = { Icon(RsIcons.Trash, null) },
+                leadingIcon = { Icon(AppIcons.Trash, null) },
             )
         }
     }

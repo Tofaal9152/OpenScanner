@@ -35,10 +35,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.github.chayanforyou.openscanner.core.ui.AppIcons
+import io.github.chayanforyou.openscanner.core.ui.AppTopBar
 import io.github.chayanforyou.openscanner.core.ui.BackAction
 import io.github.chayanforyou.openscanner.core.ui.Palette
-import io.github.chayanforyou.openscanner.core.ui.RsIcons
-import io.github.chayanforyou.openscanner.core.ui.RsTopBar
 import io.github.chayanforyou.openscanner.core.ui.SelectionBox
 import io.github.chayanforyou.openscanner.core.ui.Space
 import io.github.chayanforyou.openscanner.core.ui.ZoomableImage
@@ -67,8 +67,8 @@ internal fun PhotoPreview(
             ZoomableImage(photos[index], "Photo ${index + 1}", Modifier.fillMaxSize()) { controlsShown = !controlsShown }
         }
         if (controlsShown && current != null) {
-            RsTopBar(
-                "${pager.currentPage + 1}/${photos.size}", onBack, backIcon = RsIcons.BoldBack, titleOffset = ImportTitleOffset, titleStyle = MaterialTheme.typography.importTitle,
+            AppTopBar(
+                "${pager.currentPage + 1}/${photos.size}", onBack, backIcon = AppIcons.BoldBack, titleOffset = ImportTitleOffset, titleStyle = MaterialTheme.typography.importTitle,
             ) { ImportButton(selection.size, onImport) }
             Column(Modifier.align(Alignment.BottomCenter)) {
                 if (selection.isNotEmpty()) {
@@ -96,7 +96,7 @@ private fun SelectBar(selected: Boolean, onToggle: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SelectionBox(selected, size = 18.dp, border = 1.8.dp, mark = RsIcons.BoldCheck)
+            SelectionBox(selected, size = 18.dp, border = 1.8.dp, mark = AppIcons.BoldCheck)
             Text("Select", color = Palette.BrandSoft, style = MaterialTheme.typography.importButton)
         }
     }
@@ -118,7 +118,7 @@ private fun SelectedPhotos(photos: List<String>, onOpen: (String) -> Unit, onRem
                     Modifier.offset(47.dp, 3.3.dp).size(18.dp).background(Palette.White, CircleShape).padding(1.dp)
                         .background(Palette.Remove, CircleShape).clickable(onClickLabel = "Remove", role = Role.Button) { onRemove(photo) },
                     contentAlignment = Alignment.Center,
-                ) { Icon(RsIcons.BoldClose, "Remove", Modifier.size(18.dp), tint = Palette.White) }
+                ) { Icon(AppIcons.BoldClose, "Remove", Modifier.size(18.dp), tint = Palette.White) }
             }
         }
     }
