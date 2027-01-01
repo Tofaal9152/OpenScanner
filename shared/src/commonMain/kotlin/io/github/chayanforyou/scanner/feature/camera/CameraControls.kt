@@ -1,7 +1,8 @@
 package io.github.chayanforyou.scanner.feature.camera
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,12 +37,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -55,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import io.github.chayanforyou.scanner.core.common.count
 import io.github.chayanforyou.scanner.core.ui.AppIconButton
@@ -69,6 +76,7 @@ import io.github.chayanforyou.scanner.domain.model.AppSettings
 import io.github.chayanforyou.scanner.domain.model.ScanFilter
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 private fun FlashMode.icon(): ImageVector = when (this) {
@@ -229,10 +237,10 @@ internal fun ShutterPanel(state: CameraState, shutterEnabled: Boolean, actions: 
                     state.choosing -> ToolButton(
                         AppIcons.AllFeatures, "All Features", { actions.onUnavailable("All Features") }, (if (state.scanMode.importsFiles) ToolSlot else Modifier).width(72.dp), tint = Palette.White,
                     )
-                    state.photos.isNotEmpty() || state.copyingCard -> AppIconButton(AppIcons.Undo, "Discard scans", actions.onDiscardBatch, enabled = !state.busy)
+                    state.collecting || state.copyingCard -> AppIconButton(AppIcons.Undo, "Discard scans", actions.onDiscardBatch, enabled = !state.busy)
                 }
             }
-            if (state.choosingCard) Spacer(Modifier.size(64.dp)) else ShutterButton(shutterEnabled, state.capturing, actions.onShutter)
+            if (state.choosingCard) Spacer(Modifier.size(64.dp)) else ShutterButton(shutterEnabled, state.capturing, dimmed = !shutterEnabled && !state.busy, actions.onShutter)
             Row(Modifier.weight(1f), Arrangement.SpaceEvenly) {
                 when {
                     state.choosing && state.scanMode == ScanMode.Erase ->
@@ -263,21 +271,44 @@ private fun CompleteButton(enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ShutterButton(enabled: Boolean, capturing: Boolean, onClick: () -> Unit) {
-    val glow by animateFloatAsState(if (capturing) 1.7f else 1f)
+private fun ShutterButton(enabled: Boolean, capturing: Boolean, dimmed: Boolean, onClick: () -> Unit) {
+    val glow = remember { Animatable(0f) }
+    val pressed by rememberUpdatedState(capturing)
+    // Quick photos end before the glow does, which then still fades to its end.
+    LaunchedEffect(Unit) {
+        snapshotFlow { pressed }.filter { it }.collect {
+            glow.snapTo(0f)
+            glow.animateTo(1f, tween(GLOW_MILLIS, easing = LinearEasing))
+        }
+    }
     Box(contentAlignment = Alignment.Center) {
+        Box(Modifier.size(64.dp).drawBehind { drawGlow(glow.value * GLOW_MILLIS) })
         Box(
-            Modifier.size(64.dp).graphicsLayer { scaleX = glow; scaleY = glow }
-                .background(Palette.ToolTeal.copy(alpha = if (capturing) 0.3f else 0f), CircleShape),
-        )
-        Box(
-            Modifier.size(64.dp).graphicsLayer { alpha = if (enabled || capturing) 1f else 0.5f }
+            Modifier.size(64.dp).graphicsLayer { alpha = if (dimmed) 0.5f else 1f }
                 .border(4.dp, Palette.ToolTeal, CircleShape).padding(Space.s)
                 .clip(CircleShape).background(Palette.Grey2)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = "Take photo" },
         )
     }
+}
+
+private const val GLOW_MILLIS = 690
+private const val GLOW_GROWS_MILLIS = 120f
+private const val GLOW_EVENS_MILLIS = 330f
+
+/** Light spreads from behind the button, evens out and fades. */
+private fun DrawScope.drawGlow(millis: Float) {
+    val fade = ((GLOW_MILLIS - millis) / (GLOW_MILLIS - GLOW_EVENS_MILLIS)).coerceAtMost(1f)
+    if (millis == 0f || fade <= 0f) return
+    val radius = 46.dp.toPx() * (0.5f + 0.5f * (millis / GLOW_GROWS_MILLIS).coerceAtMost(1f))
+    val evenness = (millis / GLOW_EVENS_MILLIS).coerceAtMost(1f)
+    val light = Brush.radialGradient(
+        0.55f to Palette.ToolTeal.copy(alpha = lerp(0.85f, 0.6f, evenness)),
+        1f to Palette.ToolTeal.copy(alpha = lerp(0.1f, 0.55f, evenness)),
+        center = center, radius = radius,
+    )
+    drawCircle(light, radius, alpha = fade)
 }
 
 @Composable

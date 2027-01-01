@@ -26,6 +26,7 @@ import io.github.chayanforyou.scanner.domain.model.TextMark
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.scanner.domain.repository.SignatureRepository
 import io.github.chayanforyou.scanner.domain.usecase.EditPage
+import io.github.chayanforyou.scanner.domain.usecase.FinishDrafts
 import io.github.chayanforyou.scanner.domain.usecase.RenderPreview
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -216,6 +217,7 @@ class MarkupViewModel(
     private val readPageText: ReadPageText,
     private val matchLetters: MatchLetters,
     private val settings: SettingsRepository,
+    private val finishDrafts: FinishDrafts,
 ) : MviViewModel<MarkupState, MarkupEvent, MarkupEffect>(MarkupState(tool), ::reduceMarkup) {
     private var stored: Map<String, List<Mark>> = emptyMap()
 
@@ -225,6 +227,7 @@ class MarkupViewModel(
     }
 
     private suspend fun load() {
+        finishDrafts(documentId)
         val pages = documents.pages(documentId).filter { pageId == null || it.id == pageId || current.tool == MarkupTool.Reword }
             .map { MarkedPage(it, it.edits.marks.turnedTo(it.edits.quarterTurns, it.aspectRatio).items) }
         stored = pages.associate { it.page.id to it.marks }

@@ -51,6 +51,9 @@ data class Page(
 ) {
     /** Width over height; an unknown size counts as square. */
     val aspectRatio: Float get() = if (width > 0 && height > 0) width.toFloat() / height else 1f
+
+    /** The photo stands in for the processed image, which still has to be rendered. */
+    val isDraft: Boolean get() = processedPath == originalPath
 }
 
 data class Document(

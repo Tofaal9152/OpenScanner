@@ -5,6 +5,7 @@ import io.github.chayanforyou.scanner.domain.usecase.CopyPages
 import io.github.chayanforyou.scanner.domain.usecase.EditPage
 import io.github.chayanforyou.scanner.domain.usecase.ExportDocument
 import io.github.chayanforyou.scanner.domain.usecase.ExportText
+import io.github.chayanforyou.scanner.domain.usecase.FinishDrafts
 import io.github.chayanforyou.scanner.domain.usecase.ImportImages
 import io.github.chayanforyou.scanner.domain.usecase.MakeCollage
 import io.github.chayanforyou.scanner.domain.usecase.MergeDocuments
@@ -17,15 +18,16 @@ import org.koin.dsl.module
 
 val domainModule = module {
     factory { RenderPage(get(), get(), get()) }
-    factory { EditPage(get(), get()) }
+    single { EditPage(get(), get()) }
+    single { FinishDrafts(get(), get(), get()) }
     factory { ReplacePage(get()) }
     factory { RenderPreview(get(), get(), get()) }
     factory { ReadPageText(get(), get()) }
     factory { ExportText(get(), get()) }
-    factory { ExportDocument(get(), get(), get(), get()) }
+    factory { ExportDocument(get(), get(), get(), get(), get()) }
     factory { ImportImages(get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { CopyCards(get(), get(), get(), get(), get()) }
-    factory { MakeCollage(get(), get(), get(), get(), get()) }
+    factory { MakeCollage(get(), get(), get(), get(), get(), get()) }
     factory { CopyPages(get(), get(), get(), get()) }
     factory { MergeDocuments(get(), get()) }
     single { PageImports(get(), get(), get(), get(), get()) }

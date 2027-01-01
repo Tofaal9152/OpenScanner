@@ -188,10 +188,10 @@ fun ReadingOverlay(percent: Int, onCancel: () -> Unit) {
 
 /** Covers the screen while pages are read, with how many are done. */
 @Composable
-fun ProgressOverlay(done: Int, total: Int) {
+fun ProgressOverlay(done: Int, total: Int, delayMillis: Long = 0) {
     val scheme = MaterialTheme.colorScheme
     val share = if (total > 0) done.toFloat() / total else 0f
-    BusyCover(Modifier.systemBarsPadding()) {
+    BusyCover(Modifier.systemBarsPadding(), visible = isShownAfter(delayMillis)) {
         Surface(Modifier.width(303.dp).height(96.4.dp), shape = MaterialTheme.shapes.small, color = scheme.surfaceContainer) {
             Box(Modifier.padding(horizontal = 22.5.dp)) {
                 Text("Processing...", Modifier.padding(start = 10.dp, top = 14.dp), style = MaterialTheme.typography.titleMedium)

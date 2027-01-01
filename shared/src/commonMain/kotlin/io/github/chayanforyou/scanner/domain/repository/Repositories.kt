@@ -17,6 +17,7 @@ interface DocumentRepository {
     suspend fun document(id: String): Document?
     suspend fun pages(documentId: String): List<Page>
     suspend fun page(id: String): Page?
+    suspend fun drafts(): List<Page>
 
     suspend fun createDocument(title: String, folderId: String?): String
     suspend fun rename(id: String, title: String)

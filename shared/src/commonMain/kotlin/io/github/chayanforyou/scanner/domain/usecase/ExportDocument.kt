@@ -29,9 +29,11 @@ class ExportDocument(
     private val images: ImageStore,
     private val engine: ScanEngine,
     private val painter: SheetPainter,
+    private val finishDrafts: FinishDrafts,
 ) {
     suspend operator fun invoke(request: ExportRequest, onProgress: (done: Int) -> Unit = {}): List<ExportedFile> {
         val document = requireNotNull(documents.document(request.documentId)) { "Document no longer exists" }
+        finishDrafts(request.documentId)
         val pages = documents.pages(request.documentId)
         require(pages.isNotEmpty()) { "Document has no pages" }
         val name = safeFileName(document.title)

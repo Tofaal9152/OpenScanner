@@ -120,7 +120,7 @@ fun CameraScreen(
                                 CameraPreview(state.flash, viewModel::checkFrame, { camera = it; cameraMissing = it == null }, photoArea)
                                 if (state.scanMode == ScanMode.IdCards) state.cardSide?.let { CardGuide(state.card, it, PHOTO_RATIO, photoArea) }
                                 else ViewfinderOverlay(
-                                    state.tracker, state.settings.cameraGrid, outlined = state.scanMode == ScanMode.Document && !state.capturing, photoArea,
+                                    state.tracker, state.settings.cameraGrid, outlined = state.scanMode == ScanMode.Document && !state.busy, photoArea,
                                 )
                                 if (state.scanMode == ScanMode.Book) BookGuide(state.spread, photoArea)
                             }
@@ -188,7 +188,7 @@ fun CameraScreen(
                 { choosingHabit = false },
             )
         }
-        state.importing?.let { ProgressOverlay(it.done, it.total) }
+        state.importing?.let { ProgressOverlay(it.done, it.total, delayMillis = 800) }
         afterDiscard?.let { ConfirmDialog("Discard your scans?", body = null, "Discard", it, onDismiss = { afterDiscard = null }) }
     }
 }

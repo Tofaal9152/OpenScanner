@@ -26,6 +26,8 @@ enum class PhotoContent { Page, OpenBook, AsItIs }
 /** What the user or the task already settled; the rest is found or comes from the settings. */
 data class PhotoCut(val quad: Quad? = null, val filter: ScanFilter? = null)
 
+private const val FILE_SCHEME = "file://"
+
 data class ImportResult(val documentId: String?, val pageIds: List<String>, val failed: Int, val total: Int)
 
 class ImportImages(
@@ -38,6 +40,7 @@ class ImportImages(
     private val ids: IdGenerator,
     private val clock: AppClock,
 ) {
+    /** [asDrafts] is for photos the camera wrote itself. They are stored at once and rendered later, by [FinishDrafts]. */
     suspend operator fun invoke(
         sources: List<String>,
         intoDocument: String? = null,
@@ -45,12 +48,13 @@ class ImportImages(
         content: PhotoContent = PhotoContent.Page,
         cut: PhotoCut = PhotoCut(),
         title: String? = null,
+        asDrafts: Boolean = false,
         onWaiting: (List<WaitingPage>) -> Unit = {},
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): ImportResult {
         val workingCopies = sources.map { images.previewPath("import_${ids.newId()}.pdf") }
         try {
-            return importPages(sources.zip(workingCopies).flatMap { (source, copy) -> pagesOf(source, copy) }, intoDocument, folderId, content, cut, title, onWaiting, onProgress)
+            return importPages(sources.zip(workingCopies).flatMap { (source, copy) -> pagesOf(source, copy) }, intoDocument, folderId, content, cut, title, asDrafts, onWaiting, onProgress)
         } finally {
             workingCopies.forEach(images::delete)
         }
@@ -71,6 +75,7 @@ class ImportImages(
         content: PhotoContent,
         cut: PhotoCut,
         title: String?,
+        asDrafts: Boolean,
         onWaiting: (List<WaitingPage>) -> Unit,
         onProgress: (done: Int, total: Int) -> Unit,
     ): ImportResult {
@@ -84,13 +89,14 @@ class ImportImages(
             val pageId = waiting[index].id
             val staged = images.previewPath("import_$pageId.jpg")
             try {
-                importer.import(source.uri, staged)
-                val cuts = if (source.isPhoto && content != PhotoContent.AsItIs) cutPhoto(staged, content, cut) else listOf(PageEdits(filter = ScanFilter.Original))
+                // The camera's own photos can be read as they are.
+                val photo = if (asDrafts) source.uri.removePrefix(FILE_SCHEME) else staged.also { importer.import(source.uri, it) }
+                val cuts = if (source.isPhoto && content != PhotoContent.AsItIs) cutPhoto(photo, content, cut) else listOf(PageEdits(filter = ScanFilter.Original))
                 val target = documentId
                     ?: documents.createDocument(title ?: clock.newDocumentTitle(), folderId).also { documentId = it }
                 cuts.forEachIndexed { part, edits ->
                     val id = if (part == 0) pageId else ids.newId()
-                    documents.appendPage(newPage(id, target, staged, edits))
+                    documents.appendPage(newPage(id, target, photo, edits, asDrafts))
                     imported += id
                 }
             } catch (e: CancellationException) {
@@ -118,10 +124,11 @@ class ImportImages(
         return if (content == PhotoContent.OpenBook) whole.bookPages(readJpegInfo(images.read(path)).run { width.toFloat() / height }) else listOf(whole)
     }
 
-    private suspend fun newPage(id: String, documentId: String, source: String, edits: PageEdits): Page {
+    private suspend fun newPage(id: String, documentId: String, source: String, edits: PageEdits, asDraft: Boolean): Page {
         val original = images.newOriginalPath(documentId, id)
         images.write(original, images.read(source))
-        return renderPage(Page(id, documentId, position = 0, original, processedPath = "", thumbnailPath = "", width = 0, height = 0, edits))
+        val draft = Page(id, documentId, position = 0, original, processedPath = original, thumbnailPath = original, width = 0, height = 0, edits)
+        return if (asDraft) draft else renderPage(draft)
     }
 }
 

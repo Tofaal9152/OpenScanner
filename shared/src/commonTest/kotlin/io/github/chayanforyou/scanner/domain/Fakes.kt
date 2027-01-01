@@ -56,6 +56,7 @@ internal class FakeDocuments : DocumentRepository {
     override fun observeDocuments() = error("Not used")
     override suspend fun document(id: String) = observeDocument(id).first()
     override suspend fun page(id: String) = stored.value.values.flatten().firstOrNull { it.id == id }
+    override suspend fun drafts() = stored.value.values.flatten().filter { it.isDraft }
     override suspend fun rename(id: String, title: String) = error("Not used")
     override suspend fun moveToFolder(ids: Set<String>, folderId: String?) = error("Not used")
     override suspend fun setTags(id: String, tags: List<String>) = Unit

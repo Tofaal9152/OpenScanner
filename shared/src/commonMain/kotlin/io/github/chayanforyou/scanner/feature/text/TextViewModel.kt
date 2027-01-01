@@ -12,6 +12,7 @@ import io.github.chayanforyou.scanner.domain.model.TextLanguage
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.scanner.domain.repository.SettingsRepository
 import io.github.chayanforyou.scanner.domain.usecase.ExportText
+import io.github.chayanforyou.scanner.domain.usecase.FinishDrafts
 import io.github.chayanforyou.scanner.domain.usecase.ReadPageText
 import io.github.chayanforyou.scanner.domain.usecase.TextFormat
 import kotlinx.coroutines.Job
@@ -87,11 +88,13 @@ class TextViewModel(
     private val readPageText: ReadPageText,
     private val settings: SettingsRepository,
     private val exportText: ExportText,
+    private val finishDrafts: FinishDrafts,
 ) : MviViewModel<TextState, TextEvent, TextEffect>(TextState(), ::reduceText) {
     private var reading: Job? = null
 
     init {
         viewModelScope.launch {
+            finishDrafts(documentId)
             val stored = documents.pages(documentId)
             val pages = if (pageIds.isEmpty()) stored else pageIds.mapNotNull { id -> stored.firstOrNull { it.id == id } }
             val (languages, paper) = settings.settings.value.run { textLanguages to pageSize }

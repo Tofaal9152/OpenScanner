@@ -131,7 +131,7 @@ private fun scanController(context: Context) = useRearCameraOnly.let { Lifecycle
     imageAnalysisResolutionSelector = ResolutionSelector.Builder().setAspectRatioStrategy(fourByThree)
         .setResolutionStrategy(ResolutionStrategy(FRAME_SIZE, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()
     imageAnalysisOutputImageFormat = ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888
-    imageCaptureMode = ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+    imageCaptureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
 }
 
 private fun ImageProxy.toFrame(quarterTurns: Int): CameraFrame {

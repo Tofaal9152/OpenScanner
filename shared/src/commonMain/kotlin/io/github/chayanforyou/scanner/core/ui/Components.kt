@@ -501,15 +501,21 @@ internal fun BusyCover(modifier: Modifier = Modifier, visible: Boolean = true, c
     ) { if (visible) content() }
 }
 
+/** Quick work ends before its message would show. */
 @Composable
-fun BusyOverlay(message: String, delayMillis: Long = 0, blocksBack: Boolean = false) {
-    if (blocksBack) BackAction {}
+internal fun isShownAfter(delayMillis: Long): Boolean {
     var shown by remember { mutableStateOf(delayMillis == 0L) }
     LaunchedEffect(Unit) {
         delay(delayMillis)
         shown = true
     }
-    BusyCover(visible = shown) {
+    return shown
+}
+
+@Composable
+fun BusyOverlay(message: String, delayMillis: Long = 0, blocksBack: Boolean = false) {
+    if (blocksBack) BackAction {}
+    BusyCover(visible = isShownAfter(delayMillis)) {
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
             Row(
                 Modifier.padding(horizontal = Space.xl, vertical = Space.l),

@@ -42,6 +42,8 @@ class RoomDocumentRepository(
 
     override suspend fun page(id: String): Page? = dao.page(id)?.toDomain()
 
+    override suspend fun drafts(): List<Page> = dao.drafts().map { it.toDomain() }
+
     override suspend fun createDocument(title: String, folderId: String?): String {
         val id = ids.newId()
         val now = clock.now()
@@ -70,11 +72,9 @@ class RoomDocumentRepository(
 
     override suspend fun updatePage(page: Page) {
         val new = page.toEntity()
-        val old = dao.updatePage(new, clock.now()) ?: return
-        withContext(io) {
-            if (old.processedFile != new.processedFile) files.delete(files.toAbsolute(old.processedFile))
-            if (old.thumbnailFile != new.thumbnailFile) files.delete(files.toAbsolute(old.thumbnailFile))
-        }
+        // A page deleted while it was rendered leaves only the new files behind.
+        val unused = dao.updatePage(new, clock.now())?.run { renders - new.renders } ?: new.renders
+        withContext(io) { unused.forEach { files.delete(files.toAbsolute(it)) } }
     }
 
     override suspend fun reorderPages(documentId: String, orderedIds: List<String>) =
@@ -142,6 +142,8 @@ class RoomDocumentRepository(
         text = text?.let { marksJson.encodeToString(it) }.orEmpty(),
     )
 }
+
+private val PageEntity.renders get() = setOf(processedFile, thumbnailFile) - originalFile
 
 private fun decodeQuad(text: String): Quad {
     val v = text.split(' ').mapNotNull { it.toFloatOrNull() }

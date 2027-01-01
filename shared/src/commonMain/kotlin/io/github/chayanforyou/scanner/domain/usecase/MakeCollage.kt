@@ -13,8 +13,10 @@ class MakeCollage(
     private val painter: SheetPainter,
     private val importImages: ImportImages,
     private val ids: IdGenerator,
+    private val finishDrafts: FinishDrafts,
 ) {
     suspend operator fun invoke(documentId: String, layout: CollageLayout): String? {
+        finishDrafts(documentId)
         val sheets = layout.sheets(documents.pages(documentId)).map { images.previewPath("sheet_${ids.newId()}.jpg") to it }
         try {
             sheets.forEach { (path, placed) -> painter.paintSheet(path, placed) }

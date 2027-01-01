@@ -57,6 +57,9 @@ interface DocumentDao {
     @Query("SELECT * FROM page WHERE id = :id")
     suspend fun page(id: String): PageEntity?
 
+    @Query("SELECT * FROM page WHERE processed_file = original_file")
+    suspend fun drafts(): List<PageEntity>
+
     @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM page WHERE document_id = :documentId")
     suspend fun nextPosition(documentId: String): Int
 

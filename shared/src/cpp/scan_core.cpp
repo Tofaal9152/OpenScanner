@@ -296,16 +296,17 @@ void fillPrintedAreas(cv::Mat& bg) {
     cv::Mat weights;
     cv::merge(lanes, weights);
     const double sigma = side / 24.0;
-    cv::GaussianBlur(values.mul(weights), sum, {0, 0}, sigma);
-    cv::GaussianBlur(weights, total, {0, 0}, sigma);
     // So wide a blur takes seconds at full size and looks the same made small.
-    const auto blurredFar = [&](const cv::Mat& from, cv::Mat& to) {
-        const cv::Mat small = limitSide(from, side / 8);
-        cv::GaussianBlur(small, to, {0, 0}, sigma * 3 / 8);
+    const auto blurred = [&](const cv::Mat& from, cv::Mat& to, double width, int shrink) {
+        const cv::Mat small = limitSide(from, side / shrink);
+        cv::GaussianBlur(small, to, {0, 0}, width / shrink);
         cv::resize(to, to, from.size(), 0, 0, cv::INTER_LINEAR);
     };
-    blurredFar(values.mul(weights), farSum);
-    blurredFar(weights, farTotal);
+    const cv::Mat weighted = values.mul(weights);
+    blurred(weighted, sum, sigma, 4);
+    blurred(weights, total, sigma, 4);
+    blurred(weighted, farSum, sigma * 3, 8);
+    blurred(weights, farTotal, sigma * 3, 8);
     cv::divide(farSum + base * 0.002, farTotal + cv::Scalar::all(0.002), base);
     cv::Mat filled;
     cv::divide(sum + base * 0.002, total + cv::Scalar::all(0.002), filled);
@@ -605,6 +606,15 @@ cv::Mat load(const std::string& path) {
     return img;
 }
 
+// At least [side] long where the file is. The JPEG decoder shrinks several times faster than it decodes every pixel.
+cv::Mat loadReduced(const std::string& path, int side) {
+    for (const auto mode : {cv::IMREAD_REDUCED_COLOR_4, cv::IMREAD_REDUCED_COLOR_2}) {
+        const cv::Mat img = cv::imread(path, mode);
+        if (std::max(img.cols, img.rows) >= side) return img;
+    }
+    return load(path);
+}
+
 void save(const std::string& path, const cv::Mat& img, int quality) {
     if (!cv::imwrite(path, img, {cv::IMWRITE_JPEG_QUALITY, std::clamp(quality, 1, 100)})) {
         throw std::runtime_error("Could not write image");
@@ -839,16 +849,13 @@ Detection detectPageFrame(const unsigned char* pixels, int width, int height, in
     return detectPage(turned(bgr, quarterTurns));
 }
 
-Detection detectPageFile(const std::string& path) { return detectPage(load(path)); }
+Detection detectPageFile(const std::string& path) { return detectPage(loadReduced(path, kDetectSide * 2)); }
 
 cv::Size renderFile(const std::string& in, const std::string& out, const Edits& edits, int maxSide, int quality) {
     cv::Mat src;
     if (maxSide > 0) {
-        // Previews work on a reduced source. Twice the target leaves enough detail for a crop of half the frame,
-        // and letting the JPEG decoder do the shrinking is several times faster than decoding every pixel.
-        src = cv::imread(in, cv::IMREAD_REDUCED_COLOR_4);
-        if (std::max(src.cols, src.rows) < maxSide * 2) src = load(in);
-        src = limitSide(src, maxSide * 2);
+        // Previews work on a reduced source. Twice the target leaves enough detail for a crop of half the frame.
+        src = limitSide(loadReduced(in, maxSide * 2), maxSide * 2);
     } else {
         src = load(in);
     }

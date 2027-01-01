@@ -30,10 +30,12 @@ class CopyPages(
     private fun copy(page: Page, documentId: String): Page {
         val id = ids.newId()
         fun copied(from: String, to: String) = to.also { images.write(it, images.read(from)) }
+        val original = copied(page.originalPath, images.newOriginalPath(documentId, id))
+        if (page.isDraft) return page.copy(id = id, documentId = documentId, originalPath = original, processedPath = original, thumbnailPath = original)
         return page.copy(
             id = id,
             documentId = documentId,
-            originalPath = copied(page.originalPath, images.newOriginalPath(documentId, id)),
+            originalPath = original,
             processedPath = copied(page.processedPath, images.newRenderPath(documentId, id)),
             thumbnailPath = copied(page.thumbnailPath, images.newThumbnailPath(documentId, id)),
         )

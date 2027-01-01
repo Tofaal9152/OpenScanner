@@ -1,5 +1,6 @@
 package io.github.chayanforyou.scanner.domain.usecase
 
+import io.github.chayanforyou.scanner.core.common.attempt
 import io.github.chayanforyou.scanner.domain.engine.MarkPainter
 import io.github.chayanforyou.scanner.domain.engine.ScanEngine
 import io.github.chayanforyou.scanner.domain.model.Page
@@ -9,6 +10,12 @@ import io.github.chayanforyou.scanner.domain.model.ScanFilter
 import io.github.chayanforyou.scanner.domain.model.reworded
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.scanner.domain.repository.ImageStore
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Rebuilds a page's processed image and thumbnail. Each render gets fresh paths so image caches never go stale. */
 class RenderPage(private val engine: ScanEngine, private val images: ImageStore, private val painter: MarkPainter) {
@@ -35,15 +42,33 @@ class RenderPage(private val engine: ScanEngine, private val images: ImageStore,
 }
 
 class EditPage(private val documents: DocumentRepository, private val renderPage: RenderPage) {
-    suspend operator fun invoke(pageId: String, change: (PageEdits) -> PageEdits) {
+    private val rendering = Mutex()
+
+    suspend operator fun invoke(pageId: String, change: (PageEdits) -> PageEdits) = rendering.withLock {
         val page = documents.page(pageId) ?: return
         val edits = change(page.edits)
-        if (edits == page.edits) return
+        if (edits == page.edits && !page.isDraft) return
         // Another cut of the photo holds other text.
         val text = page.text?.takeIf { edits.quad == page.edits.quad }?.turned(edits.quarterTurns - page.edits.quarterTurns)
             ?.reworded(page.edits.marks.items, edits.marks.items, page.aspectRatio)
         documents.updatePage(renderPage(page.copy(edits = edits, text = text)))
     }
+}
+
+/** Renders the pages that were stored as drafts, so that the camera did not have to wait for it. */
+class FinishDrafts(private val documents: DocumentRepository, private val editPage: EditPage, dispatcher: CoroutineDispatcher) {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+
+    suspend operator fun invoke(documentId: String) = finish(documents.pages(documentId).filter { it.isDraft })
+
+    fun inBackground() {
+        scope.launch {
+            // What fails here stays a draft and is tried again later.
+            attempt({ finish(documents.drafts()) }) {}
+        }
+    }
+
+    private suspend fun finish(drafts: List<Page>) = drafts.forEach { page -> editPage(page.id) { it } }
 }
 
 /** Small renders of one page, used by the filter strip and the live preview. */

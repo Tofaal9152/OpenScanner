@@ -17,6 +17,7 @@ import io.github.chayanforyou.scanner.feature.settings.settingsModule
 import io.github.chayanforyou.scanner.feature.text.textModule
 import io.github.chayanforyou.scanner.feature.viewer.viewerModule
 import kotlinx.coroutines.CoroutineDispatcher
+import io.github.chayanforyou.scanner.domain.usecase.FinishDrafts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.core.context.startKoin
@@ -35,5 +36,6 @@ fun startApp(platform: KoinAppDeclaration = {}) {
     CoroutineScope(koin.get<CoroutineDispatcher>()).launch {
         images.clearPreviews()
         images.clearExports()
+        koin.get<FinishDrafts>().inBackground()
     }
 }

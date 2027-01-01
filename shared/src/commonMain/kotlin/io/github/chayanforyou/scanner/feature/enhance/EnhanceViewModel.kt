@@ -12,6 +12,7 @@ import io.github.chayanforyou.scanner.domain.model.TextLanguage
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.scanner.domain.repository.SettingsRepository
 import io.github.chayanforyou.scanner.domain.usecase.EditPage
+import io.github.chayanforyou.scanner.domain.usecase.FinishDrafts
 import io.github.chayanforyou.scanner.domain.usecase.ImportImages
 import io.github.chayanforyou.scanner.domain.usecase.RenderPreview
 import kotlinx.coroutines.Job
@@ -145,6 +146,7 @@ class EnhanceViewModel(
     private val editPage: EditPage,
     private val importImages: ImportImages,
     private val settings: SettingsRepository,
+    private val finishDrafts: FinishDrafts,
 ) : MviViewModel<EnhanceState, EnhanceEvent, EnhanceEffect>(EnhanceState(languages = settings.settings.value.textLanguages), ::reduceEnhance) {
     private var rendering: Job? = null
     private var sharpening: Job? = null
@@ -217,6 +219,8 @@ class EnhanceViewModel(
                 renderLargePreview(item.page, item.look.filter, item.look.details)
                 ScanFilter.entries.forEach { renderThumbnail(item.page, it) }
                 renderLargePreview(item.page, ScanFilter.Original)
+                // A full render keeps the engine busy, so it waits for the previews, and for looks that are saved.
+                if (current.items.all { it.look == it.page.edits.look }) finishDrafts.inBackground()
             }) {
                 emit(EnhanceEffect.Message("The preview could not be drawn"))
             }
@@ -316,6 +320,8 @@ class EnhanceViewModel(
             }
         }
     }
+
+    override fun onCleared() = finishDrafts.inBackground()
 
     private companion object {
         const val PREVIEW_SIDE = 1400

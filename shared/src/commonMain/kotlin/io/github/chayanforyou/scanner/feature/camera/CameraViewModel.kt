@@ -112,6 +112,9 @@ data class CameraState(
 
     val checksBorder: Boolean get() = scanMode.checksBorders && !collects && settings.borderHabit != BorderHabit.Later
 
+    /** Photos were taken, and more can follow. */
+    val collecting: Boolean get() = photos.isNotEmpty() && !isComplete(photos.size)
+
     fun isComplete(photoCount: Int): Boolean = if (scanMode == ScanMode.IdCards) photoCount >= card.sides.size else !collects
 }
 
@@ -292,7 +295,7 @@ class CameraViewModel(
             when {
                 current.scanMode == ScanMode.IdCards -> arrangeCard(photos)
                 current.scanMode == ScanMode.Book && current.spread == BookSpread.Double -> import(photos, PhotoContent.OpenBook)
-                else -> import(photos, current.pageContent, current.border?.quad, current.scanMode.title?.let(clock::newDocumentTitle))
+                else -> import(photos, current.pageContent, current.border?.quad, current.scanMode.title?.let(clock::newDocumentTitle), asDrafts = current.scanMode != ScanMode.Erase)
             }
         }
     }
@@ -336,9 +339,9 @@ class CameraViewModel(
         }
     }
 
-    private suspend fun import(sources: List<String>, content: PhotoContent, quad: Quad? = null, title: String? = null, addsWatermark: Boolean = false) {
+    private suspend fun import(sources: List<String>, content: PhotoContent, quad: Quad? = null, title: String? = null, addsWatermark: Boolean = false, asDrafts: Boolean = false) {
         val cut = PhotoCut(quad, filter = ScanFilter.Original.takeIf { current.scanMode == ScanMode.Text })
-        val result = importImages(sources, target.documentId, target.folderId, content, cut, title) { done, total -> send(CameraEvent.ImportAdvanced(ImportProgress(done, total))) }
+        val result = importImages(sources, target.documentId, target.folderId, content, cut, title, asDrafts) { done, total -> send(CameraEvent.ImportAdvanced(ImportProgress(done, total))) }
         if (result.failed > 0) emit(CameraEffect.Message(importFailure(result.failed, result.total)))
         val documentId = result.documentId
         if (documentId != null && result.pageIds.isNotEmpty()) {
