@@ -58,9 +58,9 @@ internal fun MainBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
 }
 
 @Composable
-internal fun ScanButton(onClick: () -> Unit) {
+internal fun ScanButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        Modifier.padding(end = 8.dp, bottom = 7.dp).size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+        modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(ToolIcons.Camera, "Scan", Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary) }

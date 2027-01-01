@@ -1,5 +1,6 @@
 package io.github.chayanforyou.scanner.feature.documents
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,11 +24,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.chayanforyou.scanner.core.ui.AppButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
+import io.github.chayanforyou.scanner.core.ui.ButtonSize
+import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.SearchBox
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.domain.model.Document
@@ -39,6 +47,7 @@ internal fun HomeTab(
     state: DocumentsState,
     padding: PaddingValues,
     tools: List<ToolItem>,
+    onScan: () -> Unit,
     onSearch: () -> Unit,
     onViewAll: () -> Unit,
     onOpen: (Document) -> Unit,
@@ -47,6 +56,7 @@ internal fun HomeTab(
 ) {
     val scheme = MaterialTheme.colorScheme
     val recent = state.recent.take(RECENT_LIMIT)
+    val empty = state.loaded && recent.isEmpty()
     Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()).background(scheme.surfaceContainer)) {
         Column(Modifier.statusBarsPadding().padding(top = 10.dp, start = Space.l, end = Space.l).height(46.dp)) {
             SearchBox(
@@ -78,15 +88,7 @@ internal fun HomeTab(
                     }
                 }
             }
-            if (recent.isEmpty() && state.loaded) {
-                item(key = "empty") {
-                    Text(
-                        "Nothing scanned yet. Import a photo of a page to start.",
-                        Modifier.fillMaxWidth().padding(Space.xxl),
-                        color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
-                    )
-                }
-            }
+            if (empty) item(key = "empty") { NoRecentFile(onScan) }
             items(recent, key = { it.id }) { doc ->
                 Column {
                     DocumentRow(doc, doc.id in state.selection, { onOpen(doc) }, { onSelect(doc) })
@@ -94,7 +96,7 @@ internal fun HomeTab(
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().height(68.dp).background(scheme.background)) {
+        Column(Modifier.fillMaxWidth().height(68.dp).background(if (empty) scheme.surfaceContainer else scheme.background)) {
             Row(
                 Modifier.fillMaxWidth().height(48.dp),
                 horizontalArrangement = Arrangement.Center,
@@ -109,6 +111,44 @@ internal fun HomeTab(
         }
     }
 }
+
+@Composable
+private fun NoRecentFile(onScan: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(top = 75.dp, bottom = Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+        EmptyPage(Modifier.size(87.dp, 104.dp))
+        Text(
+            "No Recent File", Modifier.padding(top = 14.dp, bottom = 20.dp),
+            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
+        )
+        AppButton("Scan new docs", onScan, outlined = true, size = ButtonSize.Outline, color = scheme.primary)
+    }
+}
+
+/** A sheet with a few lines of text, and the dashed frame of a scan slightly off it. */
+@Composable
+private fun EmptyPage(modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Canvas(modifier) {
+        val sheet = Size(83.dp.toPx(), 101.dp.toPx())
+        val sheetPlace = Offset(size.width - sheet.width, 0f)
+        val corner = CornerRadius(1.dp.toPx())
+        drawRoundRect(scheme.background, sheetPlace, sheet, corner)
+        drawRoundRect(scheme.outlineVariant, sheetPlace, sheet, corner, Stroke(1.dp.toPx()))
+        val dash = 3.dp.toPx()
+        drawRoundRect(
+            Palette.ToolRed.copy(alpha = 0.4f), Offset(1.dp.toPx(), 4.dp.toPx()), Size(82.dp.toPx(), 99.dp.toPx()), corner,
+            Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))),
+        )
+        EmptyPageLines.forEachIndexed { index, (start, end) ->
+            val y = 16.dp.toPx() + index * 14.dp.toPx()
+            drawLine(scheme.primary.copy(alpha = 0.12f), Offset(start.toPx(), y - 1.dp.toPx()), Offset(end.toPx(), y - 1.dp.toPx()), 4.dp.toPx())
+            drawLine(scheme.primary, Offset(start.toPx(), y), Offset(end.toPx(), y), 1.dp.toPx())
+        }
+    }
+}
+
+private val EmptyPageLines = listOf(23.dp to 67.dp, 14.dp to 72.dp, 14.dp to 72.dp, 14.dp to 72.dp, 14.dp to 56.dp)
 
 @Composable
 private fun QuickActions(onExport: () -> Unit, onView: () -> Unit) {

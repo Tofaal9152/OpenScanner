@@ -1,6 +1,8 @@
 package io.github.chayanforyou.scanner.feature.guide
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
@@ -24,6 +26,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.scanner.core.ui.BackAction
@@ -36,9 +39,15 @@ import org.koin.compose.koinInject
 
 private const val COVER_ALPHA = 0.8f
 
-/** Covers the screen once the app is [ready] for [delayMillis], until it is closed for the first time. [litArea] stays uncovered. */
+/**
+ * Covers the screen once the app is [ready] for [delayMillis], until it is closed for the first time.
+ * [litArea] stays uncovered. A guide with its own [cover] also brings its own way to appear.
+ */
 @Composable
-internal fun OnceGuide(guide: Guide, ready: Boolean, delayMillis: Long, litArea: Rect? = null, content: @Composable BoxScope.(close: () -> Unit) -> Unit) {
+internal fun OnceGuide(
+    guide: Guide, ready: Boolean, delayMillis: Long, litArea: Rect? = null, cover: (DrawScope.() -> Unit)? = null,
+    content: @Composable BoxScope.(close: () -> Unit) -> Unit,
+) {
     val settings = koinInject<SettingsRepository>()
     val saved by settings.settings.collectAsStateWithLifecycle()
     var due by remember { mutableStateOf(false) }
@@ -49,18 +58,20 @@ internal fun OnceGuide(guide: Guide, ready: Boolean, delayMillis: Long, litArea:
     val close = { settings.markSeen(guide) }
     val shown = due && guide !in saved.seenGuides
     BackAction(enabled = shown, close)
-    AnimatedVisibility(shown, enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(shown, enter = if (cover == null) fadeIn() else EnterTransition.None, exit = if (cover == null) fadeOut() else ExitTransition.None) {
         Box(
             Modifier.fillMaxSize()
                 .clickable(remember { MutableInteractionSource() }, indication = null) {}
-                .drawBehind {
-                    val cover = Path().apply {
-                        fillType = PathFillType.EvenOdd
-                        addRect(Rect(0f, 0f, size.width, size.height))
-                        if (litArea != null) addRoundRect(RoundRect(litArea, CornerRadius(8.dp.toPx())))
-                    }
-                    drawPath(cover, Palette.Black, alpha = COVER_ALPHA)
-                },
+                .drawBehind { if (cover != null) cover() else drawDarkCover(litArea) },
         ) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { content(close) } }
     }
+}
+
+private fun DrawScope.drawDarkCover(litArea: Rect?) {
+    val cover = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRect(Rect(0f, 0f, size.width, size.height))
+        if (litArea != null) addRoundRect(RoundRect(litArea, CornerRadius(8.dp.toPx())))
+    }
+    drawPath(cover, Palette.Black, alpha = COVER_ALPHA)
 }

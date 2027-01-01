@@ -262,7 +262,7 @@ fun AppIconButton(
 }
 
 enum class ButtonSize(internal val height: Dp, internal val sidePadding: Dp) {
-    Tall(48.dp, Space.s), Pill(40.dp, Space.xl), Guide(44.dp, Space.xl), Step(39.dp, Space.m), Large(44.dp, Space.xl), Bar(31.dp, Space.m), Compact(31.6.dp, 6.5.dp)
+    Tall(48.dp, Space.s), Pill(40.dp, Space.xl), Guide(44.dp, Space.xl), Outline(35.dp, 18.5.dp), Step(39.dp, Space.m), Large(44.dp, Space.xl), Bar(31.dp, Space.m), Compact(31.6.dp, 6.5.dp)
 }
 
 /** [accent] marks the one action a screen is about; everything else stays quiet. */
@@ -280,13 +280,15 @@ fun AppButton(
     color: Color? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val fill = color ?: when {
+    val fill = when {
         outlined -> Color.Transparent
+        color != null -> color
         quiet -> scheme.secondaryContainer
         accent -> scheme.tertiary
         else -> scheme.primary
     }
     val ink = when {
+        outlined && color != null -> color
         outlined || quiet -> scheme.onSurface
         accent -> scheme.onTertiary
         else -> scheme.onPrimary
@@ -298,7 +300,7 @@ fun AppButton(
         shape = if (size == ButtonSize.Pill) CircleShape else MaterialTheme.shapes.medium,
         color = if (enabled) fill else if (size == ButtonSize.Tall) fill.copy(alpha = 0.5f) else scheme.secondaryContainer,
         contentColor = if (enabled) ink else scheme.onSurfaceVariant,
-        border = if (outlined) BorderStroke(1.dp, scheme.secondaryContainer) else null,
+        border = if (outlined) BorderStroke(1.dp, color ?: scheme.secondaryContainer) else null,
     ) {
         Row(
             Modifier.heightIn(min = size.height).padding(horizontal = size.sidePadding),
@@ -312,6 +314,7 @@ fun AppButton(
                     ButtonSize.Tall -> tallButton
                     ButtonSize.Pill -> pillButton
                     ButtonSize.Guide -> titleLarge
+                    ButtonSize.Outline -> bodyMedium
                     ButtonSize.Step -> stepButton
                     else -> labelLarge
                 }

@@ -32,6 +32,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -52,6 +54,7 @@ import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.domain.model.Document
 import io.github.chayanforyou.scanner.domain.model.Folder
 import io.github.chayanforyou.scanner.feature.camera.ScanMode
+import io.github.chayanforyou.scanner.feature.guide.CameraGuide
 import io.github.chayanforyou.scanner.feature.guide.ImportFilesGuide
 import io.github.chayanforyou.scanner.feature.pdftools.PdfTool
 
@@ -80,6 +83,7 @@ fun DocumentsScreen(
     var tab by rememberSaveable { mutableStateOf(MainTab.Home) }
     var focusSearch by remember { mutableStateOf(false) }
     var importFilesTile by remember { mutableStateOf<Rect?>(null) }
+    var scanButtonPlace by remember { mutableStateOf<Rect?>(null) }
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -132,7 +136,9 @@ fun DocumentsScreen(
             ) else if (isMain) MainBar(tab) { tab = it }
         },
         floatingActionButton = {
-            if (!state.selecting && (!isMain || tab == MainTab.Home || tab == MainTab.Files)) ScanButton { onOpenCamera(ScanMode.Document) }
+            if (!state.selecting && (!isMain || tab == MainTab.Home || tab == MainTab.Files)) ScanButton(
+                Modifier.padding(end = 8.dp, bottom = 7.dp).onGloballyPositioned { scanButtonPlace = it.boundsInRoot() },
+            ) { onOpenCamera(ScanMode.Document) }
         },
     ) { padding ->
         when {
@@ -141,6 +147,7 @@ fun DocumentsScreen(
             tab == MainTab.Home -> HomeTab(
                 state, padding,
                 tools = tools.home,
+                onScan = { onOpenCamera(ScanMode.Document) },
                 onSearch = { focusSearch = true; tab = MainTab.Files },
                 onViewAll = { tab = MainTab.Files },
                 onOpen = openDocument,
@@ -164,6 +171,12 @@ fun DocumentsScreen(
         }
         endFinishedImport()
         onStopOrDispose { endFinishedImport() }
+    }
+    scanButtonPlace?.let { place ->
+        CameraGuide(
+            ready = isMain && tab == MainTab.Home && state.loaded && state.recent.isEmpty(), place,
+            drawButton = { ScanButton(onClick = it) }, onScan = { onOpenCamera(ScanMode.Document) },
+        )
     }
     importFilesTile?.let { ImportFilesGuide(ready = isMain && tab == MainTab.Files && !state.selecting, it, onImportFiles) }
     state.importing?.let { ProgressOverlay(it.done, it.total) }

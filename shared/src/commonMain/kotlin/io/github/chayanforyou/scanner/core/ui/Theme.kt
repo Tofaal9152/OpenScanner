@@ -38,6 +38,7 @@ object Palette {
     val Desk = Color(0xFFD9C3A3)
     val CardPaper = Color(0xFFDDEFEA)
     val Navy = Color(0xFF16203F)
+    val GuideTeal = Color(0xFF2CAEA0)
     val StarGold = Color(0xFFFFC65C)
     val WordBlue = Color(0xFF0088FF)
 
@@ -152,6 +153,7 @@ val Typography.tallButton: TextStyle get() = titleMedium.copy(fontWeight = FontW
 val Typography.wordText: TextStyle get() = TextStyle(color = Palette.Black, fontSize = 11.sp)
 val Typography.guideLetter: TextStyle get() = TextStyle(fontSize = 120.sp, lineHeight = 120.sp)
 val Typography.brandName: TextStyle get() = TextStyle(fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)
+val Typography.cameraHint: TextStyle get() = bodyLarge.copy(color = Palette.Ink, lineHeight = 24.sp, textAlign = TextAlign.End)
 val Typography.guideTitle: TextStyle get() = brandName.copy(fontSize = 28.sp, lineHeight = 33.sp, textAlign = TextAlign.Center)
 /** For the small page of a guide, whose density is the one it was drawn for. */
 val Typography.samplePage: TextStyle get() = TextStyle(color = Palette.Ink, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium)
