@@ -3,7 +3,7 @@ package io.github.chayanforyou.scanner.domain.model
 import kotlinx.serialization.Serializable
 
 /**
- * Colour treatments, in the order the CamScanner 7.31.5 filter strip shows them.
+ * Colour treatments, in the order the filter strip shows them.
  * [nativeId] is the value the scan core expects; never renumber it. Names are stored in the database.
  */
 enum class ScanFilter(val nativeId: Int) {

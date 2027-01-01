@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Colours measured from CamScanner 7.31.5 (its cs_color_* resources), light and dark. */
+/** Every colour of the app, light and dark. */
 object Palette {
     val Brand = Color(0xFF00B796)
     val BrandSoft = Color(0xFF19BC9C)

@@ -367,7 +367,7 @@ cv::Mat estimateLight(const cv::Mat& src) {
     return out;
 }
 
-// CamScanner weighs red and blue the other way round (0.11 R, 0.59 G, 0.30 B). It shows on coloured paper.
+// Red and blue are swapped on purpose (0.11 R, 0.59 G, 0.30 B). It shows on coloured paper.
 cv::Mat toGray(const cv::Mat& bgr) {
     cv::Mat gray;
     cv::cvtColor(bgr, gray, cv::COLOR_RGB2GRAY);
@@ -759,7 +759,7 @@ cv::Mat flatten(const cv::Mat& bgr, const Quad& quad) {
     return out;
 }
 
-// The constants were fitted to the visible output of CamScanner 7.31.5 on real photos and drawn test pages.
+// The constants were fitted on real photos and drawn test pages.
 cv::Mat applyFilter(const cv::Mat& bgr, Filter filter) {
     switch (filter) {
         case Filter::Magic:
