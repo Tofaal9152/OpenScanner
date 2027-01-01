@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -36,6 +37,8 @@ object Palette {
 
     val Desk = Color(0xFFD9C3A3)
     val CardPaper = Color(0xFFDDEFEA)
+    val Navy = Color(0xFF16203F)
+    val StarGold = Color(0xFFFFC65C)
     val WordBlue = Color(0xFF0088FF)
 
     val InkOrange = Color(0xFFFF9312)
@@ -148,6 +151,10 @@ val Typography.tallButton: TextStyle get() = titleMedium.copy(fontWeight = FontW
 /** Black on the white paper of a Word page, in either theme. */
 val Typography.wordText: TextStyle get() = TextStyle(color = Palette.Black, fontSize = 11.sp)
 val Typography.guideLetter: TextStyle get() = TextStyle(fontSize = 120.sp, lineHeight = 120.sp)
+val Typography.brandName: TextStyle get() = TextStyle(fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)
+val Typography.guideTitle: TextStyle get() = brandName.copy(fontSize = 28.sp, lineHeight = 33.sp, textAlign = TextAlign.Center)
+/** For the small page of a guide, whose density is the one it was drawn for. */
+val Typography.samplePage: TextStyle get() = TextStyle(color = Palette.Ink, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium)
 val Typography.stepHint: TextStyle get() = bodyMedium.copy(lineHeight = 22.sp)
 val Typography.stepButton: TextStyle get() = bodyLarge.copy(fontSize = 16.sp)
 val Typography.pillButton: TextStyle get() = bodyLarge.copy(fontSize = 18.sp)

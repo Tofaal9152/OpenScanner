@@ -3,7 +3,6 @@ package io.github.chayanforyou.scanner.data
 import io.github.chayanforyou.scanner.data.db.SettingDao
 import io.github.chayanforyou.scanner.data.db.SettingEntity
 import io.github.chayanforyou.scanner.domain.model.AppSettings
-import io.github.chayanforyou.scanner.domain.model.TextLanguage
 import io.github.chayanforyou.scanner.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +31,8 @@ class RoomSettingsRepository(private val dao: SettingDao) : SettingsRepository {
             "autoCapture" to next.autoCapture.toString(),
             "cameraGrid" to next.cameraGrid.toString(),
             "borderHabit" to next.borderHabit.name,
-            "textLanguages" to next.textLanguages.joinToString(" ") { it.name },
+            "textLanguages" to next.textLanguages.asNames(),
+            "seenGuides" to next.seenGuides.asNames(),
         ).map { (key, value) -> SettingEntity(key, value) }
         runBlocking { dao.put(rows) }
     }
@@ -50,12 +50,20 @@ class RoomSettingsRepository(private val dao: SettingDao) : SettingsRepository {
             autoCapture = saved["autoCapture"].asBoolean(base.autoCapture),
             cameraGrid = saved["cameraGrid"].asBoolean(base.cameraGrid),
             borderHabit = saved["borderHabit"].asEnum(base.borderHabit),
-            textLanguages = saved["textLanguages"].orEmpty().split(' ').let { names -> TextLanguage.entries.filter { it.name in names } }.toSet(),
+            textLanguages = saved["textLanguages"].asEnums(),
+            seenGuides = saved["seenGuides"].asEnums(),
         )
     }
 }
 
 private fun String?.asBoolean(default: Boolean): Boolean = this?.toBooleanStrictOrNull() ?: default
+
+private fun Set<Enum<*>>.asNames(): String = joinToString(" ") { it.name }
+
+private inline fun <reified T : Enum<T>> String?.asEnums(): Set<T> {
+    val names = orEmpty().split(' ')
+    return enumValues<T>().filter { it.name in names }.toSet()
+}
 
 private inline fun <reified T : Enum<T>> String?.asEnum(default: T): T =
     enumValues<T>().firstOrNull { it.name == this } ?: default

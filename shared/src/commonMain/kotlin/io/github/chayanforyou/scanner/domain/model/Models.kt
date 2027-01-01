@@ -101,6 +101,9 @@ data class ExportedFile(val path: String, val mimeType: String, val sizeBytes: L
 /** When the borders found in a photo are shown to be corrected. */
 enum class BorderHabit(val label: String) { Ask("Ask"), EachScan("After each scan"), Later("Later") }
 
+/** What is shown only until it was seen once. */
+enum class Guide { ImportFiles, EditText }
+
 data class AppSettings(
     val defaultFilter: ScanFilter = ScanFilter.Magic,
     val pageSize: PageSize = PageSize.A4,
@@ -113,4 +116,5 @@ data class AppSettings(
     val borderHabit: BorderHabit = BorderHabit.Ask,
     /** Empty when all languages are looked for. */
     val textLanguages: Set<TextLanguage> = emptySet(),
+    val seenGuides: Set<Guide> = emptySet(),
 )

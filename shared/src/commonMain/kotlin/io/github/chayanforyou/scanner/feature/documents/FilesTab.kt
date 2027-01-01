@@ -37,8 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +65,7 @@ internal fun FilesTab(
     send: (DocumentsEvent) -> Unit,
     onOpen: (Document) -> Unit,
     onOpenFolder: (String) -> Unit,
+    onFirstActionPlaced: (Rect) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
         Row(
@@ -72,9 +76,10 @@ internal fun FilesTab(
             SearchField(state.query, focusSearch, onSearchFocused) { send(DocumentsEvent.QueryChanged(it)) }
         }
         Row(Modifier.padding(horizontal = Space.l, vertical = Space.l), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            actions.forEach { action ->
+            actions.forEachIndexed { index, action ->
                 Column(
                     Modifier.weight(1f).height(82.dp)
+                        .then(if (index == 0) Modifier.onGloballyPositioned { onFirstActionPlaced(it.boundsInRoot()) } else Modifier)
                         .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.large)
                         .clickable(role = Role.Button, onClick = action.onClick).padding(top = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

@@ -4,6 +4,7 @@ import io.github.chayanforyou.scanner.core.common.APP_NAME
 import io.github.chayanforyou.scanner.domain.model.AppSettings
 import io.github.chayanforyou.scanner.domain.model.Document
 import io.github.chayanforyou.scanner.domain.model.Folder
+import io.github.chayanforyou.scanner.domain.model.Guide
 import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.model.Signature
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +47,8 @@ interface SettingsRepository {
     val settings: StateFlow<AppSettings>
     fun update(transform: (AppSettings) -> AppSettings)
 }
+
+fun SettingsRepository.markSeen(guide: Guide) = update { it.copy(seenGuides = it.seenGuides + guide) }
 
 interface SignatureRepository {
     suspend fun all(): List<Signature>

@@ -3,6 +3,7 @@ package io.github.chayanforyou.scanner.data
 import io.github.chayanforyou.scanner.data.db.open
 import io.github.chayanforyou.scanner.domain.model.BrushMark
 import io.github.chayanforyou.scanner.domain.model.DocumentSort
+import io.github.chayanforyou.scanner.domain.model.Guide
 import io.github.chayanforyou.scanner.domain.model.InkLine
 import io.github.chayanforyou.scanner.domain.model.MarkFrame
 import io.github.chayanforyou.scanner.domain.model.MarkPoint
@@ -16,6 +17,7 @@ import io.github.chayanforyou.scanner.domain.model.ScanFilter
 import io.github.chayanforyou.scanner.domain.model.TextArea
 import io.github.chayanforyou.scanner.domain.model.TextLine
 import io.github.chayanforyou.scanner.domain.model.TextMark
+import io.github.chayanforyou.scanner.domain.repository.markSeen
 import io.github.chayanforyou.scanner.domain.repository.AppClock
 import io.github.chayanforyou.scanner.domain.repository.IdGenerator
 import kotlin.test.AfterTest
@@ -148,6 +150,14 @@ class RepositoryTest {
         val reloaded = RoomSettingsRepository(db.settingDao()).settings.value
         assertEquals(ScanFilter.NoShadow, reloaded.defaultFilter)
         assertEquals(DocumentSort.NameAscending, reloaded.sort)
+    }
+
+    @Test
+    fun seenGuidesStaySeen() {
+        val settings = RoomSettingsRepository(db.settingDao())
+        settings.markSeen(Guide.ImportFiles)
+        settings.markSeen(Guide.EditText)
+        assertEquals(setOf(Guide.ImportFiles, Guide.EditText), RoomSettingsRepository(db.settingDao()).settings.value.seenGuides)
     }
 
     @Test

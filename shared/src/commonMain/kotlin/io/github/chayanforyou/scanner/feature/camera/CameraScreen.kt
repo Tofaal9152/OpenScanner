@@ -123,6 +123,7 @@ fun CameraScreen(
                                     state.tracker, state.settings.cameraGrid, outlined = state.scanMode == ScanMode.Document && !state.busy, photoArea,
                                 )
                                 if (state.scanMode == ScanMode.Book) BookGuide(state.spread, photoArea)
+                                if (state.scanMode == ScanMode.Document) AlignGuide(cameraReady = camera != null, photoArea)
                             }
                             cameraMissing -> EmptyState("No camera found", "You can still import photos from your library.") {
                                 AppButton("Import photos", { onImportImages(returnsFiles) })

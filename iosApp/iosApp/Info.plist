@@ -4,6 +4,11 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Your photos are shown so that you can choose which to import. They stay on this device.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>

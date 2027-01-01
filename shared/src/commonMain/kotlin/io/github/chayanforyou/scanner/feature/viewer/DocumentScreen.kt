@@ -64,6 +64,7 @@ import io.github.chayanforyou.scanner.core.ui.dashedBorder
 import io.github.chayanforyou.scanner.core.ui.dashes
 import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.usecase.WaitingPage
+import io.github.chayanforyou.scanner.feature.guide.EditTextGuide
 
 private enum class PageLayout(val columns: Int) { List(1), Grid(2) }
 
@@ -117,6 +118,7 @@ fun DocumentScreen(
         PageGrid(state.pages, state.waiting, layout, send, onOpenPage, onAddPages, Modifier.padding(padding))
     }
 
+    EditTextGuide(ready = state.pages.isNotEmpty() && state.waiting.isEmpty() && state.busy == null && dialog == null)
     state.busy?.let { BusyOverlay(it) }
     val dismiss = { dialog = null }
     when (dialog) {

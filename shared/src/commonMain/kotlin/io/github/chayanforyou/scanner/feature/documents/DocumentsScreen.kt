@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -51,6 +52,7 @@ import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.domain.model.Document
 import io.github.chayanforyou.scanner.domain.model.Folder
 import io.github.chayanforyou.scanner.feature.camera.ScanMode
+import io.github.chayanforyou.scanner.feature.guide.ImportFilesGuide
 import io.github.chayanforyou.scanner.feature.pdftools.PdfTool
 
 private enum class Sheet { NewFolder, NewFolderForSelection, RenameFolder, DeleteFolder, DeleteDocuments, RenameDocument, Tags, Move }
@@ -77,6 +79,7 @@ fun DocumentsScreen(
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var tab by rememberSaveable { mutableStateOf(MainTab.Home) }
     var focusSearch by remember { mutableStateOf(false) }
+    var importFilesTile by remember { mutableStateOf<Rect?>(null) }
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -147,7 +150,7 @@ fun DocumentsScreen(
             tab == MainTab.Files -> FilesTab(
                 state, padding,
                 actions = tools.files,
-                focusSearch, { focusSearch = false }, send, openDocument, onOpenFolder,
+                focusSearch, { focusSearch = false }, send, openDocument, onOpenFolder, { importFilesTile = it },
             )
             tab == MainTab.Tools -> ToolsTab(padding, tools.sections)
             else -> me(padding)
@@ -162,6 +165,7 @@ fun DocumentsScreen(
         endFinishedImport()
         onStopOrDispose { endFinishedImport() }
     }
+    importFilesTile?.let { ImportFilesGuide(ready = isMain && tab == MainTab.Files && !state.selecting, it, onImportFiles) }
     state.importing?.let { ProgressOverlay(it.done, it.total) }
     Dialogs(sheet, state, send) { sheet = it }
 }
