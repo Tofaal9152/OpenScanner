@@ -21,12 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.chayanforyou.rescanner.core.common.formatSize
 import io.github.chayanforyou.rescanner.core.ui.BusyOverlay
 import io.github.chayanforyou.rescanner.core.ui.PageSheet
 import io.github.chayanforyou.rescanner.core.ui.RsButton
@@ -34,34 +32,24 @@ import io.github.chayanforyou.rescanner.core.ui.RsIcons
 import io.github.chayanforyou.rescanner.core.ui.RsTopBar
 import io.github.chayanforyou.rescanner.core.ui.SegmentedChoice
 import io.github.chayanforyou.rescanner.core.ui.Space
-import io.github.chayanforyou.rescanner.core.ui.rememberFileSaver
-import io.github.chayanforyou.rescanner.core.ui.rememberFileSharer
+import io.github.chayanforyou.rescanner.core.ui.rememberFileDelivery
+import io.github.chayanforyou.rescanner.domain.model.Destination
 import io.github.chayanforyou.rescanner.domain.model.ExportFormat
 import io.github.chayanforyou.rescanner.domain.model.ExportQuality
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageSize
-import kotlinx.coroutines.launch
 
 @Composable
 fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val share = rememberFileSharer()
-    val save = rememberFileSaver { saved ->
-        if (saved != null) scope.launch { snackbar.showSnackbar(if (saved) "Saved" else "The file could not be saved there") }
-    }
+    val deliver = rememberFileDelivery(snackbar)
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is ExportEffect.Deliver -> {
-                    val paths = effect.files.map { it.path }
-                    val type = effect.files.first().mimeType
-                    if (effect.destination == Destination.Share) share(paths, type) else save(paths, type)
-                    scope.launch { snackbar.showSnackbar("Ready, ${formatSize(effect.files.sumOf { it.sizeBytes })}") }
-                }
+                is ExportEffect.Deliver -> deliver(effect.files, effect.destination)
                 is ExportEffect.Message -> snackbar.showSnackbar(effect.text)
             }
         }

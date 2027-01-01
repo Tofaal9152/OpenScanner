@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,6 +97,9 @@ import io.github.chayanforyou.rescanner.core.ui.zoomGestures
 import io.github.chayanforyou.rescanner.core.ui.zoomed
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
+import io.github.chayanforyou.rescanner.feature.camera.ScanMode
+import io.github.chayanforyou.rescanner.feature.text.LanguagePanel
+import io.github.chayanforyou.rescanner.feature.text.title
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -107,13 +111,14 @@ fun EnhanceScreen(
     viewModel: EnhanceViewModel,
     afterImport: Boolean,
     fromCamera: Boolean,
+    mode: ScanMode,
     onAdd: () -> Unit,
     onImportImages: () -> Unit,
     onRetake: (pageId: String) -> Unit,
     onCrop: (pageId: String) -> Unit,
     onExtractText: (pageId: String) -> Unit,
     onSign: (pageId: String) -> Unit,
-    onSaved: () -> Unit,
+    onSaved: (pageIds: List<String>) -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -124,17 +129,18 @@ fun EnhanceScreen(
     var controlsHeight by remember { mutableStateOf(47.dp) }
     val zoom = remember(state.item?.page?.id, state.item?.look?.filter, state.item?.page?.edits?.quarterTurns) { ZoomState() }
     LaunchedEffect(zoom.zoomed) { if (zoom.zoomed) send(EnhanceEvent.ZoomedIn) }
-    LaunchedEffect(Unit) { if (!afterImport) send(EnhanceEvent.Revealed) }
+    LaunchedEffect(Unit) { if (!afterImport || mode == ScanMode.Text) send(EnhanceEvent.Revealed) }
     var showingOriginal by remember { mutableStateOf(false) }
     var adjustingTone by remember { mutableStateOf(false) }
     var managingPages by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
+    var choosingLanguages by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                EnhanceEffect.Saved -> onSaved()
+                is EnhanceEffect.Saved -> onSaved(effect.pageIds)
                 is EnhanceEffect.ShowPage -> {
                     snapshotFlow { pager.pageCount }.first { it > effect.index }
                     pager.scrollToPage(effect.index)
@@ -149,9 +155,11 @@ fun EnhanceScreen(
     ReScannerTheme(dark = true) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column {
-                if (afterImport) {
+                if (mode == ScanMode.Text) {
+                    LanguageTopBar(state.languages.title, onBack) { choosingLanguages = true }
+                } else if (afterImport) {
                     RsTopBar(state.title, onBack, onRename = { renaming = true }, background = MaterialTheme.colorScheme.background) {
-                        if (fromCamera) TextButton(onAdd) { Text("Add", style = MaterialTheme.typography.bodyLarge) }
+                        if (fromCamera && mode == ScanMode.Document) TextButton(onAdd) { Text("Add", style = MaterialTheme.typography.bodyLarge) }
                     }
                 } else {
                     Spacer(Modifier.statusBarsPadding())
@@ -186,6 +194,7 @@ fun EnhanceScreen(
                                 pager, state.items.size.coerceAtLeast(1),
                                 showStepper = afterImport || state.items.size > 1,
                                 stepperOnly = adjustingTone,
+                                changesLook = mode != ScanMode.Text,
                                 onApplyToAll = { send(EnhanceEvent.ApplyToAll) },
                                 onShowOriginal = { showingOriginal = it },
                             )
@@ -194,13 +203,13 @@ fun EnhanceScreen(
                 }
                 ToolSheet {
                     val item = state.item
-                    FilterStrip(
-                        state, showIcons = fromCamera, Modifier.padding(top = if (afterImport) 10.dp else 22.dp, bottom = Space.l),
+                    if (!mode.readsText) FilterStrip(
+                        state, showIcons = fromCamera && mode == ScanMode.Document, Modifier.padding(top = if (afterImport) 10.dp else 22.dp, bottom = Space.l),
                         onChoose = { send(EnhanceEvent.FilterChosen(it)) },
                         onAdjust = { adjustingTone = !adjustingTone },
                     )
                     if (afterImport) {
-                        ImportTools(state, send, onImportImages, onRetake.takeIf { fromCamera }, onCrop, onExtractText, onSign, onManagePages = { managingPages = true })
+                        ImportTools(state, send, onImportImages, onRetake.takeIf { fromCamera }, onCrop, onExtractText, onSign, allTools = mode == ScanMode.Document, onManagePages = { managingPages = true })
                     } else {
                         SheetTitleBar("Filter", onBack, { send(EnhanceEvent.Save) }, acceptEnabled = item != null)
                     }
@@ -214,6 +223,9 @@ fun EnhanceScreen(
             if (managingPages) {
                 ManagePagesPanel(state, send, onClose = { managingPages = false })
             }
+            if (choosingLanguages) {
+                LanguagePanel(state.languages, "OK", { choosingLanguages = false; send(EnhanceEvent.LanguagesChosen(it)) }, { choosingLanguages = false })
+            }
             state.busyMessage?.let { BusyOverlay(it, delayMillis = 500) }
             state.importing?.let { ProgressOverlay(it.done, it.total) }
         }
@@ -224,6 +236,18 @@ fun EnhanceScreen(
                 { state.item?.let { send(EnhanceEvent.DeletePages(setOf(it.page.id))) } }, { confirmingDelete = false },
             )
         }
+    }
+}
+
+@Composable
+private fun LanguageTopBar(title: String, onBack: () -> Unit, onLanguages: () -> Unit) = Box {
+    RsTopBar("", onBack, background = MaterialTheme.colorScheme.background)
+    Row(
+        Modifier.align(Alignment.BottomCenter).height(56.dp).clickable(role = Role.Button, onClick = onLanguages),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        Icon(RsIcons.ChevronRight, null, Modifier.size(Space.m))
     }
 }
 
@@ -280,6 +304,7 @@ private fun PreviewControls(
     pageCount: Int,
     showStepper: Boolean,
     stepperOnly: Boolean,
+    changesLook: Boolean,
     onApplyToAll: () -> Unit,
     onShowOriginal: (Boolean) -> Unit,
 ) {
@@ -287,17 +312,17 @@ private fun PreviewControls(
     fun showPage(index: Int) = scope.launch { pager.animateScrollToPage(index) }
     Row(
         Modifier.fillMaxWidth().padding(start = Space.l, end = Space.l, bottom = Space.l).heightIn(min = 31.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp, if (stepperOnly) Alignment.CenterHorizontally else Alignment.End),
+        horizontalArrangement = Arrangement.spacedBy(14.dp, if (stepperOnly || !changesLook) Alignment.CenterHorizontally else Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (pageCount > 1 && !stepperOnly) {
+        if (pageCount > 1 && !stepperOnly && changesLook) {
             RsButton("Use on all", onApplyToAll, outlined = true, size = ButtonSize.Bar)
             Spacer(Modifier.weight(1f))
         }
         if (showStepper) {
             PageStepper(pager.currentPage, pageCount, { showPage(it) })
         }
-        if (!stepperOnly) CompareButton(onShowOriginal)
+        if (!stepperOnly && changesLook) CompareButton(onShowOriginal)
     }
 }
 
@@ -310,6 +335,7 @@ private fun ImportTools(
     onCrop: (pageId: String) -> Unit,
     onExtractText: (pageId: String) -> Unit,
     onSign: (pageId: String) -> Unit,
+    allTools: Boolean,
     onManagePages: () -> Unit,
 ) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -323,9 +349,9 @@ private fun ImportTools(
             state.item?.let { open(it.page.id) }
         }
     }
-    Row(Modifier.fillMaxWidth().height(67.dp).padding(start = Space.m, end = Space.l)) {
-        Row(Modifier.weight(1f).fadingSides(scroll).horizontalScroll(scroll)) {
-            val slot = Modifier.width(68.dp)
+    Row(Modifier.fillMaxWidth().height(if (allTools) 67.dp else 56.dp).padding(start = if (allTools) Space.m else Space.l, end = Space.l)) {
+        Row(Modifier.weight(1f).then(if (allTools) Modifier.fadingSides(scroll).horizontalScroll(scroll) else Modifier)) {
+            val slot = if (allTools) Modifier.width(68.dp) else Modifier.weight(1f)
             val hasPage = state.item != null
             if (onRetake == null) {
                 ToolButton(RsIcons.Images, "Import", onImportImages, slot)
@@ -334,6 +360,7 @@ private fun ImportTools(
             }
             ToolButton(RsIcons.RotateLeft, "Left", { send(EnhanceEvent.TurnShownPage(quarterTurns = -1)) }, slot, hasPage)
             ToolButton(RsIcons.Crop, "Crop", { waitingScreen = onCrop }, slot, hasPage)
+            if (!allTools) return@Row
             ToolButton(RsIcons.TextScan, "Extract Text", { waitingScreen = onExtractText }, slot, hasPage)
             ToolButton(RsIcons.Sign, "Sign", { waitingScreen = onSign }, slot, hasPage)
             ToolButton(RsIcons.ManagePages, "Manage Pages", onManagePages, slot, hasPage, maxLines = 2)

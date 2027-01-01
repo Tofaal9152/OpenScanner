@@ -90,10 +90,14 @@ fun CropScreen(viewModel: CropViewModel, afterImport: Boolean, onSaved: () -> Un
 }
 
 @Composable
-private fun RowScope.CropTools(state: CropState, send: (CropEvent) -> Unit) {
+private fun RowScope.CropTools(state: CropState, send: (CropEvent) -> Unit) =
+    CropTools({ send(CropEvent.Turned(it)) }, { send(CropEvent.Detect) }, { send(CropEvent.WholeImage) }, canDetect = !state.detecting)
+
+@Composable
+internal fun RowScope.CropTools(onTurn: (quarterTurns: Int) -> Unit, onAutoCrop: () -> Unit, onWhole: () -> Unit, canDetect: Boolean = true) {
     val slot = Modifier.weight(1f)
-    ToolButton(RsIcons.RotateLeft, "Left", { send(CropEvent.Turned(-1)) }, slot)
-    ToolButton(RsIcons.RotateRight, "Right", { send(CropEvent.Turned(1)) }, slot)
-    ToolButton(RsIcons.AutoCrop, "Auto Crop", { send(CropEvent.Detect) }, slot, enabled = !state.detecting)
-    ToolButton(RsIcons.Expand, "All", { send(CropEvent.WholeImage) }, slot)
+    ToolButton(RsIcons.RotateLeft, "Left", { onTurn(-1) }, slot)
+    ToolButton(RsIcons.RotateRight, "Right", { onTurn(1) }, slot)
+    ToolButton(RsIcons.AutoCrop, "Auto Crop", onAutoCrop, slot, enabled = canDetect)
+    ToolButton(RsIcons.Expand, "All", onWhole, slot)
 }

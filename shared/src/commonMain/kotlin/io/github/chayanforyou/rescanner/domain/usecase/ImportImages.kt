@@ -21,7 +21,10 @@ import kotlinx.coroutines.CancellationException
 data class WaitingPage(val id: String, val source: String)
 
 /** What a photo shows, and so how it is cut. */
-enum class PhotoContent { Page, OpenBook, FinishedSheet }
+enum class PhotoContent { Page, OpenBook, AsItIs }
+
+/** What the user or the task already settled; the rest is found or comes from the settings. */
+data class PhotoCut(val quad: Quad? = null, val filter: ScanFilter? = null)
 
 data class ImportResult(val documentId: String?, val pageIds: List<String>, val failed: Int, val total: Int)
 
@@ -40,12 +43,14 @@ class ImportImages(
         intoDocument: String? = null,
         folderId: String? = null,
         content: PhotoContent = PhotoContent.Page,
+        cut: PhotoCut = PhotoCut(),
+        title: String? = null,
         onWaiting: (List<WaitingPage>) -> Unit = {},
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): ImportResult {
         val workingCopies = sources.map { images.previewPath("import_${ids.newId()}.pdf") }
         try {
-            return importPages(sources.zip(workingCopies).flatMap { (source, copy) -> pagesOf(source, copy) }, intoDocument, folderId, content, onWaiting, onProgress)
+            return importPages(sources.zip(workingCopies).flatMap { (source, copy) -> pagesOf(source, copy) }, intoDocument, folderId, content, cut, title, onWaiting, onProgress)
         } finally {
             workingCopies.forEach(images::delete)
         }
@@ -64,6 +69,8 @@ class ImportImages(
         intoDocument: String?,
         folderId: String?,
         content: PhotoContent,
+        cut: PhotoCut,
+        title: String?,
         onWaiting: (List<WaitingPage>) -> Unit,
         onProgress: (done: Int, total: Int) -> Unit,
     ): ImportResult {
@@ -78,9 +85,9 @@ class ImportImages(
             val staged = images.previewPath("import_$pageId.jpg")
             try {
                 importer.import(source.uri, staged)
-                val cuts = if (source.isPhoto && content != PhotoContent.FinishedSheet) cutPhoto(staged, content) else listOf(PageEdits(filter = ScanFilter.Original))
+                val cuts = if (source.isPhoto && content != PhotoContent.AsItIs) cutPhoto(staged, content, cut) else listOf(PageEdits(filter = ScanFilter.Original))
                 val target = documentId
-                    ?: documents.createDocument(clock.newDocumentTitle(), folderId).also { documentId = it }
+                    ?: documents.createDocument(title ?: clock.newDocumentTitle(), folderId).also { documentId = it }
                 cuts.forEachIndexed { part, edits ->
                     val id = if (part == 0) pageId else ids.newId()
                     documents.appendPage(newPage(id, target, staged, edits))
@@ -104,10 +111,10 @@ class ImportImages(
         return ImportResult(documentId, imported, failed, sources.size)
     }
 
-    private suspend fun cutPhoto(path: String, content: PhotoContent): List<PageEdits> {
+    private suspend fun cutPhoto(path: String, content: PhotoContent, cut: PhotoCut): List<PageEdits> {
         val prefs = settings.settings.value
-        val quad = if (prefs.autoCrop) engine.detectPage(path).quad else Quad.Full
-        val whole = PageEdits(quad = quad, filter = prefs.defaultFilter)
+        val quad = cut.quad ?: if (prefs.autoCrop) engine.detectPage(path).quad else Quad.Full
+        val whole = PageEdits(quad = quad, filter = cut.filter ?: prefs.defaultFilter)
         return if (content == PhotoContent.OpenBook) whole.bookPages(readJpegInfo(images.read(path)).run { width.toFloat() / height }) else listOf(whole)
     }
 

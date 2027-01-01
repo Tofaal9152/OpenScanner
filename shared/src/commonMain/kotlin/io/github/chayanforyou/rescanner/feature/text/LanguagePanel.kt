@@ -31,10 +31,12 @@ import io.github.chayanforyou.rescanner.core.ui.SelectionBox
 import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.domain.model.TextLanguage
 
-internal const val AUTO_DETECT = "Auto Detect"
+private const val AUTO_DETECT = "Auto Detect"
+
+internal val Set<TextLanguage>.title get() = "Language:" + if (isEmpty()) AUTO_DETECT else joinToString(", ") { it.label }
 
 @Composable
-internal fun LanguagePanel(languages: Set<TextLanguage>, onChoose: (Set<TextLanguage>) -> Unit, onClose: () -> Unit) {
+internal fun LanguagePanel(languages: Set<TextLanguage>, action: String, onChoose: (Set<TextLanguage>) -> Unit, onClose: () -> Unit) {
     var chosen by remember { mutableStateOf(languages) }
     BackAction(onBack = onClose)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -51,7 +53,7 @@ internal fun LanguagePanel(languages: Set<TextLanguage>, onChoose: (Set<TextLang
                 }
             }
             Box(Modifier.navigationBarsPadding().padding(Space.l)) {
-                RsButton("Re-extract", { onChoose(chosen) }, Modifier.fillMaxWidth(), size = ButtonSize.Tall)
+                RsButton(action, { onChoose(chosen) }, Modifier.fillMaxWidth(), size = ButtonSize.Tall)
             }
         }
     }

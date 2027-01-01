@@ -3,21 +3,22 @@ package io.github.chayanforyou.rescanner.feature.text
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
 import io.github.chayanforyou.rescanner.core.common.attempt
+import io.github.chayanforyou.rescanner.domain.model.Destination
+import io.github.chayanforyou.rescanner.domain.model.ExportedFile
 import io.github.chayanforyou.rescanner.domain.model.Page
+import io.github.chayanforyou.rescanner.domain.model.PageSize
 import io.github.chayanforyou.rescanner.domain.model.PageText
 import io.github.chayanforyou.rescanner.domain.model.TextLanguage
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
-import io.github.chayanforyou.rescanner.domain.repository.ImageStore
 import io.github.chayanforyou.rescanner.domain.repository.SettingsRepository
+import io.github.chayanforyou.rescanner.domain.usecase.ExportText
 import io.github.chayanforyou.rescanner.domain.usecase.ReadPageText
-import io.github.chayanforyou.rescanner.domain.usecase.safeFileName
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import io.github.chayanforyou.rescanner.domain.usecase.TextFormat
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 data class TextState(
+    val title: String = "",
     val pages: List<Page> = emptyList(),
     val index: Int = 0,
     val texts: Map<String, PageText> = emptyMap(),
@@ -28,13 +29,15 @@ data class TextState(
     /** Counts readings, so that the text field knows when to start over. */
     val readings: Int = 0,
     val edited: Boolean = false,
+    /** What Word lays the text out on. */
+    val paper: PageSize = PageSize.A4,
 ) {
     val page: Page? get() = pages.getOrNull(index)
     val text: PageText? get() = page?.let { texts[it.id] }
 }
 
 sealed interface TextEvent {
-    data class Loaded(val pages: List<Page>, val languages: Set<TextLanguage>) : TextEvent
+    data class Loaded(val title: String, val pages: List<Page>, val languages: Set<TextLanguage>, val paper: PageSize) : TextEvent
     data class PageShown(val index: Int) : TextEvent
     data class LanguagesChosen(val languages: Set<TextLanguage>) : TextEvent
     data object ReadingStarted : TextEvent
@@ -42,20 +45,23 @@ sealed interface TextEvent {
     data class PageRead(val pageId: String, val text: PageText) : TextEvent
     data object ReadingEnded : TextEvent
     data object ReadingStopped : TextEvent
-    data class TextChanged(val text: String) : TextEvent
-    data object ShareAsFile : TextEvent
+    data class TextChanged(val pageId: String, val text: String) : TextEvent
+    /** A Word file holds all pages, a text file the one that is shown. */
+    data class Export(val format: TextFormat, val destination: Destination) : TextEvent
     data object Save : TextEvent
+    data object Saved : TextEvent
 }
 
 sealed interface TextEffect {
     data object Closed : TextEffect
-    data class ShareFile(val path: String) : TextEffect
+    data class Deliver(val file: ExportedFile, val destination: Destination) : TextEffect
     data class Message(val text: String) : TextEffect
 }
 
 internal fun reduceText(state: TextState, event: TextEvent): TextState = when (event) {
     is TextEvent.Loaded -> state.copy(
-        pages = event.pages, languages = event.languages, texts = event.pages.mapNotNull { page -> page.text?.let { page.id to it } }.toMap(),
+        title = event.title, pages = event.pages, languages = event.languages, paper = event.paper,
+        texts = event.pages.mapNotNull { page -> page.text?.let { page.id to it } }.toMap(),
     )
     is TextEvent.PageShown -> state.copy(index = event.index.coerceIn(0, state.pages.lastIndex.coerceAtLeast(0)))
     is TextEvent.LanguagesChosen -> state.copy(languages = event.languages)
@@ -65,28 +71,31 @@ internal fun reduceText(state: TextState, event: TextEvent): TextState = when (e
     is TextEvent.PageRead -> state.copy(texts = state.texts + (event.pageId to event.text), readings = state.readings + 1)
     TextEvent.ReadingEnded, TextEvent.ReadingStopped -> state.copy(progress = null)
     is TextEvent.TextChanged -> {
-        val page = state.page
-        val text = state.text
-        if (page == null || event.text == text?.text.orEmpty()) state
-        else state.copy(texts = state.texts + (page.id to (text ?: PageText("")).edited(event.text)), edited = true)
+        val text = state.texts[event.pageId]
+        if (event.text == text?.text.orEmpty()) state
+        else state.copy(texts = state.texts + (event.pageId to (text ?: PageText("")).edited(event.text)), edited = true)
     }
-    TextEvent.ShareAsFile, TextEvent.Save -> state
+    TextEvent.Saved -> state.copy(edited = false)
+    is TextEvent.Export, TextEvent.Save -> state
 }
 
 class TextViewModel(
     private val documentId: String,
+    /** All pages when empty. */
     private val pageIds: List<String>,
     private val documents: DocumentRepository,
     private val readPageText: ReadPageText,
     private val settings: SettingsRepository,
-    private val images: ImageStore,
+    private val exportText: ExportText,
 ) : MviViewModel<TextState, TextEvent, TextEffect>(TextState(), ::reduceText) {
     private var reading: Job? = null
 
     init {
         viewModelScope.launch {
-            val stored = documents.pages(documentId).associateBy { it.id }
-            send(TextEvent.Loaded(pageIds.mapNotNull(stored::get), settings.settings.value.textLanguages))
+            val stored = documents.pages(documentId)
+            val pages = if (pageIds.isEmpty()) stored else pageIds.mapNotNull { id -> stored.firstOrNull { it.id == id } }
+            val (languages, paper) = settings.settings.value.run { textLanguages to pageSize }
+            send(TextEvent.Loaded(documents.document(documentId)?.title.orEmpty(), pages, languages, paper))
             read(current.pages.filter { it.text == null })
         }
     }
@@ -101,7 +110,7 @@ class TextViewModel(
                 reading?.cancel()
                 if (current.texts.isEmpty()) emit(TextEffect.Closed)
             }
-            TextEvent.ShareAsFile -> shareAsFile()
+            is TextEvent.Export -> export(event.format, event.destination)
             TextEvent.Save -> save()
             else -> Unit
         }
@@ -123,14 +132,13 @@ class TextViewModel(
         }
     }
 
-    private fun shareAsFile() {
-        val text = current.text?.text ?: return
+    private fun export(format: TextFormat, destination: Destination) {
         viewModelScope.launch {
             attempt({
-                val title = documents.document(documentId)?.title ?: "Text"
-                val path = images.exportPath("${safeFileName(title)}.txt")
-                withContext(Dispatchers.IO) { images.write(path, text.encodeToByteArray()) }
-                emit(TextEffect.ShareFile(path))
+                store()
+                val pages = if (format == TextFormat.Word) current.pages else listOfNotNull(current.page)
+                val file = exportText(current.title, pages.map { it to (current.texts[it.id] ?: PageText("")) }, format)
+                emit(TextEffect.Deliver(file, destination))
             }) { emit(TextEffect.Message("The file could not be written. Check free storage and try again.")) }
         }
     }
@@ -138,11 +146,16 @@ class TextViewModel(
     private fun save() {
         viewModelScope.launch {
             attempt({
-                current.texts.forEach { (id, text) ->
-                    documents.page(id)?.takeIf { it.text != text }?.let { documents.updatePage(it.copy(text = text)) }
-                }
+                store()
                 emit(TextEffect.Closed)
             }) { emit(TextEffect.Message("The text could not be saved. Check free storage and try again.")) }
         }
+    }
+
+    private suspend fun store() {
+        current.texts.forEach { (id, text) ->
+            documents.page(id)?.takeIf { it.text != text }?.let { documents.updatePage(it.copy(text = text)) }
+        }
+        send(TextEvent.Saved)
     }
 }

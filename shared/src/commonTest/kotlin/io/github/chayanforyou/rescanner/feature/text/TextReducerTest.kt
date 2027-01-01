@@ -2,6 +2,7 @@ package io.github.chayanforyou.rescanner.feature.text
 
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
+import io.github.chayanforyou.rescanner.domain.model.PageSize
 import io.github.chayanforyou.rescanner.domain.model.PageText
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,7 +14,7 @@ class TextReducerTest {
     private fun page(id: String, text: String? = null) =
         Page(id, "document", 0, "", "", "", 1, 1, PageEdits(), text = text?.let { PageText(it) })
 
-    private val loaded = reduceText(TextState(), TextEvent.Loaded(listOf(page("a", "stored"), page("b")), emptySet()))
+    private val loaded = reduceText(TextState(), TextEvent.Loaded("Title", listOf(page("a", "stored"), page("b")), emptySet(), PageSize.A4))
 
     @Test
     fun storedTextIsShownAtOnce() {
@@ -23,14 +24,15 @@ class TextReducerTest {
 
     @Test
     fun onlyARealChangeCountsAsEdited() {
-        assertFalse(reduceText(loaded, TextEvent.TextChanged("stored")).edited)
-        val changed = reduceText(loaded, TextEvent.TextChanged("changed"))
+        assertFalse(reduceText(loaded, TextEvent.TextChanged("a", "stored")).edited)
+        val changed = reduceText(loaded, TextEvent.TextChanged("a", "changed"))
         assertTrue(changed.edited)
         assertEquals("changed", changed.text?.text)
+        assertFalse(reduceText(changed, TextEvent.Saved).edited)
     }
 
     @Test
-    fun anUnreadPageIsNotEditedByItsEmptyField() = assertEquals(loaded.copy(index = 1), reduceText(loaded.copy(index = 1), TextEvent.TextChanged("")))
+    fun anUnreadPageIsNotEditedByItsEmptyField() = assertEquals(loaded.copy(index = 1), reduceText(loaded.copy(index = 1), TextEvent.TextChanged("b", "")))
 
     @Test
     fun aStoppedReadingStaysStopped() {

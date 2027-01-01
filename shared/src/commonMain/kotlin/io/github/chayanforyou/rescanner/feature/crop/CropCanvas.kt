@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
@@ -51,7 +52,7 @@ private const val MAGNIFICATION = 2.5f
 
 /** The original photo with a draggable page outline. Works in displayed (turned) space and reports original space. */
 @Composable
-fun CropCanvas(imagePath: String, quad: Quad, turns: Int, onQuadChange: (Quad) -> Unit, modifier: Modifier = Modifier) {
+fun CropCanvas(imagePath: String, quad: Quad, turns: Int, onQuadChange: (Quad) -> Unit, modifier: Modifier = Modifier, margin: Dp = 20.dp, shade: Float = 0.55f) {
     val context = LocalPlatformContext.current
     val painter = rememberAsyncImagePainter(
         remember(imagePath, context) { ImageRequest.Builder(context).data(imagePath).size(PREVIEW_PX).build() },
@@ -63,11 +64,10 @@ fun CropCanvas(imagePath: String, quad: Quad, turns: Int, onQuadChange: (Quad) -
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
         val bounds = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        val margin = with(density) { 20.dp.toPx() }
         val reach = with(density) { 36.dp.toPx() }
         val raw = painter.intrinsicSize
         if (!raw.isSpecified || raw.width <= 0f || raw.height <= 0f) return@BoxWithConstraints
-        val image = remember(raw, turns, bounds) { fitted(raw, turns, bounds, margin) }
+        val image = remember(raw, turns, bounds) { fitted(raw, turns, bounds, with(density) { margin.toPx() }) }
 
         Canvas(
             Modifier.matchParentSize()
@@ -104,7 +104,7 @@ fun CropCanvas(imagePath: String, quad: Quad, turns: Int, onQuadChange: (Quad) -
             val outside = Path().apply {
                 op(Path().apply { addRect(image) }, outline, PathOperation.Difference)
             }
-            drawPath(outside, Palette.Black.copy(alpha = 0.55f))
+            drawPath(outside, Palette.Black.copy(alpha = shade))
             drawOutline(outline, 1f)
             corners.forEachIndexed { i, c ->
                 val mid = (c + corners[(i + 1) % 4]) / 2f

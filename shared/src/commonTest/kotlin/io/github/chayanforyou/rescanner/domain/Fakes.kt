@@ -34,7 +34,7 @@ internal class CountingIds : IdGenerator {
 
 internal object FakeClock : AppClock {
     override fun now() = 0L
-    override fun newDocumentTitle() = "New"
+    override fun newDocumentTitle(name: String) = "New"
 }
 
 internal class FakeDocuments : DocumentRepository {

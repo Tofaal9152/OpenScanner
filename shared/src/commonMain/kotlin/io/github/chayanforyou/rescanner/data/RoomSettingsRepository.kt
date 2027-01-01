@@ -31,6 +31,7 @@ class RoomSettingsRepository(private val dao: SettingDao) : SettingsRepository {
             "sort" to next.sort.name,
             "autoCapture" to next.autoCapture.toString(),
             "cameraGrid" to next.cameraGrid.toString(),
+            "borderHabit" to next.borderHabit.name,
             "textLanguages" to next.textLanguages.joinToString(" ") { it.name },
         ).map { (key, value) -> SettingEntity(key, value) }
         runBlocking { dao.put(rows) }
@@ -48,6 +49,7 @@ class RoomSettingsRepository(private val dao: SettingDao) : SettingsRepository {
             sort = saved["sort"].asEnum(base.sort),
             autoCapture = saved["autoCapture"].asBoolean(base.autoCapture),
             cameraGrid = saved["cameraGrid"].asBoolean(base.cameraGrid),
+            borderHabit = saved["borderHabit"].asEnum(base.borderHabit),
             textLanguages = saved["textLanguages"].orEmpty().split(' ').let { names -> TextLanguage.entries.filter { it.name in names } }.toSet(),
         )
     }

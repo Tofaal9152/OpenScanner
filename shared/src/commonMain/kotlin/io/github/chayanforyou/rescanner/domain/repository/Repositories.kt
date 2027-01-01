@@ -92,5 +92,5 @@ interface AppClock {
     fun now(): Long
 
     /** Names the app and the local time; safe for use in file names. */
-    fun newDocumentTitle(): String
+    fun newDocumentTitle(name: String = "ReScanner"): String
 }

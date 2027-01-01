@@ -1,8 +1,10 @@
 package io.github.chayanforyou.rescanner.feature.camera
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +41,8 @@ import io.github.chayanforyou.rescanner.core.ui.ReScannerTheme
 import io.github.chayanforyou.rescanner.core.ui.RsButton
 import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
+import io.github.chayanforyou.rescanner.domain.model.BorderHabit
+import io.github.chayanforyou.rescanner.feature.crop.CropCanvas
 import kotlinx.coroutines.launch
 
 private const val PHOTO_RATIO = 3f / 4f
@@ -50,14 +54,13 @@ internal enum class CameraMenu { Flash, Filter, Settings }
 @Composable
 fun CameraScreen(
     viewModel: CameraViewModel,
-    onImportImages: (forText: Boolean) -> Unit,
-    onImportFiles: (forText: Boolean) -> Unit,
-    onReviewPages: (documentId: String, pageIds: List<String>) -> Unit,
-    onExtractText: (documentId: String, pageIds: List<String>) -> Unit,
+    onImportImages: (returnsFiles: Boolean) -> Unit,
+    onImportFiles: (returnsFiles: Boolean) -> Unit,
+    onReviewPages: (CameraEffect.ReviewPages) -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val forText = state.scanMode == ScanMode.Text
+    val returnsFiles = state.scanMode != ScanMode.Document
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
     val announceUnavailable = rememberUnavailableNotice(snackbar)
@@ -65,12 +68,14 @@ fun CameraScreen(
     var camera by remember { mutableStateOf<PhotoCamera?>(null) }
     var cameraMissing by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<CameraMenu?>(null) }
+    var choosingHabit by remember { mutableStateOf(false) }
     var afterDiscard by remember { mutableStateOf<(() -> Unit)?>(null) }
     val currentCamera by rememberUpdatedState(camera)
     val leave = { if (state.photos.isEmpty()) onBack() else afterDiscard = onBack }
 
-    CaptureWindow()
-    BackAction { if (menu != null) menu = null else if (!state.busy) leave() }
+    val sheet = state.sheet.takeIf { state.showsSheet }
+    if (sheet == null) CaptureWindow()
+    BackAction { if (menu != null) menu = null else if (state.retakenSide != null && !state.busy) send(CameraEvent.RetakeCancelled) else if (state.border != null && state.importing == null) viewModel.retake() else if (!state.busy) leave() }
     LaunchedEffect(Unit) { if (!access.granted) access.request() }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -85,23 +90,24 @@ fun CameraScreen(
                         },
                     )
                 }
-                is CameraEffect.ReviewPages ->
-                    if (viewModel.state.value.scanMode == ScanMode.Text) onExtractText(effect.documentId, effect.pageIds) else onReviewPages(effect.documentId, effect.pageIds)
+                is CameraEffect.ReviewPages -> onReviewPages(effect)
                 is CameraEffect.Message -> launch { snackbar.showSnackbar(effect.text) }
             }
         }
     }
 
     ReScannerTheme(dark = true) {
-        Surface(Modifier.fillMaxSize(), color = Palette.Black, contentColor = Palette.White) {
+        if (sheet != null) CardSheetScreen(sheet, state.card, send) { if (!state.capturing && state.importing == null) leave() }
+        else Surface(Modifier.fillMaxSize(), color = Palette.Black, contentColor = Palette.White) {
             BoxWithConstraints(Modifier.navigationBarsPadding()) {
                 val topHeight = lastStatusBarHeight() + TopBarHeight
                 val room = maxHeight - topHeight
                 val photoHeight = min(maxWidth / PHOTO_RATIO, room - ShutterPanelMinHeight)
                 val panelHeight = room - photoHeight
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    CameraTopBar(
-                        state.flash, menu,
+                    val border = state.border
+                    if (border != null) Spacer(Modifier.height(topHeight)) else CameraTopBar(
+                        state.flash, menu, hasFilter = state.scanMode == ScanMode.Document, hasResolution = state.scanMode != ScanMode.Text,
                         onToggleMenu = { menu = if (menu == it) null else it },
                         onResolution = { announceUnavailable("Choosing the resolution") },
                         onClose = leave,
@@ -113,11 +119,13 @@ fun CameraScreen(
                                 val photoArea = Modifier.size(photoHeight * PHOTO_RATIO, photoHeight)
                                 CameraPreview(state.flash, viewModel::checkFrame, { camera = it; cameraMissing = it == null }, photoArea)
                                 if (state.scanMode == ScanMode.IdCards) state.cardSide?.let { CardGuide(state.card, it, PHOTO_RATIO, photoArea) }
-                                else ViewfinderOverlay(state.tracker, state.settings.cameraGrid, state.capturing, photoArea)
-                                if (state.scanMode == ScanMode.Book && !state.capturing) BookGuide(photoArea)
+                                else ViewfinderOverlay(
+                                    state.tracker, state.settings.cameraGrid, outlined = state.scanMode == ScanMode.Document && !state.capturing, photoArea,
+                                )
+                                if (state.scanMode == ScanMode.Book) BookGuide(state.spread, photoArea)
                             }
                             cameraMissing -> EmptyState("No camera found", "You can still import photos from your library.") {
-                                RsButton("Import photos", { onImportImages(forText) })
+                                RsButton("Import photos", { onImportImages(returnsFiles) })
                             }
                             access.refused -> EmptyState(
                                 "Camera access is off",
@@ -128,29 +136,39 @@ fun CameraScreen(
                             CardChoice(
                                 state.card, { send(CameraEvent.CardSelected(it)) }, { send(CameraEvent.CardStarted) }, Modifier.fillMaxSize(),
                             )
-                        } else if (state.choosing) {
-                            CaptureModeSwitch(
-                                state.mode, { send(CameraEvent.ModeSelected(it)) },
-                                Modifier.align(Alignment.BottomCenter).padding(bottom = Space.m),
-                            )
+                        } else if (state.choosing && state.scanMode != ScanMode.Erase) {
+                            val place = Modifier.align(Alignment.BottomCenter).padding(bottom = Space.m)
+                            if (state.scanMode == ScanMode.Book) CaptureSwitch(BookSpread.entries, state.spread, { it.label }, { send(CameraEvent.SpreadSelected(it)) }, place)
+                            else CaptureSwitch(CaptureMode.entries, state.mode, { it.label }, { send(CameraEvent.ModeSelected(it)) }, place)
                         }
-                        if (state.photos.isNotEmpty() && state.mode == CaptureMode.Batch && !state.copyingCard) {
+                        if (state.photos.isNotEmpty() && state.collects && state.scanMode != ScanMode.Book) {
                             BatchThumbnail(
                                 state.photos, enabled = !state.busy, { send(CameraEvent.BatchFinished) },
                                 Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = Space.s),
                             )
                         }
                         CameraMenus(menu, state, send) { menu = null }
+                        if (border != null) {
+                            CropCanvas(
+                                border.path, border.quad, turns = 0, { send(CameraEvent.BorderMoved(it)) },
+                                Modifier.fillMaxSize().background(Palette.Black), margin = 0.dp, shade = 0.2f,
+                            )
+                        }
                     }
-                    ShutterPanel(
+                    if (border != null) BorderPanel(
+                        border.autoCrop, { send(CameraEvent.AutoCropSwitched(it)) }, viewModel::retake,
+                        onContinue = { if (state.settings.borderHabit == BorderHabit.Ask) choosingHabit = true else send(CameraEvent.BorderAccepted) },
+                        Modifier.height(panelHeight),
+                    )
+                    else ShutterPanel(
                         state,
                         shutterEnabled = camera != null && !state.busy,
                         actions = ShutterActions(
                             onShutter = viewModel::pressShutter,
-                            onDiscardBatch = { if (state.photos.isEmpty()) viewModel.discardBatch() else afterDiscard = viewModel::discardBatch },
+                            onDiscardBatch = { if (state.retakenSide != null) send(CameraEvent.RetakeCancelled) else if (state.photos.isEmpty()) viewModel.discardBatch() else afterDiscard = viewModel::discardBatch },
                             onFinishBatch = { send(CameraEvent.BatchFinished) },
-                            onImportImages = { onImportImages(forText) },
-                            onImportFiles = { onImportFiles(forText) },
+                            onImportImages = { onImportImages(returnsFiles) },
+                            onImportFiles = { onImportFiles(returnsFiles) },
                             onMode = { send(CameraEvent.ScanModeSelected(it)) },
                             onUnavailable = announceUnavailable,
                         ),
@@ -159,6 +177,16 @@ fun CameraScreen(
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = panelHeight))
             }
+        }
+        if (choosingHabit) {
+            BorderHabitDialog(
+                {
+                    choosingHabit = false
+                    send(CameraEvent.SettingsChanged(state.settings.copy(borderHabit = it)))
+                    send(CameraEvent.BorderAccepted)
+                },
+                { choosingHabit = false },
+            )
         }
         state.importing?.let { ProgressOverlay(it.done, it.total) }
         afterDiscard?.let { ConfirmDialog("Discard your scans?", body = null, "Discard", it, onDismiss = { afterDiscard = null }) }

@@ -19,7 +19,7 @@ class MakeCollage(
         try {
             sheets.forEach { (path, placed) -> painter.paintSheet(path, placed) }
             val folderId = documents.document(documentId)?.folderId
-            val stored = importImages(sheets.map { "file://${it.first}" }, folderId = folderId, content = PhotoContent.FinishedSheet)
+            val stored = importImages(sheets.map { "file://${it.first}" }, folderId = folderId, content = PhotoContent.AsItIs)
             if (stored.failed == 0) return stored.documentId
             stored.documentId?.let { documents.delete(setOf(it)) }
             return null

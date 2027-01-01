@@ -33,8 +33,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -80,8 +82,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
@@ -90,6 +95,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -252,7 +258,7 @@ fun RsIconButton(
 }
 
 enum class ButtonSize(internal val height: Dp, internal val sidePadding: Dp) {
-    Tall(48.dp, Space.s), Large(44.dp, Space.xl), Bar(31.dp, Space.m), Compact(31.6.dp, 6.5.dp)
+    Tall(48.dp, Space.s), Pill(40.dp, Space.xl), Step(39.dp, Space.m), Large(44.dp, Space.xl), Bar(31.dp, Space.m), Compact(31.6.dp, 6.5.dp)
 }
 
 /** [accent] marks the one action a screen is about; everything else stays quiet. */
@@ -267,9 +273,10 @@ fun RsButton(
     quiet: Boolean = false,
     enabled: Boolean = true,
     size: ButtonSize = ButtonSize.Large,
+    color: Color? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val fill = when {
+    val fill = color ?: when {
         outlined -> Color.Transparent
         quiet -> scheme.secondaryContainer
         accent -> scheme.tertiary
@@ -284,7 +291,7 @@ fun RsButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shape = if (size == ButtonSize.Pill) CircleShape else MaterialTheme.shapes.medium,
         color = if (enabled) fill else if (size == ButtonSize.Tall) fill.copy(alpha = 0.5f) else scheme.secondaryContainer,
         contentColor = if (enabled) ink else scheme.onSurfaceVariant,
         border = if (outlined) BorderStroke(1.dp, scheme.secondaryContainer) else null,
@@ -299,6 +306,8 @@ fun RsButton(
                 when (size) {
                     ButtonSize.Compact -> importButton
                     ButtonSize.Tall -> tallButton
+                    ButtonSize.Pill -> pillButton
+                    ButtonSize.Step -> stepButton
                     else -> labelLarge
                 }
             }, maxLines = 1)
@@ -326,6 +335,32 @@ fun AcceptButton(description: String, onClick: () -> Unit, modifier: Modifier = 
         onClick, modifier.size(56.dp, 32.dp), enabled,
         shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.5f),
     ) { Icon(RsIcons.Check, description, Modifier.padding(Space.xs)) }
+}
+
+/** One of several choices. The row around it handles the touch. */
+@Composable
+fun RsRadio(on: Boolean) {
+    val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    Box(Modifier.size(20.dp).border(2.dp, color, CircleShape), contentAlignment = Alignment.Center) {
+        if (on) Box(Modifier.size(11.dp).background(color, CircleShape))
+    }
+}
+
+private const val CROP_ICON = "crop"
+
+/** The sign {crop} in [text] becomes the icon of that tool. */
+@Composable
+fun CropToolText(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyMedium) {
+    val (before, after) = text.split("{$CROP_ICON}")
+    Text(
+        buildAnnotatedString {
+            append(before)
+            appendInlineContent(CROP_ICON, "crop")
+            append(after)
+        },
+        modifier, style = style,
+        inlineContent = mapOf(CROP_ICON to InlineTextContent(Placeholder(26.sp, 20.sp, PlaceholderVerticalAlign.TextCenter)) { Icon(RsIcons.Crop, null, Modifier.padding(horizontal = 3.dp)) }),
+    )
 }
 
 /** Shows a setting's state. The row around it handles the touch. */
@@ -489,23 +524,30 @@ fun BusyOverlay(message: String, delayMillis: Long = 0, blocksBack: Boolean = fa
 }
 
 @Composable
-fun ConfirmDialog(title: String, body: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun DialogCard(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismiss) {
         Surface(Modifier.width(320.dp), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 20.dp)) {
                 Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-                if (body != null) {
-                    Text(
-                        body, Modifier.fillMaxWidth().padding(top = Space.m), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
-                    )
-                }
-                Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                    val scheme = MaterialTheme.colorScheme
-                    DialogButton("Cancel", scheme.onSurface, scheme.secondaryContainer, onDismiss)
-                    DialogButton(confirm, scheme.error, scheme.error.copy(alpha = 0.3f)) { onDismiss(); onConfirm() }
-                }
+                content()
             }
+        }
+    }
+}
+
+@Composable
+fun ConfirmDialog(title: String, body: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    DialogCard(title, onDismiss) {
+        if (body != null) {
+            Text(
+                body, Modifier.fillMaxWidth().padding(top = Space.m), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+            )
+        }
+        Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+            val scheme = MaterialTheme.colorScheme
+            DialogButton("Cancel", scheme.onSurface, scheme.secondaryContainer, onDismiss)
+            DialogButton(confirm, scheme.error, scheme.error.copy(alpha = 0.3f)) { onDismiss(); onConfirm() }
         }
     }
 }

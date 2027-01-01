@@ -37,7 +37,7 @@ class RepositoryTest {
     private val clock = object : AppClock {
         private var t = 1000L
         override fun now() = t++
-        override fun newDocumentTitle() = "stamp"
+        override fun newDocumentTitle(name: String) = "stamp"
     }
     private val db = inMemoryDatabase().open(Dispatchers.Default)
     private val store = FileImageStore(StorageRoots("/files", "/cache"), FakeFileSystem(), ids)

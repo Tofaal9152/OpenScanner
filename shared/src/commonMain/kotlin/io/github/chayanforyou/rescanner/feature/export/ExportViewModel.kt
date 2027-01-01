@@ -3,6 +3,7 @@ package io.github.chayanforyou.rescanner.feature.export
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
 import io.github.chayanforyou.rescanner.core.common.attempt
+import io.github.chayanforyou.rescanner.domain.model.Destination
 import io.github.chayanforyou.rescanner.domain.model.Document
 import io.github.chayanforyou.rescanner.domain.model.ExportFormat
 import io.github.chayanforyou.rescanner.domain.model.ExportQuality
@@ -15,8 +16,6 @@ import io.github.chayanforyou.rescanner.domain.usecase.ExportRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-enum class Destination { Share, Save }
 
 data class ExportState(
     val document: Document? = null,

@@ -34,6 +34,10 @@ object Palette {
     val ToolGreen = Color(0xFF45B96B)
     val CameraMark = Color(0xFF1FE1CC)
 
+    val Desk = Color(0xFFD9C3A3)
+    val CardPaper = Color(0xFFDDEFEA)
+    val WordBlue = Color(0xFF0088FF)
+
     val InkOrange = Color(0xFFFF9312)
     /** Offered for drawing on a page. */
     val MarkColors = listOf(
@@ -141,6 +145,12 @@ private val Type = Typography(
 val Typography.toolLabel: TextStyle get() = bodySmall.copy(lineHeight = 14.sp)
 val Typography.barTitle: TextStyle get() = titleLarge.copy(fontWeight = FontWeight.Normal)
 val Typography.tallButton: TextStyle get() = titleMedium.copy(fontWeight = FontWeight.Medium)
+/** Black on the white paper of a Word page, in either theme. */
+val Typography.wordText: TextStyle get() = TextStyle(color = Palette.Black, fontSize = 11.sp)
+val Typography.guideLetter: TextStyle get() = TextStyle(fontSize = 120.sp, lineHeight = 120.sp)
+val Typography.stepHint: TextStyle get() = bodyMedium.copy(lineHeight = 22.sp)
+val Typography.stepButton: TextStyle get() = bodyLarge.copy(fontSize = 16.sp)
+val Typography.pillButton: TextStyle get() = bodyLarge.copy(fontSize = 18.sp)
 val Typography.readingText: TextStyle get() = bodyLarge.copy(lineHeight = 31.sp)
 val Typography.importTitle: TextStyle get() = barTitle.copy(letterSpacing = 0.2.sp)
 val Typography.importButton: TextStyle get() = bodyMedium.copy(letterSpacing = 0.2.sp)

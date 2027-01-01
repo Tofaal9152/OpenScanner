@@ -3,6 +3,7 @@ package io.github.chayanforyou.rescanner.domain.usecase
 import io.github.chayanforyou.rescanner.domain.engine.ScanEngine
 import io.github.chayanforyou.rescanner.domain.engine.SheetPainter
 import io.github.chayanforyou.rescanner.domain.model.CardKind
+import io.github.chayanforyou.rescanner.domain.model.CardSide
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
 import io.github.chayanforyou.rescanner.domain.pdf.readJpegInfo
@@ -12,7 +13,7 @@ import io.github.chayanforyou.rescanner.domain.repository.ImageStore
 
 private const val CARD_SIDE = 1800
 
-/** Cuts the card out of each photo and puts all sides on one A4 sheet. Returns the image of the sheet. */
+/** Puts all sides of a card on one A4 sheet. */
 class CopyCards(
     private val importer: ImageImporter,
     private val engine: ScanEngine,
@@ -20,20 +21,29 @@ class CopyCards(
     private val painter: SheetPainter,
     private val ids: IdGenerator,
 ) {
-    suspend operator fun invoke(photos: List<String>, card: CardKind): String {
-        val working = mutableListOf<String>()
-        fun workingPath() = images.previewPath("card_${ids.newId()}.jpg").also { working += it }
+    private fun newPath(name: String) = images.previewPath("${name}_${ids.newId()}.jpg")
+
+    /** Finds the card in a photo. The side keeps an upright copy of the photo. */
+    suspend fun findCard(photo: String, card: CardKind): CardSide {
+        val upright = newPath("side")
         try {
-            val cards = photos.map { photo ->
-                val upright = workingPath()
-                importer.import(photo, upright)
-                val aspect = readJpegInfo(images.read(upright)).run { width.toFloat() / height }
-                val quad = card.cut(engine.detectPage(upright).takeIf { it.found }?.quad, aspect)
-                workingPath().also { engine.render(upright, it, PageEdits(quad = quad, filter = ScanFilter.Original), CARD_SIDE, 95) }
-            }
-            return images.previewPath("sheet_${ids.newId()}.jpg").also { painter.paintSheet(it, card.onSheet(cards)) }
+            importer.import(photo, upright)
+            val aspect = readJpegInfo(images.read(upright)).run { width.toFloat() / height }
+            return CardSide(upright, card.cut(engine.detectPage(upright).takeIf { it.found }?.quad, aspect))
+        } catch (e: Exception) {
+            images.delete(upright)
+            throw e
+        }
+    }
+
+    /** Returns the image of the sheet. */
+    suspend fun drawSheet(sides: List<CardSide>, card: CardKind, filter: ScanFilter): String {
+        val cards = sides.map { newPath("card") }
+        try {
+            sides.zip(cards) { side, path -> engine.render(side.photo, path, PageEdits(quad = side.quad, quarterTurns = side.quarterTurns, filter = filter), CARD_SIDE, 95) }
+            return newPath("sheet").also { sheet -> painter.paintSheet(sheet, card.placed(sides).zip(cards) { place, path -> place.copy(path = path) }) }
         } finally {
-            working.forEach(images::delete)
+            cards.forEach(images::delete)
         }
     }
 }

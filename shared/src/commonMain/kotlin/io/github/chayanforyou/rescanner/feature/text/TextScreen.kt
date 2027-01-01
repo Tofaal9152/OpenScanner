@@ -56,42 +56,48 @@ import io.github.chayanforyou.rescanner.core.ui.ToolSheet
 import io.github.chayanforyou.rescanner.core.ui.fadingSides
 import io.github.chayanforyou.rescanner.core.ui.plainTextClip
 import io.github.chayanforyou.rescanner.core.ui.readingText
-import io.github.chayanforyou.rescanner.core.ui.rememberFileSharer
+import io.github.chayanforyou.rescanner.core.ui.rememberFileDelivery
 import io.github.chayanforyou.rescanner.core.ui.rememberTextSharer
-import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
+import io.github.chayanforyou.rescanner.domain.model.Destination
 import io.github.chayanforyou.rescanner.domain.model.TextLanguage
+import io.github.chayanforyou.rescanner.domain.usecase.TextFormat
 import kotlinx.coroutines.launch
 
-private enum class Panel { Proofread, Languages, Share, Discard }
+private enum class Panel { Proofread, Languages, Word, Share, Discard }
 
 @Composable
-fun TextScreen(viewModel: TextViewModel, onClose: () -> Unit) {
+fun TextScreen(viewModel: TextViewModel, asWord: Boolean, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
-    val announceUnavailable = rememberUnavailableNotice(snackbar)
-    val shareFiles = rememberFileSharer()
+    val deliver = rememberFileDelivery(snackbar)
     val shareText = rememberTextSharer()
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     var panel by remember { mutableStateOf<Panel?>(null) }
-    val field = remember(state.page?.id, state.readings) { TextFieldState(state.text?.text.orEmpty(), TextRange.Zero) }
+    val fields = remember(state.pages, state.readings) {
+        state.pages.associate { it.id to TextFieldState(state.texts[it.id]?.text.orEmpty(), TextRange.Zero) }
+    }
     val leave = { if (state.edited) panel = Panel.Discard else onClose() }
 
-    LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { send(TextEvent.TextChanged(it)) } }
+    LaunchedEffect(fields) {
+        fields.forEach { (id, field) -> launch { snapshotFlow { field.text.toString() }.collect { send(TextEvent.TextChanged(id, it)) } } }
+    }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 TextEffect.Closed -> onClose()
-                is TextEffect.ShareFile -> shareFiles(listOf(effect.path), "text/plain")
+                is TextEffect.Deliver -> deliver(listOf(effect.file), effect.destination)
                 is TextEffect.Message -> launch { snackbar.showSnackbar(effect.text) }
             }
         }
     }
     BackAction(onBack = leave)
 
-    Scaffold(
+    val field = state.page?.let { fields[it.id] }
+    if (asWord) WordPanel(state, fields, snackbar, send, leave)
+    else if (field != null) Scaffold(
         Modifier.imePadding(),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -116,7 +122,7 @@ fun TextScreen(viewModel: TextViewModel, onClose: () -> Unit) {
                             }
                         }, slot, hasText)
                         ToolButton(RsIcons.AddText, "Select Text", { focus.requestFocus(); field.edit { selectAll() } }, slot, hasText)
-                        ToolButton(RsIcons.ToWord, "To Word", { announceUnavailable("To Word") }, slot)
+                        ToolButton(RsIcons.ToWord, "To Word", { panel = Panel.Word }, slot, hasText)
                         ToolButton(RsIcons.ShareNodes, "Share", { panel = Panel.Share }, slot, hasText)
                     }
                     AcceptButton("Save", { send(TextEvent.Save) }, Modifier.padding(start = Space.xs), enabled = state.texts.isNotEmpty())
@@ -137,13 +143,15 @@ fun TextScreen(viewModel: TextViewModel, onClose: () -> Unit) {
 
     val dismiss = { panel = null }
     when (panel) {
-        Panel.Proofread -> ProofreadPanel(state, field, { send(TextEvent.PageShown(it)) }, dismiss)
-        Panel.Languages -> LanguagePanel(state.languages, { dismiss(); send(TextEvent.LanguagesChosen(it)) }, dismiss)
+        Panel.Proofread -> if (field != null) ProofreadPanel(state, field, { send(TextEvent.PageShown(it)) }, dismiss)
+        Panel.Languages -> LanguagePanel(state.languages, "Re-extract", { dismiss(); send(TextEvent.LanguagesChosen(it)) }, dismiss)
+        Panel.Word -> WordPanel(state, fields, snackbar, send, dismiss)
         Panel.Share -> ActionSheet(
             "Share",
             listOf(
-                SheetAction(RsIcons.Page, "Share as TXT") { send(TextEvent.ShareAsFile) },
-                SheetAction(RsIcons.Letters, "Share as Text") { shareText(field.text.toString()) },
+                SheetAction(RsIcons.Page, "Share as TXT") { send(TextEvent.Export(TextFormat.Txt, Destination.Share)) },
+                SheetAction(RsIcons.Letters, "Share as Text") { shareText(field?.text?.toString().orEmpty()) },
+                SheetAction(RsIcons.ToWord, "Share as Word") { send(TextEvent.Export(TextFormat.Word, Destination.Share)) },
             ),
             dismiss,
         )
@@ -164,9 +172,7 @@ private fun LanguageButton(languages: Set<TextLanguage>, onClick: () -> Unit, mo
         modifier.clickable(role = Role.Button, onClick = onClick).padding(horizontal = Space.s),
         Arrangement.spacedBy(Space.xs), Alignment.CenterVertically,
     ) {
-        Text("Language:${languages.label}", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        Text(languages.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
         Icon(RsIcons.ChevronRight, null, Modifier.size(12.dp))
     }
 }
-
-private val Set<TextLanguage>.label get() = if (isEmpty()) AUTO_DETECT else joinToString(", ") { it.label }

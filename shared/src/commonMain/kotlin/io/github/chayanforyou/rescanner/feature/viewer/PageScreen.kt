@@ -35,7 +35,6 @@ import io.github.chayanforyou.rescanner.core.ui.RsIcons
 import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.core.ui.ZoomableImage
 import io.github.chayanforyou.rescanner.core.ui.rememberFileSaver
-import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.rescanner.domain.model.Page
 
 @Composable
@@ -43,12 +42,12 @@ fun PageScreen(
     viewModel: ViewerViewModel,
     startIndex: Int,
     onEdit: (index: Int) -> Unit,
+    onToWord: (pageId: String) -> Unit,
     onShare: () -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val announceUnavailable = rememberUnavailableNotice(snackbar)
     val savePage = rememberFileSaver { saved -> if (saved == false) viewModel.send(ViewerEvent.SavingPageFailed) }
     ViewerEffects(viewModel, snackbar, onDocumentGone = onBack)
 
@@ -69,7 +68,7 @@ fun PageScreen(
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = Space.l)) {
                         val slot = Modifier.weight(1f)
                         RoundToolButton(RsIcons.EditPage, "Edit", { onEdit(pager.currentPage) }, slot)
-                        RoundToolButton(RsIcons.ToWord, "To Word", { announceUnavailable("To Word") }, slot)
+                        RoundToolButton(RsIcons.ToWord, "To Word", { page?.let { onToWord(it.id) } }, slot)
                         RoundToolButton(RsIcons.Save, "Save to Gallery", { page?.let { savePage(listOf(it.processedPath), "image/jpeg") } }, slot)
                         RoundToolButton(RsIcons.Share, "Share", onShare, slot)
                     }

@@ -13,7 +13,8 @@ It asks for two permissions: the camera, and photos when you import from the gal
 | Camera: live page outline, auto capture, flash, grid, single and batch capture | Works | Built, not yet tried on a real iPhone (the Simulator has no camera) |
 | Extract Text in Bangla and English, on the device | Works | Built, not yet tried |
 | ID cards, book, PDF Tools, Sign, Smart Erase, Collage, Details | Works | Built, not yet tried |
-| To Word, Edit Text | Button only | Button only |
+| To Word | Works | Built, not yet tried |
+| Edit Text | Button only | Button only |
 | QR | Not built yet | Not built yet |
 
 ## Engine

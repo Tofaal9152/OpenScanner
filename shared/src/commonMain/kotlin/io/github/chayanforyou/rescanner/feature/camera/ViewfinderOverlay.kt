@@ -22,13 +22,13 @@ import io.github.chayanforyou.rescanner.domain.model.Quad
 private const val OUTLINE_MOVE_MS = 200
 
 @Composable
-internal fun ViewfinderOverlay(tracker: PageTracker, grid: Boolean, capturing: Boolean, modifier: Modifier) {
+internal fun ViewfinderOverlay(tracker: PageTracker, grid: Boolean, outlined: Boolean, modifier: Modifier) {
     // Without a page the whole picture is what gets scanned, so the outline goes around all of it.
     val corners = slidingCorners(tracker.outline ?: Quad.Full)
     Canvas(modifier) {
         val image = fitted(tracker.frameAspect)
         if (grid) drawThirds(image)
-        if (capturing) return@Canvas
+        if (!outlined) return@Canvas
         val outline = polygon(corners.map { it.on(image.deflate(2.dp.toPx())) })
         drawPath(outline, Palette.ToolTeal.copy(alpha = 0.1f))
         drawPath(outline, Palette.ToolTeal, style = Stroke(2.dp.toPx(), join = StrokeJoin.Miter))

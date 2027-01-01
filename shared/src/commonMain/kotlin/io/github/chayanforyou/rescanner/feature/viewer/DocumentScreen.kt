@@ -63,7 +63,6 @@ import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.core.ui.TagsDialog
 import io.github.chayanforyou.rescanner.core.ui.ToolButton
 import io.github.chayanforyou.rescanner.core.ui.dashes
-import io.github.chayanforyou.rescanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.usecase.WaitingPage
 
@@ -78,6 +77,7 @@ fun DocumentScreen(
     onOpenPage: (index: Int) -> Unit,
     onEdit: () -> Unit,
     onAddPages: () -> Unit,
+    onToWord: () -> Unit,
     onSign: () -> Unit,
     onShare: () -> Unit,
     onBack: () -> Unit,
@@ -85,7 +85,6 @@ fun DocumentScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
-    val announceUnavailable = rememberUnavailableNotice(snackbar)
     var layout by rememberSaveable { mutableStateOf(if (startsAsGrid) PageLayout.Grid else PageLayout.List) }
     var dialog by remember { mutableStateOf<DocumentDialog?>(null) }
     ViewerEffects(viewModel, snackbar, onDocumentGone = onBack)
@@ -111,7 +110,7 @@ fun DocumentScreen(
                 ToolButton(RsIcons.AddPage, "Add", onAddPages, slot)
                 ToolButton(RsIcons.EditPage, "Edit", onEdit, slot, hasPages)
                 ToolButton(RsIcons.ShareNodes, "Share", onShare, slot, hasPages)
-                ToolButton(RsIcons.ToWord, "To Word", { announceUnavailable("To Word") }, slot)
+                ToolButton(RsIcons.ToWord, "To Word", onToWord, slot, hasPages)
                 ToolButton(RsIcons.Sign, "Sign", onSign, slot, hasPages)
             }
         },

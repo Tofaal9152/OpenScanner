@@ -34,7 +34,7 @@ internal object UuidGenerator : IdGenerator {
 
 internal object SystemClock : AppClock {
     override fun now(): Long = Clock.System.now().toEpochMilliseconds()
-    override fun newDocumentTitle(): String = formatNewDocumentTitle(now())
+    override fun newDocumentTitle(name: String): String = formatNewDocumentTitle(now(), name)
 }
 
 val dataModule = module {

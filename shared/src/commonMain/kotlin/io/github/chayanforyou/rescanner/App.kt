@@ -82,18 +82,18 @@ private data class CameraRoute(
     val makesDocument: Boolean get() = intoDocument == null && !returnsPages
 }
 
-/** [forText] when the text of the files is wanted, not a document. */
+/** [returnsFiles] when the screen below wants the files itself, instead of a document made from them. */
 @Serializable
-private data class SelectPhotoRoute(val forText: Boolean = false)
+private data class SelectPhotoRoute(val returnsFiles: Boolean = false)
 
 @Serializable
-private data class ImportFilesRoute(val forText: Boolean = false)
+private data class ImportFilesRoute(val returnsFiles: Boolean = false)
 
 @Serializable
 private data class CropRoute(val pageId: String, val afterImport: Boolean = false)
 
 @Serializable
-private data class EnhanceRoute(val documentId: String, val pageIds: List<String>, val afterImport: Boolean, val fromCamera: Boolean = false)
+private data class EnhanceRoute(val documentId: String, val pageIds: List<String>, val afterImport: Boolean, val fromCamera: Boolean = false, val mode: ScanMode = ScanMode.Document)
 
 @Serializable
 private data class DocumentRoute(val documentId: String, val asGrid: Boolean = false)
@@ -108,7 +108,7 @@ private data class PageRoute(val documentId: String, val index: Int)
 private data class PageEditRoute(val documentId: String, val index: Int)
 
 @Serializable
-private data class MarkupRoute(val documentId: String, val tool: MarkupTool, val pageId: String? = null)
+private data class MarkupRoute(val documentId: String, val tool: MarkupTool, val pageId: String? = null, val endsInDocument: Boolean = false)
 
 @Serializable
 private data class CollageRoute(val documentId: String)
@@ -116,9 +116,14 @@ private data class CollageRoute(val documentId: String)
 @Serializable
 private data class ExportRoute(val documentId: String, val format: ExportFormat = ExportFormat.Pdf, val compressed: Boolean = false)
 
-/** [endsInDocument] when the pages are new and their document has not been shown yet. */
+/** Without [pageIds] all pages are read. [endsInDocument] when the pages are new and their document has not been shown yet. */
 @Serializable
-private data class TextRoute(val documentId: String, val pageIds: List<String>, val endsInDocument: Boolean = false)
+private data class TextRoute(
+    val documentId: String,
+    val pageIds: List<String> = emptyList(),
+    val asWord: Boolean = false,
+    val endsInDocument: Boolean = false,
+)
 
 @Serializable
 private data object PdfToolsRoute
@@ -157,6 +162,11 @@ fun App() {
             if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack()
         }
 
+        /** Pages added from an open document return to it instead of stacking a second copy. */
+        fun showDocument(id: String) {
+            if (nav.currentBackStackEntry != null && !nav.popBackStack(DocumentRoute(id), inclusive = false)) nav.navigate(DocumentRoute(id))
+        }
+
         val pageImports = koinInject<PageImports>()
         val scope = rememberCoroutineScope()
         var opening by remember { mutableStateOf(false) }
@@ -177,11 +187,11 @@ fun App() {
         }
 
         /** Several files or a PDF for a new document open as its pages at once; the screen below handles all else. */
-        fun returnFiles(entry: NavBackStackEntry, files: List<String>, forText: Boolean) {
+        fun returnFiles(entry: NavBackStackEntry, files: List<String>, returnsFiles: Boolean) {
             val below = nav.previousBackStackEntry ?: return
             val folder = if (below.destination.hasRoute<FolderRoute>()) below.toRoute<FolderRoute>() else null
             val camera = if (below.destination.hasRoute<CameraRoute>()) below.toRoute<CameraRoute>() else null
-            val opensPages = !forText && (folder != null || camera?.makesDocument == true || below.destination.hasRoute<HomeRoute>())
+            val opensPages = !returnsFiles && (folder != null || camera?.makesDocument == true || below.destination.hasRoute<HomeRoute>())
             fun handDown() {
                 below.savedStateHandle[PICKED_FILES] = files
                 back(entry)
@@ -190,8 +200,8 @@ fun App() {
             else handDown()
         }
 
-        fun NavBackStackEntry.importImages(forText: Boolean = false) = once { nav.navigate(SelectPhotoRoute(forText)) }
-        fun NavBackStackEntry.importFiles(forText: Boolean = false) = once { nav.navigate(ImportFilesRoute(forText)) }
+        fun NavBackStackEntry.importImages(returnsFiles: Boolean = false) = once { nav.navigate(SelectPhotoRoute(returnsFiles)) }
+        fun NavBackStackEntry.importFiles(returnsFiles: Boolean = false) = once { nav.navigate(ImportFilesRoute(returnsFiles)) }
 
         NavHost(nav, HomeRoute, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             composable<HomeRoute> { entry ->
@@ -238,34 +248,42 @@ fun App() {
                     parametersOf(ScanTarget(route.intoDocument, route.folderId, route.replacesPage, route.mode))
                 }
                 entry.OnFilesPicked { viewModel.send(CameraEvent.ImagesPicked(it)) }
+                fun returnPages(pageIds: List<String>) {
+                    nav.previousBackStackEntry?.savedStateHandle?.set(NEW_PAGES, pageIds)
+                    back(entry)
+                }
                 CameraScreen(
                     viewModel,
                     onImportImages = entry::importImages,
                     onImportFiles = entry::importFiles,
-                    onReviewPages = { documentId, pageIds ->
-                        if (route.returnsPages) {
-                            nav.previousBackStackEntry?.savedStateHandle?.set(NEW_PAGES, pageIds)
-                            back(entry)
-                        } else {
-                            nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true, fromCamera = true)) {
-                                popUpTo<CameraRoute> { inclusive = true }
+                    onReviewPages = { (documentId, pageIds, mode, addsWatermark) ->
+                        fun markup(tool: MarkupTool) = MarkupRoute(documentId, tool, pageIds.singleOrNull(), endsInDocument = true)
+                        val next: Any? = when {
+                            addsWatermark -> markup(MarkupTool.Watermark)
+                            mode == ScanMode.Erase -> markup(MarkupTool.Erase)
+                            mode == ScanMode.IdCards -> null
+                            else -> EnhanceRoute(documentId, pageIds, afterImport = true, fromCamera = true, mode.takeIf { it.checksBorders } ?: ScanMode.Document)
+                        }
+                        when {
+                            route.returnsPages -> returnPages(pageIds)
+                            next != null -> nav.navigate(next) { popUpTo<CameraRoute> { inclusive = true } }
+                            else -> {
+                                back(entry)
+                                showDocument(documentId)
                             }
                         }
-                    },
-                    onExtractText = { documentId, pageIds ->
-                        nav.navigate(TextRoute(documentId, pageIds, endsInDocument = true)) { popUpTo<CameraRoute> { inclusive = true } }
                     },
                     onBack = { back(entry) },
                 )
             }
             composable<SelectPhotoRoute> { entry ->
-                val forText = entry.toRoute<SelectPhotoRoute>().forText
-                SelectPhotoScreen(koinViewModel(), onImport = { returnFiles(entry, it, forText) }, onBack = { back(entry) })
+                val returnsFiles = entry.toRoute<SelectPhotoRoute>().returnsFiles
+                SelectPhotoScreen(koinViewModel(), onImport = { returnFiles(entry, it, returnsFiles) }, onBack = { back(entry) })
             }
             composable<ImportFilesRoute> { entry ->
-                val forText = entry.toRoute<ImportFilesRoute>().forText
-                entry.OnFilesPicked { returnFiles(entry, it, forText) }
-                ImportFilesScreen(onPicked = { returnFiles(entry, it, forText) }, onOpenPhotos = { entry.importImages(forText) }, onBack = { back(entry) })
+                val returnsFiles = entry.toRoute<ImportFilesRoute>().returnsFiles
+                entry.OnFilesPicked { returnFiles(entry, it, returnsFiles) }
+                ImportFilesScreen(onPicked = { returnFiles(entry, it, returnsFiles) }, onOpenPhotos = { entry.importImages(returnsFiles) }, onBack = { back(entry) })
             }
             composable<CropRoute> { entry ->
                 val route = entry.toRoute<CropRoute>()
@@ -286,18 +304,19 @@ fun App() {
                     viewModel,
                     afterImport = route.afterImport,
                     fromCamera = route.fromCamera,
+                    mode = route.mode,
                     onAdd = { entry.once { nav.navigate(CameraRoute(route.documentId, returnsPages = true)) } },
                     onImportImages = { entry.importImages() },
-                    onRetake = { entry.once { nav.navigate(CameraRoute(route.documentId, replacesPage = it, returnsPages = true)) } },
+                    onRetake = { entry.once { nav.navigate(CameraRoute(route.documentId, replacesPage = it, mode = route.mode, returnsPages = true)) } },
                     onCrop = { entry.once { nav.navigate(CropRoute(it, route.afterImport)) } },
                     onExtractText = { entry.once { nav.navigate(TextRoute(route.documentId, listOf(it))) } },
                     onSign = { entry.once { nav.navigate(MarkupRoute(route.documentId, MarkupTool.Sign, it)) } },
-                    onSaved = {
+                    onSaved = { pageIds ->
                         back(entry)
-                        // Pages added from an open document return to it instead of stacking a second copy.
-                        val open = nav.currentBackStackEntry?.takeIf { route.afterImport }
-                        if (open != null && !nav.popBackStack(DocumentRoute(route.documentId), inclusive = false)) {
-                            nav.navigate(DocumentRoute(route.documentId))
+                        when {
+                            route.mode.readsText -> nav.navigate(TextRoute(route.documentId, pageIds, route.mode == ScanMode.Word, endsInDocument = true))
+                            route.mode == ScanMode.Sign -> nav.navigate(MarkupRoute(route.documentId, MarkupTool.Sign, pageIds.singleOrNull(), endsInDocument = true))
+                            route.afterImport -> showDocument(route.documentId)
                         }
                     },
                     onBack = { back(entry) },
@@ -311,6 +330,7 @@ fun App() {
                     onOpenPage = { entry.once { nav.navigate(PageRoute(documentId, it)) } },
                     onEdit = { entry.once { nav.navigate(PageEditRoute(documentId, index = 0)) } },
                     onAddPages = { entry.once { nav.navigate(CameraRoute(intoDocument = documentId)) } },
+                    onToWord = { entry.once { nav.navigate(TextRoute(documentId, asWord = true)) } },
                     onSign = { entry.once { nav.navigate(MarkupRoute(documentId, MarkupTool.Sign)) } },
                     onShare = { entry.once { nav.navigate(ExportRoute(documentId)) } },
                     onBack = { back(entry) },
@@ -330,6 +350,7 @@ fun App() {
                     koinViewModel { parametersOf(route.documentId) },
                     startIndex = route.index,
                     onEdit = { entry.once { nav.navigate(PageEditRoute(route.documentId, it)) } },
+                    onToWord = { entry.once { nav.navigate(TextRoute(route.documentId, listOf(it), asWord = true)) } },
                     onShare = { entry.once { nav.navigate(ExportRoute(route.documentId)) } },
                     onBack = { back(entry) },
                 )
@@ -350,14 +371,22 @@ fun App() {
             }
             composable<MarkupRoute> { entry ->
                 val route = entry.toRoute<MarkupRoute>()
-                MarkupScreen(koinViewModel { parametersOf(route.documentId, route.tool, route.pageId) }, onClose = { back(entry) })
+                MarkupScreen(
+                    koinViewModel { parametersOf(route.documentId, route.tool, route.pageId) },
+                    onClose = {
+                        back(entry)
+                        if (route.endsInDocument) showDocument(route.documentId)
+                    },
+                )
             }
             composable<TextRoute> { entry ->
                 val route = entry.toRoute<TextRoute>()
                 TextScreen(
                     koinViewModel { parametersOf(route.documentId, route.pageIds) },
+                    route.asWord,
                     onClose = {
-                        if (route.endsInDocument) nav.navigate(DocumentRoute(route.documentId)) { popUpTo<TextRoute> { inclusive = true } } else back(entry)
+                        back(entry)
+                        if (route.endsInDocument) showDocument(route.documentId)
                     },
                 )
             }

@@ -37,6 +37,7 @@ import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.core.ui.RsSwitch
 import io.github.chayanforyou.rescanner.core.ui.choice
 import io.github.chayanforyou.rescanner.domain.model.AppSettings
+import io.github.chayanforyou.rescanner.domain.model.BorderHabit
 import io.github.chayanforyou.rescanner.domain.model.ExportQuality
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageSize
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.onEach
 sealed interface SettingsEvent {
     data class Loaded(val settings: AppSettings) : SettingsEvent
     data class AutoCropChanged(val on: Boolean) : SettingsEvent
+    data class BorderHabitChosen(val habit: BorderHabit) : SettingsEvent
     data class FilterChosen(val filter: ScanFilter) : SettingsEvent
     data class PageSizeChosen(val size: PageSize) : SettingsEvent
     data class QualityChosen(val quality: ExportQuality) : SettingsEvent
@@ -56,6 +58,7 @@ sealed interface SettingsEvent {
 internal fun reduceSettings(state: AppSettings, event: SettingsEvent): AppSettings = when (event) {
     is SettingsEvent.Loaded -> event.settings
     is SettingsEvent.AutoCropChanged -> state.copy(autoCrop = event.on)
+    is SettingsEvent.BorderHabitChosen -> state.copy(borderHabit = event.habit)
     is SettingsEvent.FilterChosen -> state.copy(defaultFilter = event.filter)
     is SettingsEvent.PageSizeChosen -> state.copy(pageSize = event.size)
     is SettingsEvent.QualityChosen -> state.copy(quality = event.quality)
@@ -86,6 +89,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
                     RsIcons.Crop, "Find page edges",
                     Modifier.toggleable(state.autoCrop, role = Role.Switch) { send(SettingsEvent.AutoCropChanged(it)) },
                 ) { RsSwitch(state.autoCrop) }
+                Picker(RsIcons.AutoCrop, "Adjust borders", BorderHabit.entries, state.borderHabit, { it.label }) { send(SettingsEvent.BorderHabitChosen(it)) }
                 Picker(RsIcons.Filter, "Filter", ScanFilter.entries, state.defaultFilter, { it.choice().label }) { send(SettingsEvent.FilterChosen(it)) }
             }
             SettingsCard("Export") {

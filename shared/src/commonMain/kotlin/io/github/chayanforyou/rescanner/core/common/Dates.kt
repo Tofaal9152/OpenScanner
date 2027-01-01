@@ -17,8 +17,8 @@ private fun Int.two() = toString().padStart(2, '0')
 fun formatDate(epochMillis: Long): String = local(epochMillis).run { "$day ${months[month.number - 1]} $year" }
 
 /** For example "ReScanner 12-31-2026 14.05"; contains nothing a file system rejects. */
-fun formatNewDocumentTitle(epochMillis: Long): String =
-    local(epochMillis).run { "ReScanner ${month.number.two()}-${day.two()}-$year ${hour.two()}.${minute.two()}" }
+fun formatNewDocumentTitle(epochMillis: Long, name: String): String =
+    local(epochMillis).run { "$name ${month.number.two()}-${day.two()}-$year ${hour.two()}.${minute.two()}" }
 
 /** For example "12/31/2026 14:05". */
 fun formatDateTime(epochMillis: Long): String =

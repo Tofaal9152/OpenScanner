@@ -88,7 +88,12 @@ enum class ExportQuality(val maxSide: Int, val jpegQuality: Int) {
 
 enum class ExportFormat { Pdf, Jpeg, LongImage }
 
+enum class Destination { Share, Save }
+
 data class ExportedFile(val path: String, val mimeType: String, val sizeBytes: Long)
+
+/** When the borders found in a photo are shown to be corrected. */
+enum class BorderHabit(val label: String) { Ask("Ask"), EachScan("After each scan"), Later("Later") }
 
 data class AppSettings(
     val defaultFilter: ScanFilter = ScanFilter.Magic,
@@ -99,6 +104,7 @@ data class AppSettings(
     val sort: DocumentSort = DocumentSort.UpdatedNewest,
     val autoCapture: Boolean = false,
     val cameraGrid: Boolean = false,
+    val borderHabit: BorderHabit = BorderHabit.Ask,
     /** Empty when all languages are looked for. */
     val textLanguages: Set<TextLanguage> = emptySet(),
 )

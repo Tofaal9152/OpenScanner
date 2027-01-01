@@ -8,7 +8,9 @@ import io.github.chayanforyou.rescanner.core.common.importFailure
 import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
+import io.github.chayanforyou.rescanner.domain.model.TextLanguage
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
+import io.github.chayanforyou.rescanner.domain.repository.SettingsRepository
 import io.github.chayanforyou.rescanner.domain.usecase.EditPage
 import io.github.chayanforyou.rescanner.domain.usecase.ImportImages
 import io.github.chayanforyou.rescanner.domain.usecase.RenderPreview
@@ -44,6 +46,7 @@ data class EnhanceState(
     /** The page shown first after an import has had its scan line. */
     val revealed: Boolean = false,
     val turning: Boolean = false,
+    val languages: Set<TextLanguage> = emptySet(),
 ) {
     val item: EnhanceItem? get() = items.getOrNull(index)
 
@@ -81,6 +84,7 @@ sealed interface EnhanceEvent {
     data object TurnsStored : EnhanceEvent
     data object Revealed : EnhanceEvent
     data object ZoomedIn : EnhanceEvent
+    data class LanguagesChosen(val languages: Set<TextLanguage>) : EnhanceEvent
     data class ImportAdvanced(val progress: ImportProgress) : EnhanceEvent
     data class DeletePages(val pageIds: Set<String>) : EnhanceEvent
     data class PagesReordered(val pageIds: List<String>) : EnhanceEvent
@@ -99,7 +103,7 @@ sealed interface EnhanceEvent {
 }
 
 sealed interface EnhanceEffect {
-    data object Saved : EnhanceEffect
+    data class Saved(val pageIds: List<String>) : EnhanceEffect
     data object NoPagesLeft : EnhanceEffect
     data class ShowPage(val index: Int) : EnhanceEffect
     data class Message(val text: String) : EnhanceEffect
@@ -124,6 +128,7 @@ internal fun reduceEnhance(state: EnhanceState, event: EnhanceEvent): EnhanceSta
         state.items.mapIndexed { i, it -> if (i == state.index) it.page.turned(event.quarterTurns) else it.page },
     ).copy(turning = true, thumbnails = state.thumbnails)
     EnhanceEvent.TurnsStored -> state.copy(turning = false)
+    is EnhanceEvent.LanguagesChosen -> state.copy(languages = event.languages)
     EnhanceEvent.Revealed -> state.copy(revealed = true)
     is EnhanceEvent.ImagesPicked -> state.copy(importing = ImportProgress(0, event.uris.size))
     is EnhanceEvent.ImportAdvanced -> state.copy(importing = event.progress)
@@ -139,7 +144,8 @@ class EnhanceViewModel(
     private val renderPreview: RenderPreview,
     private val editPage: EditPage,
     private val importImages: ImportImages,
-) : MviViewModel<EnhanceState, EnhanceEvent, EnhanceEffect>(EnhanceState(), ::reduceEnhance) {
+    private val settings: SettingsRepository,
+) : MviViewModel<EnhanceState, EnhanceEvent, EnhanceEffect>(EnhanceState(languages = settings.settings.value.textLanguages), ::reduceEnhance) {
     private var rendering: Job? = null
     private var sharpening: Job? = null
     private val editing = Mutex()
@@ -190,6 +196,7 @@ class EnhanceViewModel(
                 storeTurn(event.quarterTurns)
             }
             EnhanceEvent.ZoomedIn -> sharpen()
+            is EnhanceEvent.LanguagesChosen -> settings.update { it.copy(textLanguages = event.languages) }
             is EnhanceEvent.DeletePages -> deletePages(event.pageIds)
             is EnhanceEvent.PagesReordered -> reorder(event.pageIds)
             is EnhanceEvent.Rename -> viewModelScope.launch { documents.rename(documentId, event.title) }
@@ -247,7 +254,7 @@ class EnhanceViewModel(
                     it.copy(filter = item.look.filter, brightness = item.look.brightness, contrast = item.look.contrast, details = item.look.details)
                 }
             }
-            emit(EnhanceEffect.Saved)
+            emit(EnhanceEffect.Saved(current.items.map { it.page.id }))
         }
     }
 

@@ -82,6 +82,8 @@ private fun FlashMode.icon(): ImageVector = when (this) {
 internal fun CameraTopBar(
     flash: FlashMode,
     open: CameraMenu?,
+    hasFilter: Boolean,
+    hasResolution: Boolean,
     onToggleMenu: (CameraMenu) -> Unit,
     onResolution: () -> Unit,
     onClose: () -> Unit,
@@ -92,9 +94,9 @@ internal fun CameraTopBar(
             RsIconButton(RsIcons.Close, "Close camera", onClose, Modifier.size(40.dp))
             Spacer(Modifier.weight(1f))
             val button = Modifier.size(40.dp)
-            RsIconButton(flash.icon(), "Flash: ${flash.label}", { onToggleMenu(CameraMenu.Flash) }, Modifier.padding(end = 19.dp).then(button))
-            RsIconButton(RsIcons.AutoFilter, "Filter", { onToggleMenu(CameraMenu.Filter) }, Modifier.padding(end = 18.dp).then(button))
-            RsIconButton(RsIcons.HighResolution, "Resolution", onResolution, Modifier.padding(end = 16.dp).then(button))
+            RsIconButton(flash.icon(), "Flash: ${flash.label}", { onToggleMenu(CameraMenu.Flash) }, Modifier.padding(end = if (hasFilter) 19.dp else 15.4.dp).then(button))
+            if (hasFilter) RsIconButton(RsIcons.AutoFilter, "Filter", { onToggleMenu(CameraMenu.Filter) }, Modifier.padding(end = 18.dp).then(button))
+            if (hasResolution) RsIconButton(RsIcons.HighResolution, "Resolution", onResolution, Modifier.padding(end = 16.dp).then(button))
             RsIconButton(RsIcons.More, if (open == CameraMenu.Settings) "Hide settings" else "Settings", { onToggleMenu(CameraMenu.Settings) }, button)
         }
     }
@@ -192,17 +194,17 @@ private fun SettingToggle(title: String, on: Boolean, onChange: (Boolean) -> Uni
     }
 }
 
-/** Single or Batch, over the bottom of the live picture. */
+/** A choice over the bottom of the live picture. */
 @Composable
-internal fun CaptureModeSwitch(selected: CaptureMode, onSelect: (CaptureMode) -> Unit, modifier: Modifier) {
+internal fun <T> CaptureSwitch(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier) {
     Row(modifier.height(32.dp).background(Palette.Night0.copy(alpha = 0.85f), CircleShape).padding(2.dp)) {
-        CaptureMode.entries.forEach { mode ->
-            val on = mode == selected
+        options.forEach { option ->
+            val on = option == selected
             Box(
                 Modifier.fillMaxHeight().clip(CircleShape).background(if (on) Palette.White.copy(alpha = 0.3f) else Color.Transparent)
-                    .selectable(on, role = Role.RadioButton) { onSelect(mode) }.padding(horizontal = Space.l),
+                    .selectable(on, role = Role.RadioButton) { onSelect(option) }.padding(horizontal = Space.l),
                 contentAlignment = Alignment.Center,
-            ) { Text(mode.label, color = Palette.White, style = MaterialTheme.typography.bodySmall) }
+            ) { Text(label(option), color = Palette.White, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
@@ -225,7 +227,7 @@ internal fun ShutterPanel(state: CameraState, shutterEnabled: Boolean, actions: 
             Row(Modifier.weight(1f), Arrangement.Center) {
                 when {
                     state.choosing -> ToolButton(
-                        RsIcons.AllFeatures, "All Features", { actions.onUnavailable("All Features") }, ToolSlot.width(72.dp), tint = Palette.White,
+                        RsIcons.AllFeatures, "All Features", { actions.onUnavailable("All Features") }, (if (state.scanMode.importsFiles) ToolSlot else Modifier).width(72.dp), tint = Palette.White,
                     )
                     state.photos.isNotEmpty() || state.copyingCard -> RsIconButton(RsIcons.Undo, "Discard scans", actions.onDiscardBatch, enabled = !state.busy)
                 }
@@ -233,12 +235,15 @@ internal fun ShutterPanel(state: CameraState, shutterEnabled: Boolean, actions: 
             if (state.choosingCard) Spacer(Modifier.size(64.dp)) else ShutterButton(shutterEnabled, state.capturing, actions.onShutter)
             Row(Modifier.weight(1f), Arrangement.SpaceEvenly) {
                 when {
-                    state.choosing && (state.scanMode == ScanMode.Document || state.scanMode == ScanMode.Text) -> {
+                    state.choosing && state.scanMode == ScanMode.Erase ->
+                        ToolButton(RsIcons.ImportImages, "Import Images", actions.onImportImages, Modifier.width(88.dp), tint = Palette.White)
+                    state.choosing && state.scanMode.importsImages -> {
                         val slot = ToolSlot.width(56.dp)
                         ToolButton(RsIcons.ImportImages, "Import Images", actions.onImportImages, slot, tint = Palette.White, maxLines = 2)
                         ToolButton(RsIcons.ImportFile, "Import Files", actions.onImportFiles, slot, tint = Palette.White, maxLines = 2)
                     }
-                    state.photos.isNotEmpty() && state.mode == CaptureMode.Batch && !state.copyingCard -> CompleteButton(!state.busy, actions.onFinishBatch)
+                    state.photos.isNotEmpty() && state.scanMode == ScanMode.Book -> BatchThumbnail(state.photos, !state.busy, actions.onFinishBatch, Modifier, labelled = false)
+                    state.photos.isNotEmpty() && state.collects -> CompleteButton(!state.busy, actions.onFinishBatch)
                 }
             }
         }
@@ -276,7 +281,7 @@ private fun ShutterButton(enabled: Boolean, capturing: Boolean, onClick: () -> U
 }
 
 @Composable
-internal fun BatchThumbnail(photos: List<String>, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+internal fun BatchThumbnail(photos: List<String>, enabled: Boolean, onClick: () -> Unit, modifier: Modifier, labelled: Boolean = true) {
     Row(
         modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = "Review ${count(photos.size, "page")}" },
@@ -284,7 +289,7 @@ internal fun BatchThumbnail(photos: List<String>, enabled: Boolean, onClick: () 
         Box(Modifier.padding(top = 10.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 AsyncImage(photos.last(), null, Modifier.size(44.dp), contentScale = ContentScale.Crop)
-                Text(
+                if (labelled) Text(
                     "Modify", Modifier.width(44.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small),
                     color = Palette.White, style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp), textAlign = TextAlign.Center,
                 )
@@ -300,13 +305,13 @@ internal fun BatchThumbnail(photos: List<String>, enabled: Boolean, onClick: () 
 }
 
 private val ModeStripHeight = 28.dp
-private val ModeNames = listOf("Extract Text", "To Word", "Sign", "Scan", "Smart Erase", "ID Cards", "Book")
+private val ModeOrder = listOf(ScanMode.Text, ScanMode.Word, ScanMode.Sign, ScanMode.Document, ScanMode.Erase, ScanMode.IdCards, ScanMode.Book)
 
 /** The mode in use sits under the mark in the middle. Dragging brings another one there, and letting go takes the nearest. */
 @Composable
 private fun ModeStrip(title: String?, mode: ScanMode, showOthers: Boolean, actions: ShutterActions) {
-    val names = if (showOthers) ModeNames else listOf(title ?: mode.label)
-    val current = if (showOthers) names.indexOf(mode.label) else 0
+    val names = if (showOthers) ModeOrder.map { it.label } else listOf(title ?: mode.label)
+    val current = if (showOthers) ModeOrder.indexOf(mode) else 0
     val widths = modeLabelWidths(names)
     val centers = remember(widths) { widths.runningFold(0) { x, width -> x + width }.zip(widths) { start, width -> start + width / 2f } }
     val position = remember(centers) { Animatable(centers[current]).apply { updateBounds(centers.first(), centers.last()) } }
@@ -314,7 +319,7 @@ private fun ModeStrip(title: String?, mode: ScanMode, showOthers: Boolean, actio
     LaunchedEffect(centers, current) { position.animateTo(centers[current]) }
 
     fun chooseNearest() {
-        val nearest = ScanMode.entries.minBy { abs(centers[names.indexOf(it.label)] - position.value) }
+        val nearest = ModeOrder.minBy { abs(centers[ModeOrder.indexOf(it)] - position.value) }
         if (nearest == mode) scope.launch { position.animateTo(centers[current]) } else actions.onMode(nearest)
     }
     Box(
@@ -326,10 +331,7 @@ private fun ModeStrip(title: String?, mode: ScanMode, showOthers: Boolean, actio
         Layout(
             content = {
                 names.forEachIndexed { index, name ->
-                    ModeLabel(name, selected = index == current) {
-                        val chosen = ScanMode.entries.firstOrNull { it.label == name }
-                        if (chosen != null) actions.onMode(chosen) else if (index != current) actions.onUnavailable(name)
-                    }
+                    ModeLabel(name, selected = index == current) { if (showOthers) actions.onMode(ModeOrder[index]) }
                 }
             },
         ) { measurables, constraints ->

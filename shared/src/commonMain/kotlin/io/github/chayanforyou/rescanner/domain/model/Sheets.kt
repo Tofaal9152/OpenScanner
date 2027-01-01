@@ -6,11 +6,17 @@ private const val A4_WIDTH_MM = 210f
 private const val A4_HEIGHT_MM = 297f
 const val A4_ASPECT = A4_WIDTH_MM / A4_HEIGHT_MM
 private const val CARD_GAP_MM = 16f
+private const val CARD_CORNER_MM = 3.2f
 private const val GUIDE_WIDTH = 0.88f
 private const val LARGEST_GUIDE_MISS = 0.12f
 
 /** An image on a sheet of paper. Lengths are fractions of the sheet's width. */
-data class PlacedImage(val path: String, val left: Float, val top: Float, val width: Float, val height: Float)
+data class PlacedImage(val path: String, val left: Float, val top: Float, val width: Float, val height: Float, val corner: Float = 0f)
+
+/** The photo of one side of a card, and what of it is the card. [found] is the outline before the user changed it. */
+data class CardSide(val photo: String, val found: Quad, val quad: Quad = found, val quarterTurns: Int = 0) {
+    val stands: Boolean get() = quarterTurns % 2 != 0
+}
 
 /** Cards that are copied onto a sheet in their true size. Each of the [sides] is photographed once. */
 enum class CardKind(val label: String, val sides: List<String>, private val widthMm: Float, private val heightMm: Float) {
@@ -35,18 +41,19 @@ enum class CardKind(val label: String, val sides: List<String>, private val widt
         return if (fits) found else guide
     }
 
-    fun onSheet(paths: List<String>): List<PlacedImage> {
-        val used = paths.size * heightMm + (paths.size - 1) * CARD_GAP_MM
-        return paths.mapIndexed { index, path ->
+    /** The cards below each other. Those in [standing] are turned to their narrow side. */
+    fun onSheet(paths: List<String>, standing: Set<Int> = emptySet()): List<PlacedImage> {
+        val sizes = paths.indices.map { if (it in standing) heightMm to widthMm else widthMm to heightMm }
+        var top = (A4_HEIGHT_MM - sizes.sumOf { it.second.toDouble() }.toFloat() - (paths.size - 1) * CARD_GAP_MM) / 2
+        return paths.zip(sizes) { path, (width, height) ->
             PlacedImage(
-                path,
-                left = (A4_WIDTH_MM - widthMm) / 2 / A4_WIDTH_MM,
-                top = ((A4_HEIGHT_MM - used) / 2 + index * (heightMm + CARD_GAP_MM)) / A4_WIDTH_MM,
-                width = widthMm / A4_WIDTH_MM,
-                height = heightMm / A4_WIDTH_MM,
-            )
+                path, left = (A4_WIDTH_MM - width) / 2 / A4_WIDTH_MM, top = top / A4_WIDTH_MM,
+                width = width / A4_WIDTH_MM, height = height / A4_WIDTH_MM, corner = CARD_CORNER_MM / A4_WIDTH_MM,
+            ).also { top += height + CARD_GAP_MM }
         }
     }
+
+    fun placed(cards: List<CardSide>): List<PlacedImage> = onSheet(cards.map { it.photo }, cards.indices.filterTo(mutableSetOf()) { cards[it].stands })
 }
 
 private const val COLLAGE_MARGIN = 0.03f
