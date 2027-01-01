@@ -123,7 +123,7 @@ dependencies {
 
 // Commit these: they are what a later version writes its migration against.
 room3 {
-    schemaDirectory("$projectDir/schemas")
+    schemaDirectory("$rootDir/gradle/schemas")
 }
 
 /** Compiles the shared C++ scan core into libscanner_core.a for one iOS SDK. OpenCV itself is linked by the app. */

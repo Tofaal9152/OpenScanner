@@ -27,3 +27,7 @@ node_modules/
 # Private test photos
 /samples/
 /parity/
+
+# Signing passwords
+/keystore.properties
+*.jks
