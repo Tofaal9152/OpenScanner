@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+val appVersion = providers.gradleProperty("appVersion").get()
 val appAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 
 // Holds passwords, so git ignores it. Without it the release build is left unsigned.
@@ -30,8 +31,9 @@ android {
         applicationId = "io.github.chayanforyou.scanner"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0.0"
+        // 1.2.3 becomes 10203: Android installs an update only when this number grows.
+        versionCode = appVersion.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
+        versionName = appVersion
 
         ndk {
             abiFilters += appAbis
@@ -91,7 +93,7 @@ android {
 }
 
 base {
-    archivesName = "OpenScanner-${android.defaultConfig.versionName}"
+    archivesName = "OpenScanner-$appVersion"
 }
 
 dependencies {
