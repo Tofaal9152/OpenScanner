@@ -46,6 +46,12 @@ expect fun rememberTextSharer(): (text: String) -> Unit
 
 expect fun plainTextClip(text: String): ClipEntry
 
+class Picture(val path: String, val fileName: String)
+
+/** Puts copies among the photos of the device. */
+@Composable
+expect fun rememberGallerySaver(onResult: (saved: Boolean) -> Unit): (List<Picture>) -> Unit
+
 /** Lets the user choose where to keep copies. [onResult] gets null when cancelled. */
 @Composable
 expect fun rememberFileSaver(onResult: (saved: Boolean?) -> Unit): (paths: List<String>, mimeType: String) -> Unit

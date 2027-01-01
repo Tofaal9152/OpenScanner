@@ -61,8 +61,7 @@ class ExportDocument(
             }
 
             ExportFormat.Jpeg -> pages.mapIndexed { i, page ->
-                val suffix = if (pages.size > 1) "_${(i + 1).toString().padStart(2, '0')}" else ""
-                val path = images.exportPath("$name$suffix.jpg")
+                val path = images.exportPath(pictureName(document.title, i, pages.size))
                 images.write(path, images.read(sized(page.processedPath, page.id, request.quality)))
                 onProgress(i + 1)
                 ExportedFile(path, "image/jpeg", images.size(path))
@@ -77,6 +76,11 @@ class ExportDocument(
         engine.recompress(path, target, quality.maxSide, quality.jpegQuality)
         return target
     }
+}
+
+internal fun pictureName(title: String, index: Int, count: Int): String {
+    val suffix = if (count > 1) "_${(index + 1).toString().padStart(2, '0')}" else ""
+    return "${safeFileName(title)}$suffix.jpg"
 }
 
 internal fun safeFileName(title: String): String =

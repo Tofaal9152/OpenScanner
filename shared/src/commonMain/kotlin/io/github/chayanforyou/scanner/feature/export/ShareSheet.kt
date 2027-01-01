@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,79 +38,48 @@ import io.github.chayanforyou.scanner.core.ui.AppSheet
 import io.github.chayanforyou.scanner.core.ui.BusyCard
 import io.github.chayanforyou.scanner.core.ui.LimitTextScale
 import io.github.chayanforyou.scanner.core.ui.PageSheet
-import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.RenameDocumentDialog
-import io.github.chayanforyou.scanner.core.ui.ShareTarget
+import io.github.chayanforyou.scanner.core.ui.SavedNotice
 import io.github.chayanforyou.scanner.core.ui.SheetAction
 import io.github.chayanforyou.scanner.core.ui.SheetDivider
 import io.github.chayanforyou.scanner.core.ui.Space
-import io.github.chayanforyou.scanner.core.ui.rememberFileSaver
-import io.github.chayanforyou.scanner.core.ui.rememberShareTargets
-import io.github.chayanforyou.scanner.domain.model.Destination
+import io.github.chayanforyou.scanner.core.ui.picturesOf
+import io.github.chayanforyou.scanner.core.ui.rememberGallerySaver
 import io.github.chayanforyou.scanner.domain.model.ExportFormat
-import io.github.chayanforyou.scanner.domain.model.ExportedFile
 import io.github.chayanforyou.scanner.domain.model.Page
 import kotlinx.coroutines.launch
 
-private const val QUICK_APPS = 4
-
 @Composable
-fun ShareSheet(viewModel: ExportViewModel, onSharePdf: () -> Unit, onShareWord: () -> Unit, onDismiss: () -> Unit) {
+fun ShareSheet(viewModel: ExportViewModel, onSharePdf: () -> Unit, onShareWord: () -> Unit, onShareLongImage: () -> Unit, onDismiss: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val savePages = rememberFileSaver { saved ->
-        if (saved != null) scope.launch { snackbar.showSnackbar(if (saved) "Saved" else "The file could not be saved there") }
+    val flow = remember(viewModel) { ShareFlow(viewModel) }
+    var saved by remember { mutableStateOf(false) }
+    val saveToGallery = rememberGallerySaver { done ->
+        if (done) saved = true else scope.launch { snackbar.showSnackbar("The pages could not be saved. Check free storage and photo access.") }
     }
-    val quickApps = rememberShareTargets("application/pdf", severalFiles = false).orEmpty()
-        .distinctBy { it.packageName }.inShareOrder(state.recentApps) { it.packageName }.take(QUICK_APPS)
-    var receiver by remember { mutableStateOf<ShareTarget?>(null) }
-    var finished by remember { mutableStateOf(emptyList<ExportedFile>()) }
     var renaming by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is ExportEffect.Deliver -> {
-                    val app = receiver
-                    if (app == null) finished = effect.files else {
-                        viewModel.send(ExportEvent.SharedTo(app.packageName))
-                        app.send(effect.files.map(ExportedFile::path))
-                        onDismiss()
-                    }
-                }
+                is ExportEffect.Deliver -> if (flow.deliver(effect.files)) onDismiss()
+                is ExportEffect.SavedAsNew -> Unit
                 is ExportEffect.Message -> snackbar.showSnackbar(effect.text)
             }
         }
     }
 
-    fun share(format: ExportFormat, app: ShareTarget? = null) {
-        if (state.working || state.pages.isEmpty()) return
-        receiver = app
-        viewModel.send(ExportEvent.FormatChosen(format))
-        viewModel.send(ExportEvent.Export(Destination.Share))
-    }
-
-    if (finished.isNotEmpty()) return ShareViaSheet(finished, state.recentApps, { viewModel.send(ExportEvent.SharedTo(it)) }, onDismiss)
+    if (saved) return SavedNotice(onDismiss)
+    if (flow.files.isNotEmpty()) return ShareViaSheet(flow.files, state.recentApps, flow::rememberSharedTo, onDismiss)
     AppSheet(
         state.document?.title.orEmpty(), onDismiss, opensFully = true, bodyColor = scheme.background,
         onRename = { renaming = true }, snackbar = snackbar,
     ) { closeThen ->
         PagePreviews(state.pages)
-        Surface(Modifier.padding(horizontal = Space.l).fillMaxWidth(), MaterialTheme.shapes.large, scheme.surfaceContainer) {
-            Column(Modifier.height(119.dp)) {
-                Text("Share", Modifier.padding(start = 18.dp, top = Space.s), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                Row(Modifier.padding(top = Space.l)) {
-                    val slot = Modifier.weight(1f)
-                    quickApps.forEach { app ->
-                        ShareTile(app.appName, { share(ExportFormat.Pdf, app) }, slot) { Image(app.icon, null, Modifier.size(28.dp)) }
-                    }
-                    ShareTile("More", { share(ExportFormat.Pdf) }, slot) { Icon(AppIcons.MoreSideways, null, Modifier.size(24.dp), tint = Palette.Grey4) }
-                    repeat(QUICK_APPS - quickApps.size) { Spacer(slot) }
-                }
-            }
-        }
+        ShareAppsCard("Share", state.recentApps, { flow.start(ExportFormat.Pdf, it) })
         Text(
             "More Sharing Options", Modifier.padding(start = Space.xl, top = 17.dp, bottom = Space.s),
             color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
@@ -122,9 +89,9 @@ fun ShareSheet(viewModel: ExportViewModel, onSharePdf: () -> Unit, onShareWord: 
                 listOf(
                     SheetAction(AppIcons.ToPdf, "Share as PDF") { closeThen(onSharePdf) },
                     SheetAction(AppIcons.ToWord, "Share as Word") { closeThen(onShareWord) },
-                    SheetAction(AppIcons.Images, "Share as Images") { share(ExportFormat.Jpeg) },
-                    SheetAction(AppIcons.LongImage, "Share as Long Image") { share(ExportFormat.LongImage) },
-                    SheetAction(AppIcons.Save, "Save to Gallery") { savePages(state.pages.map { it.processedPath }, "image/jpeg") },
+                    SheetAction(AppIcons.Images, "Share as Images") { flow.start(ExportFormat.Jpeg) },
+                    SheetAction(AppIcons.LongImage, "Share as Long Image") { closeThen(onShareLongImage) },
+                    SheetAction(AppIcons.Save, "Save to Gallery") { saveToGallery(picturesOf(state.document?.title.orEmpty(), state.pages)) },
                 ).forEachIndexed { index, action ->
                     if (index > 0) SheetDivider(18.dp)
                     ShareRow(action, enabled = state.pages.isNotEmpty())
@@ -143,14 +110,6 @@ private fun PagePreviews(pages: List<Page>) = Box(Modifier.fillMaxWidth().paddin
             PageSheet(page.processedPath, "Page ${page.position + 1}", Modifier.size(181.dp, 233.dp), ContentScale.Fit)
         }
     }
-}
-
-@Composable
-private fun ShareTile(label: String, onClick: () -> Unit, modifier: Modifier, icon: @Composable () -> Unit) = Column(
-    modifier.clickable(role = Role.Button, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally,
-) {
-    Box(Modifier.size(40.dp).background(Palette.Grey1, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) { icon() }
-    Text(label, Modifier.padding(top = Space.s), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable

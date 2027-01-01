@@ -55,12 +55,14 @@ import io.github.chayanforyou.scanner.core.ui.PageSheet
 import io.github.chayanforyou.scanner.core.ui.PageTile
 import io.github.chayanforyou.scanner.core.ui.RenameDocumentDialog
 import io.github.chayanforyou.scanner.core.ui.ReorderablePage
+import io.github.chayanforyou.scanner.core.ui.SavedNotice
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.TagsDialog
 import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.dashedBorder
 import io.github.chayanforyou.scanner.core.ui.dashes
-import io.github.chayanforyou.scanner.core.ui.rememberFileSaver
+import io.github.chayanforyou.scanner.core.ui.picturesOf
+import io.github.chayanforyou.scanner.core.ui.rememberGallerySaver
 import io.github.chayanforyou.scanner.core.ui.tagEdge
 import io.github.chayanforyou.scanner.core.ui.tagInk
 import io.github.chayanforyou.scanner.core.ui.tagLabel
@@ -93,7 +95,8 @@ fun DocumentScreen(
     val snackbar = remember { SnackbarHostState() }
     var layout by rememberSaveable { mutableStateOf(if (startsAsGrid) PageLayout.Grid else PageLayout.List) }
     var dialog by remember { mutableStateOf<DocumentDialog?>(null) }
-    val savePages = rememberFileSaver { saved -> if (saved == false) send(ViewerEvent.SavingPageFailed) }
+    var saved by remember { mutableStateOf(false) }
+    val saveToGallery = rememberGallerySaver { done -> if (done) saved = true else send(ViewerEvent.SavingPageFailed) }
     ViewerEffects(viewModel, snackbar, onDocumentGone = onBack)
 
     Scaffold(
@@ -134,7 +137,7 @@ fun DocumentScreen(
             DocumentActions(
                 onRename = { dialog = DocumentDialog.Rename },
                 onTags = { dialog = DocumentDialog.Tags },
-                onSaveToGallery = { savePages(state.pages.map { it.processedPath }, "image/jpeg") },
+                onSaveToGallery = { saveToGallery(picturesOf(state.document?.title.orEmpty(), state.pages)) },
                 onToWord, onExtractText, onCollage, onCompress,
                 onManagePages = { layout = PageLayout.Grid },
                 onMerge,
@@ -151,6 +154,7 @@ fun DocumentScreen(
         )
         null -> Unit
     }
+    if (saved) SavedNotice { saved = false }
 }
 
 @Composable

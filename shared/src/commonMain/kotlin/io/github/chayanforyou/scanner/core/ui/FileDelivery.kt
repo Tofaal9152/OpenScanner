@@ -6,7 +6,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import io.github.chayanforyou.scanner.core.common.formatSize
 import io.github.chayanforyou.scanner.domain.model.Destination
 import io.github.chayanforyou.scanner.domain.model.ExportedFile
+import io.github.chayanforyou.scanner.domain.model.Page
+import io.github.chayanforyou.scanner.domain.usecase.pictureName
 import kotlinx.coroutines.launch
+
+fun picturesOf(title: String, pages: List<Page>): List<Picture> =
+    pages.mapIndexed { index, page -> Picture(page.processedPath, pictureName(title, index, pages.size)) }
 
 /** Hands finished files to the share sheet or to a folder the user picks, and says how that went. */
 @Composable

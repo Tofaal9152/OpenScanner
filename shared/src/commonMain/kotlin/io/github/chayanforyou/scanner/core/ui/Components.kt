@@ -769,3 +769,23 @@ private fun RoundIcon(icon: ImageVector, description: String?) =
 fun Modifier.dashedBorder(color: Color) = drawBehind {
     drawRoundRect(color, cornerRadius = CornerRadius(4.dp.toPx()), style = Stroke(1.dp.toPx(), pathEffect = dashes()))
 }
+
+private const val NOTICE_MILLIS = 1500L
+
+/** Says for a moment that something was saved, without being in the way. */
+@Composable
+fun SavedNotice(onEnd: () -> Unit) {
+    LaunchedEffect(Unit) {
+        delay(NOTICE_MILLIS)
+        onEnd()
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.size(91.dp).background(Palette.Black.copy(alpha = 0.8f), MaterialTheme.shapes.large),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterVertically),
+        ) {
+            Icon(AppIcons.BoldCheck, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+            Text("Saved", color = Palette.White, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}

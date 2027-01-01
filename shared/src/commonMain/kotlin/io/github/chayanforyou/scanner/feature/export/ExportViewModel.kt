@@ -15,7 +15,13 @@ import io.github.chayanforyou.scanner.domain.repository.SettingsRepository
 import io.github.chayanforyou.scanner.domain.repository.rememberSharedTo
 import io.github.chayanforyou.scanner.domain.usecase.ExportDocument
 import io.github.chayanforyou.scanner.domain.usecase.ExportRequest
+import io.github.chayanforyou.scanner.domain.usecase.SaveLongImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -45,11 +51,13 @@ sealed interface ExportEvent {
     data class Export(val destination: Destination) : ExportEvent
     data class Advanced(val done: Int) : ExportEvent
     data object Ended : ExportEvent
+    data class SaveLongImage(val title: String) : ExportEvent
     data class SharedTo(val app: String) : ExportEvent
 }
 
 sealed interface ExportEffect {
     data class Deliver(val files: List<ExportedFile>, val destination: Destination) : ExportEffect
+    data class SavedAsNew(val documentId: String) : ExportEffect
     data class Message(val text: String) : ExportEffect
 }
 
@@ -60,7 +68,7 @@ internal fun reduceExport(state: ExportState, event: ExportEvent): ExportState =
     is ExportEvent.FormatChosen -> state.copy(format = event.format)
     is ExportEvent.PageSizeChosen -> state.copy(pageSize = event.size)
     is ExportEvent.QualityChosen -> state.copy(quality = event.quality)
-    is ExportEvent.Export -> state.copy(working = true, done = 0)
+    is ExportEvent.Export, is ExportEvent.SaveLongImage -> state.copy(working = true, done = 0)
     is ExportEvent.Advanced -> state.copy(done = event.done)
     ExportEvent.Ended -> state.copy(working = false)
     is ExportEvent.SharedTo -> state
@@ -74,11 +82,19 @@ class ExportViewModel(
     private val documents: DocumentRepository,
     private val settings: SettingsRepository,
     private val exportDocument: ExportDocument,
+    private val saveLongImage: SaveLongImage,
 ) : MviViewModel<ExportState, ExportEvent, ExportEffect>(
     settings.settings.value.let { ExportState(format = format, pageSize = it.pageSize, quality = quality ?: it.quality, recentApps = it.recentShareApps) },
     ::reduceExport,
 ) {
+    val longImageTitle: String = saveLongImage.newTitle()
+
     init {
+        // The PDF settings can change while this waits below them.
+        settings.settings.map { it.pageSize to it.quality }.distinctUntilChanged().drop(1).onEach { (pageSize, quality) ->
+            send(ExportEvent.PageSizeChosen(pageSize))
+            send(ExportEvent.QualityChosen(quality))
+        }.launchIn(viewModelScope)
         viewModelScope.launch { send(ExportEvent.Loaded(documents.document(documentId))) }
         viewModelScope.launch { send(ExportEvent.PagesLoaded(documents.pages(documentId))) }
     }
@@ -86,14 +102,21 @@ class ExportViewModel(
     override fun handle(event: ExportEvent) {
         if (event is ExportEvent.SharedTo) settings.rememberSharedTo(event.app)
         if (event is ExportEvent.Renamed) viewModelScope.launch { documents.rename(documentId, event.title) }
+        if (event is ExportEvent.SaveLongImage) work {
+            emit(saveLongImage(documentId, event.title)?.let(ExportEffect::SavedAsNew) ?: ExportEffect.Message("The long image could not be saved."))
+        }
         if (event !is ExportEvent.Export) return
         val request = ExportRequest(documentId, current.format, current.pageSize, current.quality)
+        work {
+            val files = exportDocument(request) { send(ExportEvent.Advanced(it)) }
+            emit(ExportEffect.Deliver(files, event.destination))
+        }
+    }
+
+    private fun work(task: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                attempt({
-                    val files = withContext(Dispatchers.Default) { exportDocument(request) { send(ExportEvent.Advanced(it)) } }
-                    emit(ExportEffect.Deliver(files, event.destination))
-                }) { emit(ExportEffect.Message("The export failed. Check free storage and try again.")) }
+                attempt({ withContext(Dispatchers.Default) { task() } }) { emit(ExportEffect.Message("The export failed. Check free storage and try again.")) }
             } finally {
                 send(ExportEvent.Ended)
             }

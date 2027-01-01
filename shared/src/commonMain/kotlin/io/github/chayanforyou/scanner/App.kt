@@ -49,6 +49,9 @@ import io.github.chayanforyou.scanner.feature.enhance.EnhanceEvent
 import io.github.chayanforyou.scanner.feature.enhance.EnhanceScreen
 import io.github.chayanforyou.scanner.feature.enhance.EnhanceViewModel
 import io.github.chayanforyou.scanner.feature.export.ExportScreen
+import io.github.chayanforyou.scanner.feature.export.LongImageScreen
+import io.github.chayanforyou.scanner.feature.export.PdfSettingsScreen
+import io.github.chayanforyou.scanner.feature.export.PdfShareScreen
 import io.github.chayanforyou.scanner.feature.export.ShareSheet
 import io.github.chayanforyou.scanner.feature.guide.SplashScreen
 import io.github.chayanforyou.scanner.feature.importing.ImportFilesScreen
@@ -135,6 +138,15 @@ private data class TextRoute(
     val asWord: Boolean = false,
     val endsInDocument: Boolean = false,
 )
+
+@Serializable
+private data class PdfShareRoute(val documentId: String)
+
+@Serializable
+private data object PdfSettingsRoute
+
+@Serializable
+private data class LongImageRoute(val documentId: String)
 
 @Serializable
 private data object PdfToolsRoute
@@ -430,6 +442,21 @@ private fun MainScreens() {
                 koinViewModel { parametersOf(route.documentId, route.format, ExportQuality.Small.takeIf { route.compressed }) }, onBack = { back(entry) },
             )
         }
+        composable<PdfShareRoute> { entry ->
+            PdfShareScreen(
+                koinViewModel { parametersOf(entry.toRoute<PdfShareRoute>().documentId, ExportFormat.Pdf, null) },
+                onPreferences = { entry.once { nav.navigate(PdfSettingsRoute) } },
+                onBack = { back(entry) },
+            )
+        }
+        composable<PdfSettingsRoute> { entry -> PdfSettingsScreen(koinViewModel(), onBack = { back(entry) }) }
+        composable<LongImageRoute> { entry ->
+            LongImageScreen(
+                koinViewModel { parametersOf(entry.toRoute<LongImageRoute>().documentId, ExportFormat.LongImage, null) },
+                onSaved = { nav.navigate(DocumentRoute(it)) { popUpTo<LongImageRoute> { inclusive = true } } },
+                onBack = { back(entry) },
+            )
+        }
         composable<PdfToolsRoute> { entry ->
             PdfToolsScreen(onOpen = { entry.once { nav.navigate(PickDocumentRoute(it)) } }, onBack = { back(entry) })
         }
@@ -469,8 +496,9 @@ private fun MainScreens() {
         DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
         ShareSheet(
             koinViewModel(viewModelStoreOwner = owner) { parametersOf(documentId, ExportFormat.Pdf, null) },
-            onSharePdf = { nav.navigate(ExportRoute(documentId)) },
+            onSharePdf = { nav.navigate(PdfShareRoute(documentId)) },
             onShareWord = { nav.navigate(TextRoute(documentId, asWord = true)) },
+            onShareLongImage = { nav.navigate(LongImageRoute(documentId)) },
             onDismiss = { sharedDocument = null },
         )
     }

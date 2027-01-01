@@ -5,19 +5,23 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ComponentName
+import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +43,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.ComponentRegistry
+import io.github.chayanforyou.scanner.core.common.APP_NAME
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -277,4 +282,42 @@ private object CreateFile : ActivityResultContract<Pair<String, String>, Uri?>()
 
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
         intent?.data.takeIf { resultCode == Activity.RESULT_OK }
+}
+
+@Composable
+actual fun rememberGallerySaver(onResult: (saved: Boolean) -> Unit): (List<Picture>) -> Unit {
+    val callback by rememberUpdatedState(onResult)
+    // Before Android 10 writing to the gallery needs access to all files, so the user picks the place instead.
+    val saveElsewhere = rememberFileSaver { saved -> if (saved != null) callback(saved) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return { pictures ->
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) saveElsewhere(pictures.map(Picture::path), "image/jpeg")
+        else scope.launch { callback(withContext(Dispatchers.IO) { context.addToGallery(pictures) }) }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.Q)
+private fun Context.addToGallery(pictures: List<Picture>): Boolean {
+    val added = mutableListOf<Uri>()
+    return try {
+        pictures.forEach { picture ->
+            val entry = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, picture.fileName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/$APP_NAME")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, entry) ?: throw IOException("No place for ${picture.fileName}")
+            added += uri
+            val out = contentResolver.openOutputStream(uri, "w") ?: throw IOException("No output for ${picture.fileName}")
+            out.use { File(picture.path).inputStream().use { file -> file.copyTo(it) } }
+        }
+        val finished = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+        added.forEach { contentResolver.update(it, finished, null, null) }
+        true
+    } catch (_: IOException) {
+        added.forEach { contentResolver.delete(it, null, null) }
+        false
+    }
 }

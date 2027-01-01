@@ -14,6 +14,7 @@ import io.github.chayanforyou.scanner.domain.usecase.ReadPageText
 import io.github.chayanforyou.scanner.domain.usecase.RenderPage
 import io.github.chayanforyou.scanner.domain.usecase.RenderPreview
 import io.github.chayanforyou.scanner.domain.usecase.ReplacePage
+import io.github.chayanforyou.scanner.domain.usecase.SaveLongImage
 import org.koin.dsl.module
 
 val domainModule = module {
@@ -25,6 +26,7 @@ val domainModule = module {
     factory { ReadPageText(get(), get()) }
     factory { ExportText(get(), get()) }
     factory { ExportDocument(get(), get(), get(), get(), get()) }
+    factory { SaveLongImage(get(), get(), get(), get()) }
     factory { ImportImages(get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { CopyCards(get(), get(), get(), get(), get()) }
     factory { MakeCollage(get(), get(), get(), get(), get(), get()) }

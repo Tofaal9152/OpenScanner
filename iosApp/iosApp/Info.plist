@@ -11,6 +11,8 @@
 	</dict>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Your photos are shown so that you can choose which to import. They stay on this device.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Pages you save to the gallery are added to your photos.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>

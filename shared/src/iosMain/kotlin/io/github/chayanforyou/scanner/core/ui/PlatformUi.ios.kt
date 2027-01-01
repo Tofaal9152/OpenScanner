@@ -17,7 +17,11 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
+import platform.Photos.PHAccessLevelAddOnly
 import platform.Photos.PHAccessLevelReadWrite
+import platform.Photos.PHAssetCreationRequest
+import platform.Photos.PHAssetResourceCreationOptions
+import platform.Photos.PHAssetResourceTypePhoto
 import platform.Photos.PHAuthorizationStatusAuthorized
 import platform.Photos.PHAuthorizationStatusDenied
 import platform.Photos.PHAuthorizationStatusLimited
@@ -204,4 +208,21 @@ private class SaveDelegate(private val onResult: (Boolean?) -> Unit) : NSObject(
     override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) = onResult(true)
 
     override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) = onResult(null)
+}
+
+@Composable
+actual fun rememberGallerySaver(onResult: (saved: Boolean) -> Unit): (List<Picture>) -> Unit {
+    val callback by rememberUpdatedState(onResult)
+    return { pictures ->
+        // A refusal makes the changes fail, which is reported like any other failure.
+        PHPhotoLibrary.requestAuthorizationForAccessLevel(PHAccessLevelAddOnly) {
+            PHPhotoLibrary.sharedPhotoLibrary().performChanges({
+                pictures.forEach { picture ->
+                    val options = PHAssetResourceCreationOptions().apply { originalFilename = picture.fileName }
+                    PHAssetCreationRequest.creationRequestForAsset()
+                        .addResourceWithType(PHAssetResourceTypePhoto, NSURL.fileURLWithPath(picture.path), options)
+                }
+            }) { saved, _ -> dispatch_async(dispatch_get_main_queue()) { callback(saved) } }
+        }
+    }
 }

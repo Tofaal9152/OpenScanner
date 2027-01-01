@@ -54,6 +54,7 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 is ExportEffect.Deliver -> deliver(effect.files, effect.destination)
+                is ExportEffect.SavedAsNew -> Unit
                 is ExportEffect.Message -> snackbar.showSnackbar(effect.text)
             }
         }
@@ -112,7 +113,7 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
     if (sharing.isNotEmpty()) ShareViaSheet(sharing, state.recentApps, { send(ExportEvent.SharedTo(it)) }) { sharing = emptyList() }
 }
 
-private fun ExportQuality.note() = when (this) {
+internal fun ExportQuality.note() = when (this) {
     ExportQuality.High -> "Full resolution, best for printing."
     ExportQuality.Medium -> "Sharp on screen, smaller file."
     ExportQuality.Small -> "Smallest file, good for sending."
