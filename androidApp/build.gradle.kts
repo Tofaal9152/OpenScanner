@@ -105,3 +105,7 @@ android {
         prefab = true
     }
 }
+
+base {
+    archivesName = "OpenScanner-${android.defaultConfig.versionName}"
+}
