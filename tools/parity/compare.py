@@ -77,7 +77,7 @@ def main():
 
     # image
     imgs = []
-    for p, label in ((rd, "REFERENCE"), (nd, "RESCANNER")):
+    for p, label in ((rd, "REFERENCE"), (nd, "OPENSCANNER")):
         im = Image.open(p / "full.png").convert("RGB")
         im = im.resize((TW, round(im.height * TW / im.width)), Image.LANCZOS)
         imgs.append((im, label))
@@ -134,7 +134,7 @@ def main():
                    f"{f(step)} | {f(dw) if same else '-'} | {f(dh) if same else '-'} | {f(nodew)} | "
                    f"{'!' if bad else ''} |")
     out += ["", "## Only in reference", *([f"- {t}" for t in only_ref] or ["- (none)"]),
-            "", "## Only in ReScanner", *([f"- {t}" for t in only_ns] or ["- (none)"]), ""]
+            "", "## Only in OpenScanner", *([f"- {t}" for t in only_ns] or ["- (none)"]), ""]
     rep = base / f"{state}-report.md"
     rep.write_text("\n".join(out))
     print(f"wrote {sbs}\nwrote {rep}  matched={len(rows_)} flagged={flagged}"

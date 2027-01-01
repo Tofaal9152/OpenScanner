@@ -1,6 +1,6 @@
 # Parity tools
 
-Compare the screens of CamScanner (`ref`) with ReScanner (`ns`) on a connected Android device.
+Compare the screens of CamScanner (`ref`) with OpenScanner (`ns`) on a connected Android device.
 Needs `adb`, Python 3 and Pillow. Choose the device with `ANDROID_SERIAL`. Output goes to `parity/`, which git ignores.
 
 ```

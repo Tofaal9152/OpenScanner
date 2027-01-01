@@ -1,4 +1,4 @@
-# ReScanner — CamScanner Native Engine Contract (extracted)
+# OpenScanner — CamScanner Native Engine Contract (extracted)
 
 Source: decompiled `com.intsig.camscanner` APK. All paths relative to `jadx_out/sources/`.
 JNI binds by symbol name `Java_<pkg>_<Class>_<method>`. Keep package+class+signatures VERBATIM or UnsatisfiedLinkError.

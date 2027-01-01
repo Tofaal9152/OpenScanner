@@ -9,7 +9,7 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 
-namespace rescanner {
+namespace scanner {
 namespace {
 
 constexpr int kDetectSide = 640;
@@ -874,4 +874,4 @@ cv::Size recompressFile(const std::string& in, const std::string& out, int maxSi
     return img.size();
 }
 
-}  // namespace rescanner
+}  // namespace scanner

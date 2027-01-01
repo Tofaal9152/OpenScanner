@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		40A3AD7FE99B624772FB6636 /* ReScanner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReScanner.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		40A3AD7FE99B624772FB6636 /* OpenScanner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenScanner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -59,7 +59,7 @@
 		778A052825711E2DCA9F2A67 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				40A3AD7FE99B624772FB6636 /* ReScanner.app */,
+				40A3AD7FE99B624772FB6636 /* OpenScanner.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -87,7 +87,7 @@
 			packageProductDependencies = (
 			);
 			productName = iosApp;
-			productReference = 40A3AD7FE99B624772FB6636 /* ReScanner.app */;
+			productReference = 40A3AD7FE99B624772FB6636 /* OpenScanner.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */

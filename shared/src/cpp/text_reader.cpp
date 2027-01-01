@@ -10,7 +10,7 @@
 
 #include "scan_core.h"
 
-namespace rescanner {
+namespace scanner {
 namespace {
 
 constexpr int kLongestSide = 3000;
@@ -79,4 +79,4 @@ std::string readTextFile(const std::string& path, const std::string& dataDir, co
     return out.str();
 }
 
-}  // namespace rescanner
+}  // namespace scanner

@@ -34,7 +34,7 @@ auto guarded(JNIEnv* env, F&& body) -> decltype(body()) {
     return {};
 }
 
-jfloatArray packDetection(JNIEnv* env, const rescanner::Detection& d) {
+jfloatArray packDetection(JNIEnv* env, const scanner::Detection& d) {
     jfloat values[9];
     for (int i = 0; i < 4; ++i) {
         values[i * 2] = d.quad[i].x;
@@ -51,10 +51,10 @@ jlong packSize(const cv::Size& s) { return (static_cast<jlong>(s.width) << 32) |
 }  // namespace
 
 #define JNI_FN(ret, name) \
-    extern "C" JNIEXPORT ret JNICALL Java_io_github_chayanforyou_rescanner_engine_nativelib_NativeScanCore_##name
+    extern "C" JNIEXPORT ret JNICALL Java_io_github_chayanforyou_openscanner_engine_nativelib_NativeScanCore_##name
 
 JNI_FN(jfloatArray, detect)(JNIEnv* env, jobject, jstring path) {
-    return guarded(env, [&] { return packDetection(env, rescanner::detectPageFile(toString(env, path))); });
+    return guarded(env, [&] { return packDetection(env, scanner::detectPageFile(toString(env, path))); });
 }
 
 JNI_FN(jfloatArray, detectFrame)(JNIEnv* env, jobject, jbyteArray pixels, jint width, jint height, jint rowBytes,
@@ -68,7 +68,7 @@ JNI_FN(jfloatArray, detectFrame)(JNIEnv* env, jobject, jbyteArray pixels, jint w
         std::vector<unsigned char> copy(needed);
         env->GetByteArrayRegion(pixels, 0, static_cast<jsize>(needed), reinterpret_cast<jbyte*>(copy.data()));
         return packDetection(
-            env, rescanner::detectPageFrame(copy.data(), width, height, rowBytes, quarterTurns, blueFirst == JNI_TRUE));
+            env, scanner::detectPageFrame(copy.data(), width, height, rowBytes, quarterTurns, blueFirst == JNI_TRUE));
     });
 }
 
@@ -78,27 +78,27 @@ JNI_FN(jlong, render)(JNIEnv* env, jobject, jstring in, jstring out, jfloatArray
         if (env->GetArrayLength(quad) != 8) throw std::runtime_error("Quad needs 8 values");
         jfloat q[8];
         env->GetFloatArrayRegion(quad, 0, 8, q);
-        rescanner::Edits edits{};
+        scanner::Edits edits{};
         for (int i = 0; i < 4; ++i) edits.quad[i] = {q[i * 2], q[i * 2 + 1]};
         edits.quarterTurns = turns;
-        edits.filter = static_cast<rescanner::Filter>(filter);
+        edits.filter = static_cast<scanner::Filter>(filter);
         edits.brightness = brightness;
         edits.contrast = contrast;
         edits.details = details;
-        return packSize(rescanner::renderFile(toString(env, in), toString(env, out), edits, maxSide, quality));
+        return packSize(scanner::renderFile(toString(env, in), toString(env, out), edits, maxSide, quality));
     });
 }
 
 JNI_FN(void, clearPaper)(JNIEnv* env, jobject, jstring in, jstring out) {
     guarded(env, [&]() -> jlong {
-        rescanner::clearPaperFile(toString(env, in), toString(env, out));
+        scanner::clearPaperFile(toString(env, in), toString(env, out));
         return 0;
     });
 }
 
 JNI_FN(jlong, recompress)(JNIEnv* env, jobject, jstring in, jstring out, jint maxSide, jint quality) {
     return guarded(env, [&]() -> jlong {
-        return packSize(rescanner::recompressFile(toString(env, in), toString(env, out), maxSide, quality));
+        return packSize(scanner::recompressFile(toString(env, in), toString(env, out), maxSide, quality));
     });
 }
 
@@ -108,7 +108,7 @@ JNI_FN(jbyteArray, readText)(JNIEnv* env, jobject, jstring path, jstring dataDir
         const jmethodID report = env->GetMethodID(env->GetObjectClass(progress), "report", "(I)Z");
         if (report == nullptr) return nullptr;
         const std::string text =
-            rescanner::readTextFile(toString(env, path), toString(env, dataDir), toString(env, languages), [&](int percent) {
+            scanner::readTextFile(toString(env, path), toString(env, dataDir), toString(env, languages), [&](int percent) {
                 const bool goOn = env->CallBooleanMethod(progress, report, percent) == JNI_TRUE;
                 return goOn && !env->ExceptionCheck();
             });

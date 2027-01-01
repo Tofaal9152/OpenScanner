@@ -5,7 +5,7 @@
 #include <opencv2/core.hpp>
 
 // Platform-neutral document scanning core. No JNI or Android headers belong here.
-namespace rescanner {
+namespace scanner {
 
 // Corners in normalised [0,1] coordinates, clockwise from top-left.
 using Quad = std::array<cv::Point2f, 4>;
@@ -49,4 +49,4 @@ void clearPaperFile(const std::string& in, const std::string& out);
 cv::Mat evenlyLitGray(const std::string& path, int maxSide);
 cv::Size recompressFile(const std::string& in, const std::string& out, int maxSide, int quality);
 
-}  // namespace rescanner
+}  // namespace scanner

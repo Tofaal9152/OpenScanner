@@ -1,4 +1,4 @@
-rootProject.name = "ReScanner"
+rootProject.name = "OpenScanner"
 
 pluginManagement {
     repositories {

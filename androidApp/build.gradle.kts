@@ -35,7 +35,7 @@ val buildTesseractAndroid = tasks.register<Exec>("buildTesseractAndroid") {
 tasks.matching { it.name.startsWith("configureCMake") }.configureEach { dependsOn(buildTesseractAndroid) }
 
 android {
-    namespace = "io.github.chayanforyou.rescanner"
+    namespace = "io.github.chayanforyou.openscanner"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -44,7 +44,7 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        applicationId = "io.github.chayanforyou.rescanner"
+        applicationId = "io.github.chayanforyou.openscanner"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1

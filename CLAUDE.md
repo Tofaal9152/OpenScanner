@@ -1,4 +1,4 @@
-# ReScanner: working rules
+# OpenScanner: working rules
 
 ## Code
 

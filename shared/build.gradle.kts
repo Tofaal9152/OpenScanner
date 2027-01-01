@@ -36,7 +36,7 @@ val fetchTextData = tasks.register<Exec>("fetchTextData") {
 }
 
 compose.resources {
-    packageOfResClass = "io.github.chayanforyou.rescanner.resources"
+    packageOfResClass = "io.github.chayanforyou.openscanner.resources"
     customDirectory("commonMain", fetchTextData.map { rootProject.layout.projectDirectory.dir("third_party/text-data") })
 }
 
@@ -57,11 +57,11 @@ kotlin {
             openCvVersion.set(libs.versions.opencv)
             openCvDir.set(openCvIos.dir(sdkName))
             tesseractDir.set(tesseract.dir(sdkName))
-            sources.from(listOf("scan_core.cpp", "scan_core.h", "text_reader.cpp", "text_reader.h", "rescanner_c.cpp", "rescanner_c.h").map { "src/cpp/$it" })
+            sources.from(listOf("scan_core.cpp", "scan_core.h", "text_reader.cpp", "text_reader.h", "scanner_c.cpp", "scanner_c.h").map { "src/cpp/$it" })
             outputDir.set(coreDir)
         }
-        val interop = iosTarget.compilations.getByName("main").cinterops.create("rescannerCore") {
-            definitionFile.set(file("src/cpp/rescannerCore.def"))
+        val interop = iosTarget.compilations.getByName("main").cinterops.create("scannerCore") {
+            definitionFile.set(file("src/cpp/scannerCore.def"))
             includeDirs(file("src/cpp"))
             extraOpts("-libraryPath", coreDir.get().asFile.path, "-libraryPath", tesseract.dir("$sdkName/lib").asFile.path)
         }
@@ -74,7 +74,7 @@ kotlin {
         }
     }
     android {
-        namespace = "io.github.chayanforyou.rescanner.shared"
+        namespace = "io.github.chayanforyou.openscanner.shared"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -156,7 +156,7 @@ room3 {
     schemaDirectory("$projectDir/schemas")
 }
 
-/** Compiles the shared C++ scan core into librescanner_core.a for one iOS SDK. OpenCV itself is linked by the app. */
+/** Compiles the shared C++ scan core into libscanner_core.a for one iOS SDK. OpenCV itself is linked by the app. */
 @CacheableTask
 abstract class BuildScanCoreTask @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
     /** .cpp files are compiled; headers are listed so a change to one triggers a rebuild. */
@@ -202,7 +202,7 @@ abstract class BuildScanCoreTask @Inject constructor(private val exec: ExecOpera
         }
         exec.exec {
             commandLine(
-                listOf("xcrun", "--sdk", sdk.get(), "libtool", "-static", "-o", out.resolve("librescanner_core.a").path) +
+                listOf("xcrun", "--sdk", sdk.get(), "libtool", "-static", "-o", out.resolve("libscanner_core.a").path) +
                     objects.map { it.path },
             )
         }

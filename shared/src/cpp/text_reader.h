@@ -3,7 +3,7 @@
 #include <functional>
 #include <string>
 
-namespace rescanner {
+namespace scanner {
 
 // Gets the percentage done so far; returning false stops the reading.
 using ReadingProgress = std::function<bool(int percent)>;
@@ -15,4 +15,4 @@ using ReadingProgress = std::function<bool(int percent)>;
 std::string readTextFile(const std::string& path, const std::string& dataDir, const std::string& languages,
                          const ReadingProgress& onProgress);
 
-}  // namespace rescanner
+}  // namespace scanner
