@@ -4,7 +4,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.Palette
+import kotlinx.serialization.Serializable
 
+@Serializable
 enum class PdfTool(val label: String, internal val icon: ImageVector, internal val accent: Color, internal val converts: Boolean = false) {
     ToImages("PDF to Images", AppIcons.ImportImages, Palette.ToolTeal, converts = true),
     ToLongImage("PDF to Long Image", AppIcons.PageList, Palette.ToolBlue, converts = true),

@@ -24,6 +24,7 @@ import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import io.github.chayanforyou.scanner.core.ui.AppTheme
 import io.github.chayanforyou.scanner.core.ui.addPhotoLibrary
+import io.github.chayanforyou.scanner.core.ui.enumArgument
 import io.github.chayanforyou.scanner.domain.model.ExportFormat
 import io.github.chayanforyou.scanner.domain.model.ExportQuality
 import io.github.chayanforyou.scanner.domain.usecase.PageImports
@@ -63,6 +64,8 @@ import org.koin.core.parameter.parametersOf
 
 private const val NEW_PAGES = "newPages"
 private const val PICKED_FILES = "pickedFiles"
+
+private val enumArguments = mapOf(enumArgument<ScanMode>(), enumArgument<MarkupTool>(), enumArgument<ExportFormat>(), enumArgument<PdfTool>())
 
 @Serializable
 private data object HomeRoute
@@ -242,7 +245,7 @@ fun App() {
                     onBack = { back(entry) },
                 )
             }
-            composable<CameraRoute> { entry ->
+            composable<CameraRoute>(enumArguments) { entry ->
                 val route = entry.toRoute<CameraRoute>()
                 val viewModel = koinViewModel<CameraViewModel> {
                     parametersOf(ScanTarget(route.intoDocument, route.folderId, route.replacesPage, route.mode))
@@ -294,7 +297,7 @@ fun App() {
                     onBack = { back(entry) },
                 )
             }
-            composable<EnhanceRoute> { entry ->
+            composable<EnhanceRoute>(enumArguments) { entry ->
                 val route = entry.toRoute<EnhanceRoute>()
                 val viewModel = koinViewModel<EnhanceViewModel> { parametersOf(route.documentId, route.pageIds) }
                 val newPages by entry.savedStateHandle.getStateFlow(NEW_PAGES, emptyList<String>()).collectAsStateWithLifecycle()
@@ -369,7 +372,7 @@ fun App() {
                     onClose = { back(entry) },
                 )
             }
-            composable<MarkupRoute> { entry ->
+            composable<MarkupRoute>(enumArguments) { entry ->
                 val route = entry.toRoute<MarkupRoute>()
                 MarkupScreen(
                     koinViewModel { parametersOf(route.documentId, route.tool, route.pageId) },
@@ -397,7 +400,7 @@ fun App() {
                     onBack = { back(entry) },
                 )
             }
-            composable<ExportRoute> { entry ->
+            composable<ExportRoute>(enumArguments) { entry ->
                 val route = entry.toRoute<ExportRoute>()
                 ExportScreen(
                     koinViewModel { parametersOf(route.documentId, route.format, ExportQuality.Small.takeIf { route.compressed }) }, onBack = { back(entry) },
@@ -406,7 +409,7 @@ fun App() {
             composable<PdfToolsRoute> { entry ->
                 PdfToolsScreen(onOpen = { entry.once { nav.navigate(PickDocumentRoute(it)) } }, onBack = { back(entry) })
             }
-            composable<PickDocumentRoute> { entry ->
+            composable<PickDocumentRoute>(enumArguments) { entry ->
                 val tool = entry.toRoute<PickDocumentRoute>().tool
                 PickDocumentScreen(
                     tool, koinInject(), onBack = { back(entry) },

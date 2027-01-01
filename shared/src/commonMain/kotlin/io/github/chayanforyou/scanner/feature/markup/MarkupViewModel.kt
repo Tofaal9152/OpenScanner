@@ -28,7 +28,9 @@ import io.github.chayanforyou.scanner.domain.repository.SignatureRepository
 import io.github.chayanforyou.scanner.domain.usecase.EditPage
 import io.github.chayanforyou.scanner.domain.usecase.RenderPreview
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
+@Serializable
 enum class MarkupTool(val title: String) {
     Sign("Sign"),
     Text("Insert Text"),

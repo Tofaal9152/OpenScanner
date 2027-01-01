@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.serialization.Serializable
 
 enum class CaptureMode(val label: String) { Single("Single"), Batch("Batch") }
 
@@ -36,6 +37,7 @@ enum class CaptureMode(val label: String) { Single("Single"), Batch("Batch") }
 enum class BookSpread(val label: String) { Single("Single"), Double("Double") }
 
 /** What is photographed, and what for. */
+@Serializable
 enum class ScanMode(val label: String) {
     Document("Scan"), Text("Extract Text"), Word("To Word"), Sign("Sign"), Erase("Smart Erase"), IdCards("ID Cards"), Book("Book");
 
