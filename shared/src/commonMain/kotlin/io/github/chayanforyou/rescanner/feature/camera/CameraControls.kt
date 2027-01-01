@@ -1,9 +1,13 @@
 package io.github.chayanforyou.rescanner.feature.camera
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +32,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,10 +46,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -60,6 +67,9 @@ import io.github.chayanforyou.rescanner.core.ui.Space
 import io.github.chayanforyou.rescanner.core.ui.ToolButton
 import io.github.chayanforyou.rescanner.domain.model.AppSettings
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private fun FlashMode.icon(): ImageVector = when (this) {
     FlashMode.On -> RsIcons.FlashOn
@@ -292,12 +302,27 @@ internal fun BatchThumbnail(photos: List<String>, enabled: Boolean, onClick: () 
 private val ModeStripHeight = 28.dp
 private val ModeNames = listOf("Extract Text", "To Word", "Sign", "Scan", "Smart Erase", "ID Cards", "Book")
 
-/** The mode in use sits under the mark in the middle, and the others stand to its left and right. */
+/** The mode in use sits under the mark in the middle. Dragging brings another one there, and letting go takes the nearest. */
 @Composable
 private fun ModeStrip(title: String?, mode: ScanMode, showOthers: Boolean, actions: ShutterActions) {
     val names = if (showOthers) ModeNames else listOf(title ?: mode.label)
     val current = if (showOthers) names.indexOf(mode.label) else 0
-    Box(Modifier.fillMaxWidth().height(ModeStripHeight).clipToBounds()) {
+    val widths = modeLabelWidths(names)
+    val centers = remember(widths) { widths.runningFold(0) { x, width -> x + width }.zip(widths) { start, width -> start + width / 2f } }
+    val position = remember(centers) { Animatable(centers[current]).apply { updateBounds(centers.first(), centers.last()) } }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(centers, current) { position.animateTo(centers[current]) }
+
+    fun chooseNearest() {
+        val nearest = ScanMode.entries.minBy { abs(centers[names.indexOf(it.label)] - position.value) }
+        if (nearest == mode) scope.launch { position.animateTo(centers[current]) } else actions.onMode(nearest)
+    }
+    Box(
+        Modifier.fillMaxWidth().height(ModeStripHeight).clipToBounds().draggable(
+            rememberDraggableState { moved -> scope.launch { position.snapTo(position.value - moved) } },
+            Orientation.Horizontal, enabled = showOthers, onDragStopped = { chooseNearest() },
+        ),
+    ) {
         Layout(
             content = {
                 names.forEachIndexed { index, name ->
@@ -308,11 +333,10 @@ private fun ModeStrip(title: String?, mode: ScanMode, showOthers: Boolean, actio
                 }
             },
         ) { measurables, constraints ->
-            val labels = measurables.map { it.measure(Constraints.fixedHeight(constraints.maxHeight)) }
+            val labels = measurables.mapIndexed { i, label -> label.measure(Constraints.fixed(widths[i], constraints.maxHeight)) }
             layout(constraints.maxWidth, constraints.maxHeight) {
-                val starts = labels.runningFold(0) { x, label -> x + label.width }
-                val shift = (constraints.maxWidth - labels[current].width) / 2 - starts[current]
-                labels.forEachIndexed { i, label -> label.place(starts[i] + shift, 0) }
+                var x = (constraints.maxWidth / 2f - position.value).roundToInt()
+                labels.forEach { label -> label.place(x, 0); x += label.width }
             }
         }
         Box(
@@ -322,15 +346,19 @@ private fun ModeStrip(title: String?, mode: ScanMode, showOthers: Boolean, actio
     }
 }
 
+/** Every label takes the room of the larger size, so the gaps between them stay even. */
+@Composable
+private fun modeLabelWidths(names: List<String>): List<Int> {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodyMedium
+    val gaps = with(LocalDensity.current) { 26.dp.roundToPx() }
+    return remember(names, measurer, style, gaps) { names.map { measurer.measure(it, style, maxLines = 1).size.width + gaps } }
+}
+
 @Composable
 private fun ModeLabel(name: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 13.dp).padding(top = Space.s),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(Modifier.selectable(selected, role = Role.Tab, onClick = onClick).padding(top = Space.s), contentAlignment = Alignment.Center) {
         val style = MaterialTheme.typography.run { if (selected) bodyMedium else bodySmall }
-        // Every label takes the room of the larger size, so the gaps between them stay even.
-        Text(name, Modifier.alpha(0f).clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
         Text(name, color = if (selected) MaterialTheme.colorScheme.primary else Palette.Grey3, style = style, maxLines = 1)
     }
 }
