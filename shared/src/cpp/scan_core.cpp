@@ -25,6 +25,8 @@ constexpr double kWhite = 0.9;
 constexpr double kEcoLevel = 0.72;
 constexpr double kEcoGain = 3.5;
 constexpr double kInkNoise = 12;
+constexpr double kPaperSpread = 10;
+constexpr int kFewestLetters = 12;
 
 const Quad kFullFrame = {cv::Point2f(0, 0), cv::Point2f(1, 0), cv::Point2f(1, 1), cv::Point2f(0, 1)};
 
@@ -284,8 +286,9 @@ void fillPrintedAreas(cv::Mat& bg) {
     if (!any) return;
     cv::dilate(hole, hole, cv::getStructuringElement(cv::MORPH_ELLIPSE, {7, 7}));
 
-    // Weighted blur over paper pixels only. The faint wide-closing term covers spots with no paper in reach.
-    cv::Mat weight, values, base, sum, total;
+    // Weighted blur over paper pixels only. In the middle of a large picture no paper is in reach, so a faint term
+    // brings in the paper from farther away, and the wide closing where there is none at all.
+    cv::Mat weight, values, base, sum, total, farSum, farTotal;
     cv::Mat(255 - hole).convertTo(weight, CV_32F, 1 / 255.0);
     bg.convertTo(values, CV_32F);
     paper.convertTo(base, CV_32F);
@@ -295,6 +298,9 @@ void fillPrintedAreas(cv::Mat& bg) {
     const double sigma = side / 24.0;
     cv::GaussianBlur(values.mul(weights), sum, {0, 0}, sigma);
     cv::GaussianBlur(weights, total, {0, 0}, sigma);
+    cv::GaussianBlur(values.mul(weights), farSum, {0, 0}, sigma * 3);
+    cv::GaussianBlur(weights, farTotal, {0, 0}, sigma * 3);
+    cv::divide(farSum + base * 0.002, farTotal + cv::Scalar::all(0.002), base);
     cv::Mat filled;
     cv::divide(sum + base * 0.002, total + cv::Scalar::all(0.002), filled);
     filled.convertTo(filled, CV_8U);
@@ -318,6 +324,40 @@ cv::Mat estimateBackground(const cv::Mat& src) {
     cv::Mat bg;
     cv::resize(estimateSmallBackground(src), bg, src.size(), 0, 0, cv::INTER_LINEAR);
     return bg;
+}
+
+// How far the colours behind the ink differ from each other. One lamp tints a whole page alike, a picture does not.
+double colourSpread(const cv::Mat& bg) {
+    cv::Mat values, lab;
+    bg.convertTo(values, CV_32F, 1 / 255.0);
+    cv::cvtColor(values, lab, cv::COLOR_BGR2Lab);
+    const cv::Scalar mean = cv::mean(lab);
+    double sum = 0;
+    for (int y = 0; y < lab.rows; ++y) {
+        const auto* row = lab.ptr<cv::Vec3f>(y);
+        for (int x = 0; x < lab.cols; ++x) sum += std::hypot(row[x][1] - mean[1], row[x][2] - mean[2]);
+    }
+    return sum / static_cast<double>(lab.total());
+}
+
+// The light a page is divided by. A picture that fills the page has no paper to read it from, so there only the
+// brightness of its wide surroundings counts, which leaves colours and dark areas as they are.
+cv::Mat estimateLight(const cv::Mat& src) {
+    cv::Mat light = estimateSmallBackground(src);
+    const double picture = std::clamp((colourSpread(light) - kPaperSpread) / kPaperSpread, 0.0, 1.0);
+    if (picture > 0) {
+        std::vector<cv::Mat> ch;
+        cv::split(light, ch);
+        cv::Mat level = cv::max(cv::max(ch[0], ch[1]), ch[2]), wide;
+        const int side = std::max(level.cols, level.rows);
+        cv::morphologyEx(level, level, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_RECT, {side / 3 | 1, side / 3 | 1}));
+        cv::GaussianBlur(level, level, {0, 0}, side / 10.0);
+        cv::merge(std::vector<cv::Mat>(3, level), wide);
+        cv::addWeighted(wide, picture, light, 1 - picture, 0, light);
+    }
+    cv::Mat out;
+    cv::resize(light, out, src.size(), 0, 0, cv::INTER_LINEAR);
+    return out;
 }
 
 // CamScanner weighs red and blue the other way round (0.11 R, 0.59 G, 0.30 B). It shows on coloured paper.
@@ -472,7 +512,7 @@ cv::Mat finished(const cv::Mat& flat, const Finish& f) {
 // A watermark is pale and its strokes are wider than those of text. Closing with a kernel between the two leaves only
 // the watermark, whose tint is then divided out of the photo. Everything else keeps its look.
 cv::Mat withoutWatermark(const cv::Mat& bgr) {
-    const cv::Mat flat = divideByBackground(bgr, estimateBackground(bgr), 85);
+    const cv::Mat flat = divideByBackground(bgr, estimateLight(bgr), 85);
     const int wide = oddShare(bgr, 190);
     cv::Mat mark;
     cv::morphologyEx(flat, mark, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_ELLIPSE, {wide, wide}));
@@ -564,6 +604,44 @@ cv::Mat turned(const cv::Mat& img, int quarterTurns) {
     }
 }
 
+// A picture printed on a page has a stronger outline than the page itself. What gives it away is the paper around it:
+// even, brighter than the picture and with writing on it.
+bool liesOnWrittenPaper(const cv::Mat& bgr, const Quad& quad) {
+    const cv::Mat gray = toGray(bgr);
+    std::vector<cv::Point> outline;
+    for (const auto& p : quad) outline.emplace_back(cvRound(p.x * (bgr.cols - 1)), cvRound(p.y * (bgr.rows - 1)));
+    cv::Mat inside = cv::Mat::zeros(gray.size(), CV_8U);
+    cv::fillConvexPoly(inside, outline, 255);
+    cv::Mat around, paper;
+    cv::dilate(inside, around, square(13));
+    around = ~around;
+    if (cv::countNonZero(around) < static_cast<int>(gray.total()) / 20) return false;
+    cv::morphologyEx(gray, paper, cv::MORPH_CLOSE, square(15));
+
+    const auto levelsOf = [&](const cv::Mat& mask) {
+        std::vector<uchar> found;
+        for (int y = 0; y < paper.rows; ++y) {
+            for (int x = 0; x < paper.cols; ++x) if (mask.at<uchar>(y, x)) found.push_back(paper.at<uchar>(y, x));
+        }
+        std::sort(found.begin(), found.end());
+        return found;
+    };
+    const auto outer = levelsOf(around), inner = levelsOf(inside);
+    if (inner.empty() || outer[outer.size() / 20] < outer[outer.size() * 19 / 20] * 0.85) return false;
+    if (outer[outer.size() / 2] < inner[inner.size() / 2] * 1.1) return false;
+
+    cv::Mat limit, labels, stats, centroids;
+    paper.convertTo(limit, CV_8U, 0.75);
+    const cv::Mat ink = (gray < limit) & around;
+    const int count = cv::connectedComponentsWithStats(ink, labels, stats, centroids, 8, CV_32S);
+    int letters = 0;
+    for (int i = 1; i < count; ++i) {
+        const int height = stats.at<int>(i, cv::CC_STAT_HEIGHT);
+        letters += height >= 3 && height <= gray.rows / 15;
+    }
+    return letters >= kFewestLetters;
+}
+
 }  // namespace
 
 Detection detectPage(const cv::Mat& bgr) {
@@ -630,6 +708,7 @@ Detection detectPage(const cv::Mat& bgr) {
     }
     if (best == frame) return {kFullFrame, 0};
     for (auto& p : best) p = {std::clamp(p.x / w, 0.f, 1.f), std::clamp(p.y / h, 0.f, 1.f)};
+    if (liesOnWrittenPaper(small, best)) return {kFullFrame, 0};
     return {best, std::min(score, 1.f)};
 }
 
@@ -658,12 +737,12 @@ cv::Mat flatten(const cv::Mat& bgr, const Quad& quad) {
 cv::Mat applyFilter(const cv::Mat& bgr, Filter filter) {
     switch (filter) {
         case Filter::Magic:
-            return finished(divideByBackground(bgr, estimateBackground(bgr), 85), kEnhance);
+            return finished(divideByBackground(bgr, estimateLight(bgr), 85), kEnhance);
         case Filter::MagicPro:
-            return finished(divideByBackground(bgr, estimateBackground(bgr), 85), kMagicPro);
+            return finished(divideByBackground(bgr, estimateLight(bgr), 85), kMagicPro);
         case Filter::NoShadow: {
             // The paper keeps a hint of warmth.
-            const cv::Mat page = finished(divideByBackground(bgr, estimateBackground(bgr), 85), kNoShadow);
+            const cv::Mat page = finished(divideByBackground(bgr, estimateLight(bgr), 85), kNoShadow);
             cv::Mat out;
             cv::multiply(page, cv::Scalar(0.968, 0.99, 1.0), out);
             return out;
@@ -671,7 +750,7 @@ cv::Mat applyFilter(const cv::Mat& bgr, Filter filter) {
         case Filter::NoWatermark:
             return withoutWatermark(bgr);
         case Filter::NoHandwriting:
-            return finished(withoutColouredInk(divideByBackground(bgr, estimateBackground(bgr), 85)), kMagicPro);
+            return finished(withoutColouredInk(divideByBackground(bgr, estimateLight(bgr), 85)), kMagicPro);
         case Filter::Lighten: {
             std::vector<cv::Mat> ch;
             cv::split(bgr, ch);

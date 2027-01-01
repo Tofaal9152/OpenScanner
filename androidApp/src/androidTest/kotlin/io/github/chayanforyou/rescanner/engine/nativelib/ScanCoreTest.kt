@@ -135,6 +135,37 @@ class ScanCoreTest {
         assertEquals(listOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f), found.take(8))
     }
 
+    /** Sky over a dark hill, alone or printed on a page with writing below it. */
+    private fun picture(name: String, onPage: Boolean): File {
+        val bitmap = Bitmap.createBitmap(1200, if (onPage) 1600 else 600, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        if (onPage) canvas.translate(100f, 150f)
+        val width = if (onPage) 1000f else 1200f
+        val paint = Paint().apply { shader = LinearGradient(0f, 0f, width, 600f, Color.rgb(60, 120, 200), Color.rgb(160, 200, 70), Shader.TileMode.CLAMP) }
+        canvas.drawRect(0f, 0f, width, 600f, paint)
+        paint.shader = null
+        canvas.drawRect(0f, 400f, width / 2, 600f, paint.apply { color = Color.rgb(50, 90, 60) })
+        if (onPage) for (row in 0 until 4) for (letter in 0 until 30) {
+            canvas.drawRect(letter * 28f, 680f + row * 60, letter * 28f + 16, 704f + row * 60, paint.apply { color = Color.BLACK })
+        }
+        return File(dir, "$name.jpg").also { f -> f.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) } }
+    }
+
+    @Test
+    fun aPictureOnAWrittenPageIsNotTakenForThePage() {
+        assertEquals(listOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f), NativeScanCore.detect(picture("picturePage", onPage = true).path).take(8))
+    }
+
+    @Test
+    fun enhanceKeepsTheColoursOfAPicture() {
+        val page = render(picture("picture", onPage = false), 1, floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f))
+        val sky = page.getPixel(page.width / 10, page.height / 10)
+        val hill = page.getPixel(page.width / 10, page.height * 9 / 10)
+        assertTrue(Color.blue(sky) > Color.red(sky) + 60, "sky lost its blue")
+        assertTrue(Color.green(hill) < 170 && Color.green(hill) > Color.red(hill), "hill was washed out")
+    }
+
     @Test
     fun flattenRecoversPaperProportions() {
         val page = render(scene("aspect", Color.DKGRAY, frontal), 0, normalised(frontal))
