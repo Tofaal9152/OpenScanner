@@ -167,6 +167,17 @@ class ScanCoreTest {
     }
 
     @Test
+    fun noWatermarkLeavesAPictureAlone() {
+        val whole = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
+        val file = picture("unmarked", onPage = true)
+        val (before, after) = render(file, 0, whole) to render(file, 9, whole)
+        for ((x, y) in listOf(.15f to .15f, .5f to .2f, .2f to .42f, .85f to .4f)) {
+            val (old, new) = listOf(before, after).map { it.getPixel((it.width * x).toInt(), (it.height * y).toInt()) }
+            assertTrue(abs(Color.red(old) - Color.red(new)) < 6 && abs(Color.blue(old) - Color.blue(new)) < 6, "picture changed at $x, $y")
+        }
+    }
+
+    @Test
     fun flattenRecoversPaperProportions() {
         val page = render(scene("aspect", Color.DKGRAY, frontal), 0, normalised(frontal))
         assertEquals(1.414f, page.height.toFloat() / page.width, 0.03f)

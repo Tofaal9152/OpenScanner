@@ -298,8 +298,14 @@ void fillPrintedAreas(cv::Mat& bg) {
     const double sigma = side / 24.0;
     cv::GaussianBlur(values.mul(weights), sum, {0, 0}, sigma);
     cv::GaussianBlur(weights, total, {0, 0}, sigma);
-    cv::GaussianBlur(values.mul(weights), farSum, {0, 0}, sigma * 3);
-    cv::GaussianBlur(weights, farTotal, {0, 0}, sigma * 3);
+    // So wide a blur takes seconds at full size and looks the same made small.
+    const auto blurredFar = [&](const cv::Mat& from, cv::Mat& to) {
+        const cv::Mat small = limitSide(from, side / 8);
+        cv::GaussianBlur(small, to, {0, 0}, sigma * 3 / 8);
+        cv::resize(to, to, from.size(), 0, 0, cv::INTER_LINEAR);
+    };
+    blurredFar(values.mul(weights), farSum);
+    blurredFar(weights, farTotal);
     cv::divide(farSum + base * 0.002, farTotal + cv::Scalar::all(0.002), base);
     cv::Mat filled;
     cv::divide(sum + base * 0.002, total + cv::Scalar::all(0.002), filled);
@@ -510,7 +516,8 @@ cv::Mat finished(const cv::Mat& flat, const Finish& f) {
 }
 
 // A watermark is pale and its strokes are wider than those of text. Closing with a kernel between the two leaves only
-// the watermark, whose tint is then divided out of the photo. Everything else keeps its look.
+// the watermark, whose tint is then divided out of the photo. Everything else keeps its look, and so do pictures,
+// which are wider than any stroke.
 cv::Mat withoutWatermark(const cv::Mat& bgr) {
     const cv::Mat flat = divideByBackground(bgr, estimateLight(bgr), 85);
     const int wide = oddShare(bgr, 190);
@@ -520,6 +527,16 @@ cv::Mat withoutWatermark(const cv::Mat& bgr) {
     cv::erode(mark, mark, square(2 * wide + 1));
     cv::max(mark, flat, mark);
     cv::GaussianBlur(mark, mark, {0, 0}, 1.0);
+
+    std::vector<cv::Mat> ch;
+    cv::split(limitSide(mark, 800), ch);
+    const cv::Mat tinted = cv::min(cv::min(ch[0], ch[1]), ch[2]) < 255 * 0.95;
+    cv::Mat pictures;
+    cv::morphologyEx(tinted, pictures, cv::MORPH_OPEN, square(oddShare(tinted, 16)));
+    cv::dilate(pictures, pictures, square(oddShare(tinted, 60)));
+    cv::resize(pictures, pictures, mark.size(), 0, 0, cv::INTER_NEAREST);
+    mark.setTo(cv::Scalar::all(255), pictures);
+
     cv::Mat out(bgr.size(), CV_8UC3);
     cv::parallel_for_({0, bgr.rows}, [&](const cv::Range& rows) {
         for (int y = rows.start; y < rows.end; ++y) {
