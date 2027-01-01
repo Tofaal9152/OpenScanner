@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,9 +33,11 @@ import io.github.chayanforyou.scanner.core.ui.PageNumber
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.RoundIconButton
 import io.github.chayanforyou.scanner.core.ui.RoundToolButton
+import io.github.chayanforyou.scanner.core.ui.SavedNotice
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ZoomableImage
-import io.github.chayanforyou.scanner.core.ui.rememberFileSaver
+import io.github.chayanforyou.scanner.core.ui.picturesOf
+import io.github.chayanforyou.scanner.core.ui.rememberGallerySaver
 import io.github.chayanforyou.scanner.domain.model.Page
 
 @Composable
@@ -48,7 +51,8 @@ fun PageScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val savePage = rememberFileSaver { saved -> if (saved == false) viewModel.send(ViewerEvent.SavingPageFailed) }
+    var saved by remember { mutableStateOf(false) }
+    val saveToGallery = rememberGallerySaver { done -> if (done) saved = true else viewModel.send(ViewerEvent.SavingPageFailed) }
     ViewerEffects(viewModel, snackbar, onDocumentGone = onBack)
 
     AppTheme(dark = true) {
@@ -61,6 +65,7 @@ fun PageScreen(
                 HorizontalPager(pager, Modifier.fillMaxSize(), key = { state.pages[it].id }) { index ->
                     ZoomableImage(state.pages[index].processedPath, "Page ${index + 1}", Modifier.fillMaxSize())
                 }
+                if (saved) SavedNotice { saved = false }
                 RoundIconButton(AppIcons.Back, "Back", onBack, Modifier.statusBarsPadding().padding(Space.xs))
                 Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                     SnackbarHost(snackbar)
@@ -69,7 +74,7 @@ fun PageScreen(
                         val slot = Modifier.weight(1f)
                         RoundToolButton(AppIcons.EditPage, "Edit", { onEdit(pager.currentPage) }, slot)
                         RoundToolButton(AppIcons.ToWord, "To Word", { page?.let { onToWord(it.id) } }, slot)
-                        RoundToolButton(AppIcons.Save, "Save to Gallery", { page?.let { savePage(listOf(it.processedPath), "image/jpeg") } }, slot)
+                        RoundToolButton(AppIcons.Save, "Save to Gallery", { saveToGallery(listOfNotNull(picturesOf(state.document?.title.orEmpty(), state.pages).getOrNull(pager.currentPage))) }, slot)
                         RoundToolButton(AppIcons.Share, "Share", onShare, slot)
                     }
                 }
