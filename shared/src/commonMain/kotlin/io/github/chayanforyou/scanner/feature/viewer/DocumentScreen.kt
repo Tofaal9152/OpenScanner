@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -46,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.scanner.core.ui.AppIconButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
-import io.github.chayanforyou.scanner.core.ui.AppMenu
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
@@ -62,6 +60,7 @@ import io.github.chayanforyou.scanner.core.ui.TagsDialog
 import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.dashedBorder
 import io.github.chayanforyou.scanner.core.ui.dashes
+import io.github.chayanforyou.scanner.core.ui.rememberFileSaver
 import io.github.chayanforyou.scanner.core.ui.tagEdge
 import io.github.chayanforyou.scanner.core.ui.tagInk
 import io.github.chayanforyou.scanner.core.ui.tagLabel
@@ -71,7 +70,7 @@ import io.github.chayanforyou.scanner.feature.guide.EditTextGuide
 
 private enum class PageLayout(val columns: Int) { List(1), Grid(2) }
 
-private enum class DocumentDialog { Rename, Tags, Delete }
+private enum class DocumentDialog { More, Rename, Tags, Delete }
 
 @Composable
 fun DocumentScreen(
@@ -81,6 +80,10 @@ fun DocumentScreen(
     onEdit: () -> Unit,
     onAddPages: () -> Unit,
     onToWord: () -> Unit,
+    onExtractText: () -> Unit,
+    onCollage: () -> Unit,
+    onCompress: () -> Unit,
+    onMerge: () -> Unit,
     onSign: () -> Unit,
     onShare: () -> Unit,
     onBack: () -> Unit,
@@ -90,6 +93,7 @@ fun DocumentScreen(
     val snackbar = remember { SnackbarHostState() }
     var layout by rememberSaveable { mutableStateOf(if (startsAsGrid) PageLayout.Grid else PageLayout.List) }
     var dialog by remember { mutableStateOf<DocumentDialog?>(null) }
+    val savePages = rememberFileSaver { saved -> if (saved == false) send(ViewerEvent.SavingPageFailed) }
     ViewerEffects(viewModel, snackbar, onDocumentGone = onBack)
 
     Scaffold(
@@ -103,7 +107,7 @@ fun DocumentScreen(
                     { layout = if (layout == PageLayout.List) PageLayout.Grid else PageLayout.List },
                     Modifier.size(40.dp),
                 )
-                MoreMenu(onDelete = { dialog = DocumentDialog.Delete })
+                AppIconButton(AppIcons.More, "More", { dialog = DocumentDialog.More }, Modifier.size(40.dp))
             }
         },
         bottomBar = {
@@ -125,6 +129,19 @@ fun DocumentScreen(
     state.busy?.let { BusyOverlay(it) }
     val dismiss = { dialog = null }
     when (dialog) {
+        DocumentDialog.More -> DocumentMoreSheet(
+            state.document?.title.orEmpty(), state.pages.firstOrNull()?.processedPath, state.pages.isNotEmpty(),
+            DocumentActions(
+                onRename = { dialog = DocumentDialog.Rename },
+                onTags = { dialog = DocumentDialog.Tags },
+                onSaveToGallery = { savePages(state.pages.map { it.processedPath }, "image/jpeg") },
+                onToWord, onExtractText, onCollage, onCompress,
+                onManagePages = { layout = PageLayout.Grid },
+                onMerge,
+                onDelete = { dialog = DocumentDialog.Delete },
+            ),
+            dismiss,
+        )
         DocumentDialog.Rename -> RenameDocumentDialog(state.document?.title.orEmpty(), { send(ViewerEvent.Rename(it)) }, dismiss)
         DocumentDialog.Tags -> TagsDialog(state.document?.tags.orEmpty(), { send(ViewerEvent.TagsChanged(it)) }, dismiss)
         DocumentDialog.Delete -> ConfirmDialog(
@@ -218,27 +235,12 @@ private fun AddPagesTile(layout: PageLayout, onAddPages: () -> Unit) {
 }
 
 @Composable
-private fun TagsButton(onClick: () -> Unit) {
+internal fun TagsButton(onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick, shape = MaterialTheme.shapes.medium, color = Color.Transparent, contentColor = scheme.tagInk, border = BorderStroke(1.dp, scheme.tagEdge)) {
         Row(Modifier.height(20.dp).padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
             Text("Tags", style = MaterialTheme.typography.tagLabel)
             Icon(AppIcons.Plus, null, Modifier.padding(start = 2.dp).size(12.dp))
-        }
-    }
-}
-
-@Composable
-private fun MoreMenu(onDelete: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        AppIconButton(AppIcons.More, "More", { open = true }, Modifier.size(40.dp))
-        AppMenu(open, { open = false }) {
-            DropdownMenuItem(
-                text = { Text("Delete document") },
-                onClick = { open = false; onDelete() },
-                leadingIcon = { Icon(AppIcons.Trash, null) },
-            )
         }
     }
 }

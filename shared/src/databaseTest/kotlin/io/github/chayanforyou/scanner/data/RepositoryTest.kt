@@ -19,6 +19,7 @@ import io.github.chayanforyou.scanner.domain.model.TextArea
 import io.github.chayanforyou.scanner.domain.model.TextLine
 import io.github.chayanforyou.scanner.domain.model.TextMark
 import io.github.chayanforyou.scanner.domain.repository.markSeen
+import io.github.chayanforyou.scanner.domain.repository.rememberSharedTo
 import io.github.chayanforyou.scanner.domain.repository.AppClock
 import io.github.chayanforyou.scanner.domain.repository.IdGenerator
 import kotlin.test.AfterTest
@@ -160,6 +161,14 @@ class RepositoryTest {
         settings.markSeen(Guide.ImportFiles)
         settings.markSeen(Guide.EditText)
         assertEquals(setOf(Guide.ImportFiles, Guide.EditText), RoomSettingsRepository(db.settingDao()).settings.value.seenGuides)
+    }
+
+    @Test
+    fun appsSharedToAreRememberedNewestFirst() {
+        val settings = RoomSettingsRepository(db.settingDao())
+        assertEquals(emptyList(), settings.settings.value.recentShareApps)
+        listOf("a", "b", "c", "d", "b", "e").forEach(settings::rememberSharedTo)
+        assertEquals(listOf("e", "b", "d", "c"), RoomSettingsRepository(db.settingDao()).settings.value.recentShareApps)
     }
 
     @Test

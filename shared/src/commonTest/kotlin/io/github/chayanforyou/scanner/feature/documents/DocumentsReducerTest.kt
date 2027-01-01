@@ -15,6 +15,14 @@ class DocumentsReducerTest {
     private fun DocumentsState.ids() = visible.map { it.id }
 
     @Test
+    fun sortsBothWays() {
+        fun sorted(sort: DocumentSort) = reduceDocuments(state, DocumentsEvent.SortChosen(sort)).ids()
+        assertEquals(listOf("b", "a"), sorted(DocumentSort.NameDescending))
+        assertEquals(listOf("a", "b"), sorted(DocumentSort.UpdatedOldest))
+        assertEquals(listOf("b", "a"), sorted(DocumentSort.UpdatedNewest))
+    }
+
+    @Test
     fun topLevelHidesFiledAndEmptyDocuments() = assertEquals(listOf("a", "b"), state.ids())
 
     @Test

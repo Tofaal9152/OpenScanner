@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -46,6 +49,7 @@ import io.github.chayanforyou.scanner.feature.enhance.EnhanceEvent
 import io.github.chayanforyou.scanner.feature.enhance.EnhanceScreen
 import io.github.chayanforyou.scanner.feature.enhance.EnhanceViewModel
 import io.github.chayanforyou.scanner.feature.export.ExportScreen
+import io.github.chayanforyou.scanner.feature.export.ShareSheet
 import io.github.chayanforyou.scanner.feature.guide.SplashScreen
 import io.github.chayanforyou.scanner.feature.importing.ImportFilesScreen
 import io.github.chayanforyou.scanner.feature.importing.SelectPhotoScreen
@@ -188,6 +192,7 @@ private fun MainScreens() {
     val pageImports = koinInject<PageImports>()
     val scope = rememberCoroutineScope()
     var opening by remember { mutableStateOf(false) }
+    var sharedDocument by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun openImport(files: List<String>, folderId: String?, closesCamera: Boolean, onSinglePhoto: () -> Unit) {
         if (opening) return
@@ -233,12 +238,12 @@ private fun MainScreens() {
                 onImportImages = { entry.importImages() },
                 onImportFiles = { entry.importFiles() },
                 onReviewPages = { documentId, pageIds -> nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true)) },
-                onExportDocument = { entry.once { nav.navigate(ExportRoute(it)) } },
+                onExportDocument = { entry.once { sharedDocument = it } },
                 onPdfTools = { entry.once { nav.navigate(PdfToolsRoute) } },
                 onPdfTool = { entry.once { nav.navigate(PickDocumentRoute(it)) } },
                 onMergeDocuments = { entry.once { nav.navigate(MergeRoute(it, folderId = null)) } },
                 onBack = null,
-                me = { SettingsScreen(koinViewModel(), Modifier.padding(bottom = it.calculateBottomPadding())) },
+                settings = { SettingsScreen(koinViewModel(), Modifier.padding(bottom = it.calculateBottomPadding())) },
             )
         }
         composable<FolderRoute> { entry ->
@@ -349,8 +354,12 @@ private fun MainScreens() {
                 onEdit = { entry.once { nav.navigate(PageEditRoute(documentId, index = 0)) } },
                 onAddPages = { entry.once { nav.navigate(CameraRoute(intoDocument = documentId)) } },
                 onToWord = { entry.once { nav.navigate(TextRoute(documentId, asWord = true)) } },
+                onExtractText = { entry.once { nav.navigate(TextRoute(documentId)) } },
+                onCollage = { entry.once { nav.navigate(CollageRoute(documentId)) } },
+                onCompress = { entry.once { nav.navigate(ExportRoute(documentId, compressed = true)) } },
+                onMerge = { entry.once { nav.navigate(MergeRoute(listOf(documentId), folderId = null)) } },
                 onSign = { entry.once { nav.navigate(MarkupRoute(documentId, MarkupTool.Sign)) } },
-                onShare = { entry.once { nav.navigate(ExportRoute(documentId)) } },
+                onShare = { entry.once { sharedDocument = documentId } },
                 onBack = { back(entry) },
             )
         }
@@ -369,7 +378,7 @@ private fun MainScreens() {
                 startIndex = route.index,
                 onEdit = { entry.once { nav.navigate(PageEditRoute(route.documentId, it)) } },
                 onToWord = { entry.once { nav.navigate(TextRoute(route.documentId, listOf(it), asWord = true)) } },
-                onShare = { entry.once { nav.navigate(ExportRoute(route.documentId)) } },
+                onShare = { entry.once { sharedDocument = route.documentId } },
                 onBack = { back(entry) },
             )
         }
@@ -383,7 +392,7 @@ private fun MainScreens() {
                 onFilter = { entry.once { nav.navigate(EnhanceRoute(route.documentId, listOf(it), afterImport = false)) } },
                 onMarkup = { pageId, tool -> entry.once { nav.navigate(MarkupRoute(route.documentId, tool, pageId)) } },
                 onCollage = { entry.once { nav.navigate(CollageRoute(route.documentId)) } },
-                onShare = { entry.once { nav.navigate(ExportRoute(route.documentId)) } },
+                onShare = { entry.once { sharedDocument = route.documentId } },
                 onClose = { back(entry) },
             )
         }
@@ -453,5 +462,16 @@ private fun MainScreens() {
                 onBack = { back(entry) },
             )
         }
+    }
+    sharedDocument?.let { documentId ->
+        // Without an owner of its own the view model would outlive the sheet and show old pages the next time.
+        val owner = remember { object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() } }
+        DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+        ShareSheet(
+            koinViewModel(viewModelStoreOwner = owner) { parametersOf(documentId, ExportFormat.Pdf, null) },
+            onSharePdf = { nav.navigate(ExportRoute(documentId)) },
+            onShareWord = { nav.navigate(TextRoute(documentId, asWord = true)) },
+            onDismiss = { sharedDocument = null },
+        )
     }
 }

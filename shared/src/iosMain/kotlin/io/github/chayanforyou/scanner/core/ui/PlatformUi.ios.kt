@@ -169,6 +169,9 @@ actual fun rememberFileSharer(): (paths: List<String>, mimeType: String) -> Unit
 }
 
 @Composable
+actual fun rememberShareTargets(mimeType: String, severalFiles: Boolean): List<ShareTarget>? = emptyList()
+
+@Composable
 actual fun rememberTextSharer(): (text: String) -> Unit = remember { { text -> share(listOf(text)) } }
 
 @OptIn(ExperimentalForeignApi::class)

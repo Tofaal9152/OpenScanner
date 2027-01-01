@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,7 +47,7 @@ import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.scanner.core.common.APP_NAME
 import io.github.chayanforyou.scanner.core.ui.AppIconButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
-import io.github.chayanforyou.scanner.core.ui.AppMenu
+import io.github.chayanforyou.scanner.core.ui.ChoiceSheet
 import io.github.chayanforyou.scanner.core.ui.EmptyState
 import io.github.chayanforyou.scanner.core.ui.SearchBox
 import io.github.chayanforyou.scanner.core.ui.Space
@@ -187,10 +186,12 @@ private fun SearchField(query: String, focus: Boolean, onFocused: () -> Unit, on
 }
 
 private fun DocumentSort.label() = when (this) {
-    DocumentSort.UpdatedNewest -> "Last changed"
-    DocumentSort.CreatedNewest -> "Newest first"
-    DocumentSort.CreatedOldest -> "Oldest first"
-    DocumentSort.NameAscending -> "Name"
+    DocumentSort.UpdatedNewest -> "Date Edited (Newest to Oldest)"
+    DocumentSort.UpdatedOldest -> "Date Edited (Oldest to Newest)"
+    DocumentSort.CreatedNewest -> "Date Created (Newest to Oldest)"
+    DocumentSort.CreatedOldest -> "Date Created (Oldest to Newest)"
+    DocumentSort.NameAscending -> "Title (A to Z)"
+    DocumentSort.NameDescending -> "Title (Z to A)"
 }
 
 @Composable
@@ -202,18 +203,7 @@ private fun ListHeader(state: DocumentsState, send: (DocumentsEvent) -> Unit) {
             "(${state.visible.size})", Modifier.weight(1f).padding(start = Space.xs),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall,
         )
-        Box {
-            AppIconButton(AppIcons.Sort, "Sort", { open = true }, Modifier.size(40.dp))
-            AppMenu(open, { open = false }) {
-                DocumentSort.entries.forEach { sort ->
-                    DropdownMenuItem(
-                        text = { Text(sort.label()) },
-                        onClick = { open = false; send(DocumentsEvent.SortChosen(sort)) },
-                        trailingIcon = { if (sort == state.sort) Icon(AppIcons.Check, "Selected") },
-                    )
-                }
-            }
-        }
+        AppIconButton(AppIcons.Sort, "Sort", { open = true }, Modifier.size(40.dp))
         AppIconButton(
             if (state.grid) AppIcons.Sections else AppIcons.Grid,
             if (state.grid) "Show as list" else "Show as grid",
@@ -221,4 +211,5 @@ private fun ListHeader(state: DocumentsState, send: (DocumentsEvent) -> Unit) {
         )
         AppIconButton(AppIcons.SelectAll, "Select", { send(DocumentsEvent.SelectionStarted) }, Modifier.size(40.dp), enabled = state.visible.isNotEmpty())
     }
+    if (open) ChoiceSheet("Sort by", DocumentSort.entries, state.sort, { it.label() }, { send(DocumentsEvent.SortChosen(it)) }, { open = false })
 }

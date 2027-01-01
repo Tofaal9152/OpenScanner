@@ -74,7 +74,7 @@ fun DocumentsScreen(
     onPdfTool: (PdfTool) -> Unit,
     onMergeDocuments: (List<String>) -> Unit,
     onBack: (() -> Unit)?,
-    me: @Composable (PaddingValues) -> Unit = {},
+    settings: @Composable (PaddingValues) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
@@ -160,7 +160,7 @@ fun DocumentsScreen(
                 focusSearch, { focusSearch = false }, send, openDocument, onOpenFolder, { importFilesTile = it },
             )
             tab == MainTab.Tools -> ToolsTab(padding, tools.sections)
-            else -> me(padding)
+            else -> settings(padding)
         }
     }
 

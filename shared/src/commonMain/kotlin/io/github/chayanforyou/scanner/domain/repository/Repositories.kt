@@ -48,6 +48,11 @@ interface SettingsRepository {
     fun update(transform: (AppSettings) -> AppSettings)
 }
 
+private const val REMEMBERED_SHARE_APPS = 4
+
+fun SettingsRepository.rememberSharedTo(app: String) =
+    update { it.copy(recentShareApps = (listOf(app) + (it.recentShareApps - app)).take(REMEMBERED_SHARE_APPS)) }
+
 fun SettingsRepository.markSeen(guide: Guide) = update { it.copy(seenGuides = it.seenGuides + guide) }
 
 interface SignatureRepository {

@@ -47,9 +47,11 @@ data class DocumentsState(
             .let { list ->
                 when (sort) {
                     DocumentSort.UpdatedNewest -> list.sortedByDescending { it.updatedAt }
+                    DocumentSort.UpdatedOldest -> list.sortedBy { it.updatedAt }
                     DocumentSort.CreatedNewest -> list.sortedByDescending { it.createdAt }
                     DocumentSort.CreatedOldest -> list.sortedBy { it.createdAt }
                     DocumentSort.NameAscending -> list.sortedBy { it.title.lowercase() }
+                    DocumentSort.NameDescending -> list.sortedByDescending { it.title.lowercase() }
                 }
             }
     }

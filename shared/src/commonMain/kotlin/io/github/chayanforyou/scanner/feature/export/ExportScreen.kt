@@ -20,7 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -36,6 +38,7 @@ import io.github.chayanforyou.scanner.core.ui.rememberFileDelivery
 import io.github.chayanforyou.scanner.domain.model.Destination
 import io.github.chayanforyou.scanner.domain.model.ExportFormat
 import io.github.chayanforyou.scanner.domain.model.ExportQuality
+import io.github.chayanforyou.scanner.domain.model.ExportedFile
 import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.model.PageSize
 
@@ -44,7 +47,8 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
-    val deliver = rememberFileDelivery(snackbar)
+    var sharing by remember { mutableStateOf(emptyList<ExportedFile>()) }
+    val deliver = rememberFileDelivery(snackbar, onShare = { sharing = it })
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -104,7 +108,8 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
             }
         }
     }
-    if (state.working) BusyOverlay("Writing page ${(state.done + 1).coerceAtMost(state.document?.pageCount ?: 1)} of ${state.document?.pageCount ?: 1}")
+    if (state.working) BusyOverlay(state.progressText())
+    if (sharing.isNotEmpty()) ShareViaSheet(sharing, state.recentApps, { send(ExportEvent.SharedTo(it)) }) { sharing = emptyList() }
 }
 
 private fun ExportQuality.note() = when (this) {

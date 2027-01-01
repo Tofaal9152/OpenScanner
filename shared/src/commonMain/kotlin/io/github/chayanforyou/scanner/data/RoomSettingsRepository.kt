@@ -35,6 +35,7 @@ class RoomSettingsRepository(private val dao: SettingDao) : SettingsRepository {
             "borderHabit" to next.borderHabit.name,
             "textLanguages" to next.textLanguages.asNames(),
             "seenGuides" to next.seenGuides.asNames(),
+            "recentShareApps" to next.recentShareApps.joinToString(" "),
         ).map { (key, value) -> SettingEntity(key, value) }
         runBlocking { dao.put(rows) }
     }
@@ -55,6 +56,7 @@ class RoomSettingsRepository(private val dao: SettingDao) : SettingsRepository {
             borderHabit = saved["borderHabit"].asEnum(base.borderHabit),
             textLanguages = saved["textLanguages"].asEnums(),
             seenGuides = saved["seenGuides"].asEnums(),
+            recentShareApps = saved["recentShareApps"].orEmpty().split(' ').filter(String::isNotEmpty),
         )
     }
 }

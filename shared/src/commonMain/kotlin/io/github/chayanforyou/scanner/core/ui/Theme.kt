@@ -98,6 +98,7 @@ private val Light = lightColorScheme(
     tertiaryContainer = Palette.Grey3,
     onTertiaryContainer = Palette.InkMid,
     surfaceDim = Palette.Grey4,
+    surfaceBright = Palette.Grey1,
     background = Palette.Grey1,
     onBackground = Palette.Ink,
     surface = Palette.Grey1,
@@ -127,6 +128,7 @@ private val Dark = darkColorScheme(
     tertiaryContainer = Palette.Night3,
     onTertiaryContainer = Palette.ChalkMid,
     surfaceDim = Palette.Night3,
+    surfaceBright = Palette.Night3,
     background = Palette.Night1,
     onBackground = Palette.Chalk,
     surface = Palette.Night1,
@@ -146,6 +148,7 @@ private val Dark = darkColorScheme(
 
 val ColorScheme.boxEdge: Color get() = tertiaryContainer
 val ColorScheme.tagEdge: Color get() = surfaceDim
+val ColorScheme.toolCircle: Color get() = surfaceBright
 val ColorScheme.tagInk: Color get() = onTertiaryContainer
 
 /** Keeps the full line height for a single line, as Android's own text views do. */
@@ -168,6 +171,7 @@ private val Type = Typography(
 )
 
 val Typography.toolLabel: TextStyle get() = bodySmall.copy(lineHeight = 14.sp)
+val Typography.sheetTitle: TextStyle get() = titleMedium.copy(fontWeight = FontWeight.Medium)
 val Typography.tagLabel: TextStyle get() = labelSmall.copy(fontSize = 11.sp)
 val Typography.barTitle: TextStyle get() = titleLarge.copy(fontWeight = FontWeight.Normal)
 val Typography.tallButton: TextStyle get() = titleMedium.copy(fontWeight = FontWeight.Medium)

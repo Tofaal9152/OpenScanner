@@ -34,6 +34,13 @@ expect fun rememberImagePicker(onPicked: (List<String>) -> Unit): () -> Unit
 @Composable
 expect fun rememberFileSharer(): (paths: List<String>, mimeType: String) -> Unit
 
+/** [name] says what the app does with the files, such as "Chats" of Messenger. */
+class ShareTarget(val name: String, val appName: String, val packageName: String, val icon: Painter, val send: (paths: List<String>) -> Unit)
+
+/** Apps that take such files: null while they are looked up, none on iOS, which does not tell which there are. */
+@Composable
+expect fun rememberShareTargets(mimeType: String, severalFiles: Boolean): List<ShareTarget>?
+
 @Composable
 expect fun rememberTextSharer(): (text: String) -> Unit
 

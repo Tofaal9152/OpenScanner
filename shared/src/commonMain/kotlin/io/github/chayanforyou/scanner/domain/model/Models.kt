@@ -74,7 +74,7 @@ data class Folder(
     val documentCount: Int,
 )
 
-enum class DocumentSort { UpdatedNewest, CreatedNewest, CreatedOldest, NameAscending }
+enum class DocumentSort { UpdatedNewest, UpdatedOldest, CreatedNewest, CreatedOldest, NameAscending, NameDescending }
 
 enum class PageSize(val widthPt: Float, val heightPt: Float) {
     /** The PDF page takes the shape of the scan. */
@@ -134,4 +134,6 @@ data class AppSettings(
     /** Empty when all languages are looked for. */
     val textLanguages: Set<TextLanguage> = emptySet(),
     val seenGuides: Set<Guide> = emptySet(),
+    /** Packages of the apps last shared to, newest first. */
+    val recentShareApps: List<String> = emptyList(),
 )

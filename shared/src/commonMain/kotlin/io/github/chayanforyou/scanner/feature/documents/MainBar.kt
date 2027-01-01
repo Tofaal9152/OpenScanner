@@ -25,13 +25,13 @@ import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.ToolIcons
 
-enum class MainTab(val label: String) { Home("Home"), Files("Files"), Tools("Tools"), Me("Me") }
+enum class MainTab(val label: String) { Home("Home"), Files("Files"), Tools("Tools"), Settings("Settings") }
 
 private fun MainTab.icon(): ImageVector = when (this) {
     MainTab.Home -> ToolIcons.Home
     MainTab.Files -> ToolIcons.Files
     MainTab.Tools -> ToolIcons.Tools
-    MainTab.Me -> ToolIcons.Me
+    MainTab.Settings -> ToolIcons.Settings
 }
 
 @Composable

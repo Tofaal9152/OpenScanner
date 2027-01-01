@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -164,26 +165,48 @@ actual fun rememberImagePicker(onPicked: (List<String>) -> Unit): () -> Unit {
     }
 }
 
+private fun sendIntent(mimeType: String, severalFiles: Boolean) =
+    Intent(if (severalFiles) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND).setType(mimeType)
+
+private fun Context.sendFiles(paths: List<String>, mimeType: String): Intent {
+    val uris = ArrayList(paths.map { FileProvider.getUriForFile(this, "$packageName.files", File(it)) })
+    val send = sendIntent(mimeType, severalFiles = uris.size > 1)
+    if (uris.size == 1) send.putExtra(Intent.EXTRA_STREAM, uris.first()) else send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    // The chooser shows a preview and hands on read access only for URIs in the clip.
+    send.clipData = ClipData.newUri(contentResolver, "Scan", uris.first()).apply {
+        uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+    }
+    return send
+}
+
 @Composable
 actual fun rememberFileSharer(): (paths: List<String>, mimeType: String) -> Unit {
     val context = LocalContext.current
     return remember(context) {
-        { paths, mimeType ->
-            val uris = ArrayList(paths.map { FileProvider.getUriForFile(context, "${context.packageName}.files", File(it)) })
-            val send = if (uris.size == 1) {
-                Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.first())
-            } else {
-                Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-            }
-            send.type = mimeType
-            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            // The chooser shows a preview and hands on read access only for URIs in the clip.
-            send.clipData = ClipData.newUri(context.contentResolver, "Scan", uris.first()).apply {
-                uris.drop(1).forEach { addItem(ClipData.Item(it)) }
-            }
-            context.startActivity(Intent.createChooser(send, null))
-        }
+        { paths, mimeType -> context.startActivity(Intent.createChooser(context.sendFiles(paths, mimeType), null)) }
     }
+}
+
+@Composable
+actual fun rememberShareTargets(mimeType: String, severalFiles: Boolean): List<ShareTarget>? {
+    val context = LocalContext.current
+    return produceState<List<ShareTarget>?>(null, context, mimeType, severalFiles) {
+        value = withContext(Dispatchers.IO) {
+            val packages = context.packageManager
+            packages.queryIntentActivities(sendIntent(mimeType, severalFiles), PackageManager.MATCH_DEFAULT_ONLY)
+                .filter { it.activityInfo.exported && it.activityInfo.packageName != context.packageName }
+                .map { app ->
+                    val activity = ComponentName(app.activityInfo.packageName, app.activityInfo.name)
+                    ShareTarget(
+                        app.loadLabel(packages).toString(), app.activityInfo.applicationInfo.loadLabel(packages).toString(), activity.packageName,
+                        BitmapPainter(app.loadIcon(packages).toBitmap().asImageBitmap()),
+                    ) { paths ->
+                        context.startActivity(context.sendFiles(paths, mimeType).setComponent(activity))
+                    }
+                }
+        }
+    }.value
 }
 
 @Composable

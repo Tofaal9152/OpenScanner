@@ -148,7 +148,7 @@ fun AppTopBar(
 }
 
 @Composable
-private fun Modifier.dashedUnderline(): Modifier {
+fun Modifier.dashedUnderline(): Modifier {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     return drawBehind {
         val y = size.height + 1.dp.toPx()
@@ -543,15 +543,20 @@ internal fun isShownAfter(delayMillis: Long): Boolean {
 fun BusyOverlay(message: String, delayMillis: Long = 0, blocksBack: Boolean = false) {
     if (blocksBack) BackAction {}
     BusyCover(visible = isShownAfter(delayMillis)) {
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-            Row(
-                Modifier.padding(horizontal = Space.xl, vertical = Space.l),
-                horizontalArrangement = Arrangement.spacedBy(Space.l),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                Text(message, style = MaterialTheme.typography.titleSmall)
-            }
+        BusyCard(message)
+    }
+}
+
+@Composable
+fun BusyCard(message: String) {
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(
+            Modifier.padding(horizontal = Space.xl, vertical = Space.l),
+            horizontalArrangement = Arrangement.spacedBy(Space.l),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+            Text(message, style = MaterialTheme.typography.titleSmall)
         }
     }
 }
