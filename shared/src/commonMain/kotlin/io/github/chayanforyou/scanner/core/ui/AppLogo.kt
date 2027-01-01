@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** Made by tools/app_icon.py. */
 val AppLogo: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
     ImageVector.Builder(defaultWidth = 96.dp, defaultHeight = 96.dp, viewportWidth = 512f, viewportHeight = 512f)
         .addPath(

@@ -760,7 +760,6 @@ cv::Mat flatten(const cv::Mat& bgr, const Quad& quad) {
 }
 
 // The constants were fitted to the visible output of CamScanner 7.31.5 on real photos and drawn test pages.
-// See tools/camscanner-compare.
 cv::Mat applyFilter(const cv::Mat& bgr, Filter filter) {
     switch (filter) {
         case Filter::Magic:

@@ -84,8 +84,6 @@ Runs on iOS 18.2 and newer. You need a Mac.
 3. Under Signing & Capabilities, choose your own team.
 4. Select your iPhone or iPad and press Run.
 
-The [development guide](docs/development.md) explains how the app works inside and how to run the tests.
-
 ## Built with
 
 - [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) and

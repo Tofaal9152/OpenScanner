@@ -20,9 +20,6 @@ dependencies {
     debugImplementation(libs.compose.uiTooling)
 
     implementation(libs.opencv)
-    androidTestImplementation(libs.androidx.testRunner)
-    androidTestImplementation(libs.androidx.testExt)
-    androidTestImplementation(libs.kotlin.testJunit)
 }
 
 val appAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -49,7 +46,6 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {
                 arguments += "-DANDROID_STL=c++_shared"

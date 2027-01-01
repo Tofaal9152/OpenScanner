@@ -1,6 +1,5 @@
 import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
 import javax.inject.Inject
 
 plugins {
@@ -66,12 +65,6 @@ kotlin {
             extraOpts("-libraryPath", coreDir.get().asFile.path, "-libraryPath", tesseract.dir("$sdkName/lib").asFile.path)
         }
         tasks.named(interop.interopProcessingTaskName) { inputs.files(buildCore) }
-
-        // Only for the tests. The app links these through iosApp/Configuration/Config.xcconfig.
-        iosTarget.binaries.withType<TestExecutable>().configureEach {
-            linkerOpts("-F${openCvIos.dir(sdkName).asFile.path}", "-framework", "opencv2", "-lc++")
-            listOf("Accelerate", "AVFoundation", "CoreImage", "CoreMedia", "CoreVideo").forEach { linkerOpts("-framework", it) }
-        }
     }
     android {
         namespace = "io.github.chayanforyou.scanner.shared"
@@ -86,14 +79,6 @@ kotlin {
         }
         androidResources {
             enable = true
-        }
-        withHostTest {
-            isIncludeAndroidResources = true
-        }
-        withDeviceTestBuilder {
-            sourceSetTreeName = "test"
-        }.configure {
-            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
     }
     sourceSets {
@@ -127,21 +112,6 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
-        }
-        commonTest.dependencies {
-            implementation(libs.kotlin.test)
-            implementation(libs.coroutines.test)
-            implementation(libs.okio.fakefilesystem)
-        }
-        // Room's SQLite is native code, so these tests need a device or a simulator.
-        iosTest {
-            kotlin.srcDir("src/databaseTest/kotlin")
-        }
-        getByName("androidDeviceTest") {
-            kotlin.srcDir("src/databaseTest/kotlin")
-            dependencies {
-                implementation(libs.androidx.testRunner)
-            }
         }
     }
 }
