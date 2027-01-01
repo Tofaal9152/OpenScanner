@@ -4,21 +4,26 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
@@ -29,12 +34,17 @@ import io.github.chayanforyou.rescanner.domain.model.Mark
 import io.github.chayanforyou.rescanner.domain.model.MarkFrame
 import io.github.chayanforyou.rescanner.domain.model.MarkPoint
 import io.github.chayanforyou.rescanner.domain.model.MosaicMark
+import io.github.chayanforyou.rescanner.domain.model.PrintedLine
+import io.github.chayanforyou.rescanner.domain.model.RewordedMark
 import io.github.chayanforyou.rescanner.domain.model.Signature
 import io.github.chayanforyou.rescanner.domain.model.SignatureMark
 import io.github.chayanforyou.rescanner.domain.model.TextMark
 import kotlin.math.roundToInt
 
 private const val MOSAIC_COLUMNS = 80
+internal const val LAYOUT_SIZE = 64f
+/** Letters may reach a little over the frame they were read in. */
+private const val COVERED_EDGE = 0.12f
 
 /** Draws on a page that fills this scope. */
 fun DrawScope.drawMarks(marks: List<Mark>, texts: TextMeasurer, fills: MarkFills) = marks.forEach { mark ->
@@ -42,6 +52,7 @@ fun DrawScope.drawMarks(marks: List<Mark>, texts: TextMeasurer, fills: MarkFills
         is BrushMark -> inLayer { drawInk(mark.lines, size.width) }
         is MosaicMark -> drawFilled(mark.lines, fills.mosaic, FilterQuality.None)
         is EraseMark -> drawFilled(mark.lines, fills.paper, FilterQuality.Low)
+        is RewordedMark -> fills.paper?.let { drawReworded(mark, texts, it) }
         is SignatureMark -> inFrame(mark.frame) { drawSignature(mark.signature, it.width, mark.color?.let(::Color), mark.boldness) }
         is TextMark -> inFrame(mark.frame) {
             val layout = texts.layOut(mark.text)
@@ -52,6 +63,50 @@ fun DrawScope.drawMarks(marks: List<Mark>, texts: TextMeasurer, fills: MarkFills
         }
     }
 }
+
+private fun DrawScope.drawReworded(mark: RewordedMark, texts: TextMeasurer, paper: ImageBitmap) {
+    val line = mark.line
+    val unit = size.width
+    val center = Offset(line.frame.center.x, line.frame.center.y) * unit
+    val edge = line.frame.height * COVERED_EDGE
+    val cover = Size(line.frame.width + edge * 2, line.frame.height + edge * 2) * unit
+    val outline = Path().apply {
+        addRect(Rect(center - Offset(cover.width, cover.height) / 2f, cover))
+        transform(Matrix().apply {
+            translate(center.x, center.y)
+            rotateZ(line.frame.degrees)
+            translate(-center.x, -center.y)
+        })
+    }
+    when (line.behind.size) {
+        0 -> clipPath(outline) { drawImage(paper, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low) }
+        1 -> drawPath(outline, Color(line.behind.single()))
+        else -> inFrame(line.frame) { frame ->
+            val brush = Brush.horizontalGradient(line.behind.map(::Color), endX = frame.width)
+            drawRect(brush, Offset(-edge, -edge) * unit, cover)
+        }
+    }
+    if (mark.text.isEmpty()) return
+    inFrame(line.frame) {
+        val layout = texts.layOut(mark.text, line.letters)
+        val scale = line.letterSize * unit / LAYOUT_SIZE
+        val stretch = line.stretch.coerceAtMost(line.room * unit / (layout.size.width * scale))
+        withTransform({
+            translate(0f, line.baseline * unit - layout.firstBaseline * scale)
+            scale(scale * stretch, scale, Offset.Zero)
+        }) { drawText(layout, Color(line.color)) }
+    }
+}
+
+val PrintedLine.letters: TextStyle
+    get() = lettersOf(serif, bold)
+
+fun lettersOf(serif: Boolean, bold: Boolean) = TextStyle(
+    fontFamily = if (serif) FontFamily.Serif else FontFamily.SansSerif, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+)
+
+/** Whether [text] is no wider than the [line] may be. */
+fun TextMeasurer.fits(line: PrintedLine, text: String): Boolean = layOut(text, line.letters).size.width * line.stretch * line.letterSize / LAYOUT_SIZE <= line.room
 
 private fun DrawScope.drawFilled(lines: List<InkLine>, fill: ImageBitmap?, quality: FilterQuality) {
     if (fill == null) return
@@ -82,7 +137,8 @@ private fun ImageBitmap.scaledTo(width: Int, height: Int): ImageBitmap = ImageBi
 fun TextMeasurer.heightToWidth(text: String): Float = layOut(text).size.run { height.toFloat() / width }
 
 // One fixed size, scaled to the frame, so that lines break and letters fit the same way at every page size.
-private fun TextMeasurer.layOut(text: String): TextLayoutResult = measure(text, TextStyle(fontSize = 64.sp), density = Density(1f))
+internal fun TextMeasurer.layOut(text: String, style: TextStyle = TextStyle.Default): TextLayoutResult =
+    measure(text, style.copy(fontSize = LAYOUT_SIZE.sp), density = Density(1f))
 
 private fun DrawScope.inLayer(draw: DrawScope.() -> Unit) {
     drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())

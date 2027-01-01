@@ -6,6 +6,7 @@ import io.github.chayanforyou.rescanner.domain.model.Page
 import io.github.chayanforyou.rescanner.domain.model.PageEdits
 import io.github.chayanforyou.rescanner.domain.model.PageMarks
 import io.github.chayanforyou.rescanner.domain.model.ScanFilter
+import io.github.chayanforyou.rescanner.domain.model.reworded
 import io.github.chayanforyou.rescanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.rescanner.domain.repository.ImageStore
 
@@ -40,6 +41,7 @@ class EditPage(private val documents: DocumentRepository, private val renderPage
         if (edits == page.edits) return
         // Another cut of the photo holds other text.
         val text = page.text?.takeIf { edits.quad == page.edits.quad }?.turned(edits.quarterTurns - page.edits.quarterTurns)
+            ?.reworded(page.edits.marks.items, edits.marks.items, page.aspectRatio)
         documents.updatePage(renderPage(page.copy(edits = edits, text = text)))
     }
 }

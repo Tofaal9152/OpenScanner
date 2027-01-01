@@ -1,5 +1,7 @@
 package io.github.chayanforyou.rescanner.feature.markup
 
+import io.github.chayanforyou.rescanner.domain.model.contains
+import io.github.chayanforyou.rescanner.domain.model.turned
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,10 +46,6 @@ import io.github.chayanforyou.rescanner.domain.model.InkLine
 import io.github.chayanforyou.rescanner.domain.model.MarkFrame
 import io.github.chayanforyou.rescanner.domain.model.MarkPoint
 import io.github.chayanforyou.rescanner.domain.model.PlacedMark
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 
 private const val SMALLEST_FRAME = 0.04f
 private val HandleSize = 24.dp
@@ -120,15 +118,7 @@ private fun Modifier.penInput(pen: Pen, unit: Float, onDrawing: (InkLine) -> Uni
     }
 }
 
-private operator fun MarkFrame.contains(point: MarkPoint): Boolean {
-    val inside = Offset(point.x - center.x, point.y - center.y).turned(-degrees)
-    return abs(inside.x) <= width / 2 && abs(inside.y) <= height / 2
-}
-
-private fun Offset.turned(degrees: Float): Offset {
-    val angle = degrees * PI.toFloat() / 180
-    return Offset(x * cos(angle) - y * sin(angle), x * sin(angle) + y * cos(angle))
-}
+private fun Offset.turned(degrees: Float): Offset = MarkPoint(x, y).turned(degrees).run { Offset(x, y) }
 
 private fun MarkFrame.moved(by: Offset) = copy(center = MarkPoint((center.x + by.x).coerceIn(0f, 1f), (center.y + by.y).coerceAtLeast(0f)))
 

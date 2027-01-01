@@ -180,8 +180,8 @@ internal fun SignatureSheet(
 
 /** The dimmed page stays in sight behind it; a touch there changes nothing, so typed text is not lost. */
 @Composable
-internal fun TextEntry(initial: String, hint: String, title: String?, onConfirm: (String) -> Unit, onCancel: () -> Unit) {
-    var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+internal fun TextEntry(initial: String, hint: String, title: String?, onConfirm: (String) -> Unit, onCancel: () -> Unit, selectsAll: Boolean = true) {
+    var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(if (selectsAll) 0 else initial.length, initial.length))) }
     val focus = remember { FocusRequester() }
     val scheme = MaterialTheme.colorScheme
     LaunchedEffect(Unit) { focus.requestFocus() }

@@ -104,7 +104,7 @@ fun PageEditScreen(
                                 listOf(
                                     EditTool(RsIcons.Crop, "Crop", onPage(onCrop)),
                                     EditTool(RsIcons.Filter, "Filter", onPage(onFilter)),
-                                    notBuilt(RsIcons.TextScan, "Edit Text"),
+                                    markup(RsIcons.TextScan, "Edit Text", MarkupTool.Reword),
                                     markup(RsIcons.Eraser, "Smart Erase", MarkupTool.Erase),
                                     EditTool(RsIcons.Retake, "Retake", onPage(onRetake)),
                                 ),

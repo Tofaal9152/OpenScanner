@@ -1,5 +1,13 @@
 package io.github.chayanforyou.rescanner.feature.markup
 
+import io.github.chayanforyou.rescanner.domain.repository.SettingsRepository
+import io.github.chayanforyou.rescanner.domain.usecase.ReadPageText
+import io.github.chayanforyou.rescanner.domain.model.contains
+import io.github.chayanforyou.rescanner.domain.model.wordingOf
+import io.github.chayanforyou.rescanner.domain.model.reworded
+import io.github.chayanforyou.rescanner.domain.model.RewordedMark
+import io.github.chayanforyou.rescanner.domain.model.PrintedLine
+import io.github.chayanforyou.rescanner.core.ui.MatchLetters
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.rescanner.core.common.MviViewModel
 import io.github.chayanforyou.rescanner.core.common.attempt
@@ -27,16 +35,20 @@ enum class MarkupTool(val title: String) {
     Brush("Brush"),
     Mosaic("Mosaic"),
     Erase("Smart Erase"),
+    Reword("Edit Text"),
     Watermark("Add Watermark"),
 }
 
-/** [imagePath] shows the page without its marks. */
+/** [imagePath] shows the page without its marks. [lines] are missing until they were read. */
 data class MarkedPage(
     val page: Page,
     val marks: List<Mark>,
     val imagePath: String? = null,
     val fills: MarkFills = MarkFills(),
+    val lines: List<PrintedLine>? = null,
 )
+
+data class Rewording(val pageId: String, val before: List<Mark>, val after: List<Mark>)
 
 data class MarkPlace(val pageId: String, val index: Int)
 
@@ -51,14 +63,20 @@ data class MarkupState(
     val signatures: List<Signature> = emptyList(),
     val changed: Boolean = false,
     val saving: Boolean = false,
+    val startIndex: Int = 0,
+    /** Set until the first page was read. */
+    val readingPercent: Int? = if (tool == MarkupTool.Reword) 0 else null,
+    val rewordings: List<Rewording> = emptyList(),
+    val undoneRewordings: List<Rewording> = emptyList(),
 ) {
+    val characters: Int get() = pages.sumOf { page -> page.lines.orEmpty().sumOf { page.marks.wordingOf(it).length } }
     val selectedMark: PlacedMark? get() = selected?.let { place -> page(place.pageId)?.marks?.getOrNull(place.index) as? PlacedMark }
 
     fun page(id: String): MarkedPage? = pages.firstOrNull { it.page.id == id }
 }
 
 sealed interface MarkupEvent {
-    data class Loaded(val title: String, val pages: List<MarkedPage>) : MarkupEvent
+    data class Loaded(val title: String, val pages: List<MarkedPage>, val startIndex: Int = 0) : MarkupEvent
     data class ImageReady(val pageId: String, val path: String, val fills: MarkFills) : MarkupEvent
     data class SignaturesLoaded(val signatures: List<Signature>) : MarkupEvent
     data class SignatureAdded(val signature: Signature) : MarkupEvent
@@ -73,6 +91,12 @@ sealed interface MarkupEvent {
     data class LineDrawn(val pageId: String, val line: InkLine) : MarkupEvent
     data object LineUndone : MarkupEvent
     data object LineRedone : MarkupEvent
+    data class ReadingAdvanced(val percent: Int) : MarkupEvent
+    data class LinesRead(val pageId: String, val lines: List<PrintedLine>) : MarkupEvent
+    data object ReadingFailed : MarkupEvent
+    data class Reworded(val pageId: String, val wordings: Map<PrintedLine, String>) : MarkupEvent
+    data object RewordingUndone : MarkupEvent
+    data object RewordingRedone : MarkupEvent
     data object Save : MarkupEvent
     data object SavingFailed : MarkupEvent
 }
@@ -83,7 +107,7 @@ sealed interface MarkupEffect {
 }
 
 internal fun reduceMarkup(state: MarkupState, event: MarkupEvent): MarkupState = when (event) {
-    is MarkupEvent.Loaded -> state.copy(title = event.title, pages = event.pages, selected = event.pages.firstOrNull()?.watermarkPlace().takeIf { state.tool == MarkupTool.Watermark })
+    is MarkupEvent.Loaded -> state.copy(title = event.title, pages = event.pages, startIndex = event.startIndex, selected = event.pages.firstOrNull()?.watermarkPlace().takeIf { state.tool == MarkupTool.Watermark })
     is MarkupEvent.ImageReady -> state.copy(
         pages = state.pages.map { if (it.page.id == event.pageId) it.copy(imagePath = event.path, fills = event.fills) else it },
     )
@@ -107,8 +131,31 @@ internal fun reduceMarkup(state: MarkupState, event: MarkupEvent): MarkupState =
     MarkupEvent.LineRedone -> state.undoneLines.lastOrNull()?.let { line ->
         reduceMarkup(state, MarkupEvent.LineDrawn(state.pages.first().page.id, line)).copy(undoneLines = state.undoneLines.dropLast(1))
     } ?: state
+    is MarkupEvent.ReadingAdvanced -> if (state.readingPercent == null) state else state.copy(readingPercent = event.percent)
+    is MarkupEvent.LinesRead -> state.copy(
+        readingPercent = null,
+        pages = state.pages.map { if (it.page.id == event.pageId) it.copy(lines = event.lines.withRewordedOf(it.marks)) else it },
+    )
+    MarkupEvent.ReadingFailed -> state.copy(readingPercent = null)
+    is MarkupEvent.Reworded -> state.page(event.pageId)?.let { page ->
+        val rewording = Rewording(event.pageId, page.marks, page.marks.reworded(event.wordings))
+        if (rewording.before == rewording.after) state
+        else state.withMarks(event.pageId) { rewording.after }.copy(rewordings = state.rewordings + rewording, undoneRewordings = emptyList())
+    } ?: state
+    MarkupEvent.RewordingUndone -> state.rewordings.lastOrNull()?.let { last ->
+        state.withMarks(last.pageId) { last.before }.copy(rewordings = state.rewordings.dropLast(1), undoneRewordings = state.undoneRewordings + last)
+    } ?: state
+    MarkupEvent.RewordingRedone -> state.undoneRewordings.lastOrNull()?.let { last ->
+        state.withMarks(last.pageId) { last.after }.copy(rewordings = state.rewordings + last, undoneRewordings = state.undoneRewordings.dropLast(1))
+    } ?: state
     MarkupEvent.Save -> (if (state.tool == MarkupTool.Watermark) state.watermarkOnAllPages() else state).copy(saving = true)
     MarkupEvent.SavingFailed -> state.copy(saving = false)
+}
+
+/** A line that was reworded on an earlier visit keeps the frame it was found in then. */
+private fun List<PrintedLine>.withRewordedOf(marks: List<Mark>): List<PrintedLine> {
+    val reworded = marks.filterIsInstance<RewordedMark>().map { it.line }
+    return map { line -> reworded.firstOrNull { line.frame.center in it.frame } ?: line }.distinct()
 }
 
 private fun MarkedPage.watermarkPlace(): MarkPlace? = marks.indexOfFirst(::isWatermark).takeIf { it >= 0 }?.let { MarkPlace(page.id, it) }
@@ -132,12 +179,12 @@ private val Mark.lines: List<InkLine>
         is BrushMark -> lines
         is MosaicMark -> lines
         is EraseMark -> lines
-        is PlacedMark -> emptyList()
+        is PlacedMark, is RewordedMark -> emptyList()
     }
 
 private fun inkMark(lines: List<InkLine>, tool: MarkupTool): Mark = when (tool) {
     MarkupTool.Mosaic -> MosaicMark(lines)
-    MarkupTool.Erase -> EraseMark(lines)
+    MarkupTool.Erase, MarkupTool.Reword -> EraseMark(lines)
     else -> BrushMark(lines)
 }
 
@@ -154,7 +201,7 @@ private fun MarkupState.undoLine(): MarkupState {
         .copy(drawnLines = drawnLines - 1, undoneLines = undoneLines + lines.last())
 }
 
-/** Without a [pageId], all pages of the document are open. */
+/** Without a [pageId], all pages of the document are open. Edit Text opens them all too, and starts at that page. */
 class MarkupViewModel(
     private val documentId: String,
     private val pageId: String?,
@@ -164,6 +211,9 @@ class MarkupViewModel(
     private val renderPreview: RenderPreview,
     private val editPage: EditPage,
     private val makeFills: MakeMarkFills,
+    private val readPageText: ReadPageText,
+    private val matchLetters: MatchLetters,
+    private val settings: SettingsRepository,
 ) : MviViewModel<MarkupState, MarkupEvent, MarkupEffect>(MarkupState(tool), ::reduceMarkup) {
     private var stored: Map<String, List<Mark>> = emptyMap()
 
@@ -173,19 +223,27 @@ class MarkupViewModel(
     }
 
     private suspend fun load() {
-        val pages = documents.pages(documentId).filter { pageId == null || it.id == pageId }
+        val pages = documents.pages(documentId).filter { pageId == null || it.id == pageId || current.tool == MarkupTool.Reword }
             .map { MarkedPage(it, it.edits.marks.turnedTo(it.edits.quarterTurns, it.aspectRatio).items) }
         stored = pages.associate { it.page.id to it.marks }
-        send(MarkupEvent.Loaded(documents.document(documentId)?.title.orEmpty(), pages))
-        pages.forEach { marked ->
+        send(MarkupEvent.Loaded(documents.document(documentId)?.title.orEmpty(), pages, pages.indexOfFirst { it.page.id == pageId }.coerceAtLeast(0)))
+        pages.sortedByDescending { it.page.id == pageId }.forEach { marked ->
             attempt({
                 val path = renderPreview.withoutMarks(marked.page)
                 val fills = makeFills(path, marked.marks + inkMark(emptyList(), current.tool))
                 send(MarkupEvent.ImageReady(marked.page.id, path, fills))
+                if (current.tool == MarkupTool.Reword) readLines(marked.page, path)
             }) {
+                send(MarkupEvent.ReadingFailed)
                 emit(MarkupEffect.Message("The page could not be opened"))
             }
         }
+    }
+
+    private suspend fun readLines(page: Page, imagePath: String) {
+        val unmarked = page.copy(edits = page.edits.copy(marks = PageMarks()))
+        val lines = readPageText.lines(unmarked, settings.settings.value.textLanguages) { send(MarkupEvent.ReadingAdvanced(it)) }
+        send(MarkupEvent.LinesRead(page.id, matchLetters(imagePath, lines)))
     }
 
     override fun handle(event: MarkupEvent) {

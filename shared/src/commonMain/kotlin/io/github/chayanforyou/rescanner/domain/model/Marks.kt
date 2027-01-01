@@ -2,6 +2,10 @@ package io.github.chayanforyou.rescanner.domain.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** In marks, positions and lengths are fractions of the page width, so they fit every size a page is drawn in. */
 @Serializable
@@ -13,6 +17,17 @@ data class InkLine(val points: List<MarkPoint>, val width: Float, val color: Int
 /** [degrees] turn the frame clockwise around its center. */
 @Serializable
 data class MarkFrame(val center: MarkPoint, val width: Float, val height: Float, val degrees: Float = 0f)
+
+operator fun MarkFrame.contains(point: MarkPoint): Boolean {
+    val inside = MarkPoint(point.x - center.x, point.y - center.y).turned(-degrees)
+    return abs(inside.x) <= width / 2 && abs(inside.y) <= height / 2
+}
+
+/** Turned clockwise around the origin. */
+fun MarkPoint.turned(degrees: Float): MarkPoint {
+    val angle = degrees * PI.toFloat() / 180
+    return MarkPoint(x * cos(angle) - y * sin(angle), x * sin(angle) + y * cos(angle))
+}
 
 @Serializable
 sealed interface Mark
@@ -61,6 +76,29 @@ data class TextMark(
     override fun placed(frame: MarkFrame) = copy(frame = frame)
 }
 
+/** A line of text printed on the page. Its letters stand on [baseline], measured from the top of the frame, and may run on for [room]. */
+@Serializable
+data class PrintedLine(
+    val text: String,
+    val frame: MarkFrame,
+    val letterSize: Float,
+    val baseline: Float,
+    val room: Float,
+    val color: Int,
+    /** Colours from left to right behind light letters, which paper cannot cover. */
+    val behind: List<Int> = emptyList(),
+    /** Width of its letters against those of the font. */
+    val stretch: Float = 1f,
+    val serif: Boolean = false,
+    val bold: Boolean = false,
+    val startsParagraph: Boolean = true,
+)
+
+/** Bare paper over the [line], with [text] written on it in the same letters. */
+@Serializable
+@SerialName("reworded")
+data class RewordedMark(val line: PrintedLine, val text: String) : Mark
+
 @Serializable
 data class Signature(val lines: List<InkLine>, val aspectRatio: Float)
 
@@ -83,10 +121,15 @@ private fun Mark.turnedRight(ratio: Float): Mark = when (this) {
     is BrushMark -> copy(lines = lines.map { it.turnedRight(ratio) })
     is MosaicMark -> copy(lines = lines.map { it.turnedRight(ratio) })
     is EraseMark -> copy(lines = lines.map { it.turnedRight(ratio) })
-    is PlacedMark -> placed(
-        MarkFrame(frame.center.turnedRight(ratio), frame.width / ratio, frame.height / ratio, (frame.degrees + 90).mod(360f)),
+    is RewordedMark -> copy(
+        line = line.copy(
+            frame = line.frame.turnedRight(ratio), letterSize = line.letterSize / ratio, baseline = line.baseline / ratio, room = line.room / ratio,
+        ),
     )
+    is PlacedMark -> placed(frame.turnedRight(ratio))
 }
+
+private fun MarkFrame.turnedRight(ratio: Float) = MarkFrame(center.turnedRight(ratio), width / ratio, height / ratio, (degrees + 90).mod(360f))
 
 private fun InkLine.turnedRight(ratio: Float) = copy(points = points.map { it.turnedRight(ratio) }, width = width / ratio)
 

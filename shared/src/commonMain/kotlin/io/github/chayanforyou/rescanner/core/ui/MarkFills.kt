@@ -5,6 +5,7 @@ import io.github.chayanforyou.rescanner.domain.engine.ScanEngine
 import io.github.chayanforyou.rescanner.domain.model.EraseMark
 import io.github.chayanforyou.rescanner.domain.model.Mark
 import io.github.chayanforyou.rescanner.domain.model.MosaicMark
+import io.github.chayanforyou.rescanner.domain.model.RewordedMark
 import io.github.chayanforyou.rescanner.domain.repository.ImageStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,7 +18,7 @@ class MakeMarkFills(private val engine: ScanEngine, private val images: ImageSto
     /** Makes what the [marks] need. */
     suspend operator fun invoke(pagePath: String, marks: List<Mark>): MarkFills = MarkFills(
         mosaic = if (marks.any { it is MosaicMark }) withContext(Dispatchers.Default) { mosaicOf(load(pagePath)) } else null,
-        paper = if (marks.any { it is EraseMark }) paperOf(pagePath) else null,
+        paper = if (marks.any { it is EraseMark || it is RewordedMark }) paperOf(pagePath) else null,
     )
 
     private suspend fun paperOf(pagePath: String): ImageBitmap {

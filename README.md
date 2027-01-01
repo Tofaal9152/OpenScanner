@@ -14,7 +14,7 @@ It asks for two permissions: the camera, and photos when you import from the gal
 | Extract Text in Bangla and English, on the device | Works | Built, not yet tried |
 | ID cards, book, PDF Tools, Sign, Smart Erase, Collage, Details | Works | Built, not yet tried |
 | To Word | Works | Built, not yet tried |
-| Edit Text | Button only | Button only |
+| Edit Text | Works | Built, not yet tried |
 | QR | Not built yet | Not built yet |
 
 ## Engine
