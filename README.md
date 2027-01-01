@@ -25,12 +25,12 @@
   </picture>
 </p>
 
-<p align="center">
-  <a href="https://github.com/chayanforyou/ReScanner/releases/latest"><img src="assets/download-github.svg" alt="Download from GitHub" height="56"></a>
-</p>
-
 Point your camera at a page. OpenScanner finds the edges, straightens the page and cleans it up.
 Then save it, edit it or share it. Everything works offline.
+
+## Download
+
+<a href="https://github.com/chayanforyou/ReScanner/releases/latest"><img src="assets/get-it-on-github.svg" alt="Get it on GitHub" width="200"></a>
 
 ## Features
 
