@@ -60,7 +60,7 @@ ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`.
 
 ## Layout
 
-Two Gradle modules. The layers are packages under `io.github.chayanforyou.openscanner`, not modules.
+Two Gradle modules. The layers are packages under `io.github.chayanforyou.scanner`, not modules.
 
 ```
 androidApp/                 Android entry point, CMake build of the C++ core, engine tests
@@ -82,7 +82,7 @@ shared/src/*/kotlin/.../
 Each feature has an immutable state, one event type and one pure reducer; side effects run in its view model.
 
 **Database.** Room 3 with its bundled SQLite, so both platforms run the same version. `shared/schemas/` holds the
-exported schema and belongs in git. To change a table, raise the version in `OpenScannerDatabase` and add a migration.
+exported schema and belongs in git. To change a table, raise the version in `AppDatabase` and add a migration.
 
 ## Run
 

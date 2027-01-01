@@ -1,4 +1,4 @@
 headers = scanner_c.h
 headerFilter = scanner_c.h
-package = io.github.chayanforyou.openscanner.engine.core
+package = io.github.chayanforyou.scanner.engine.core
 staticLibraries = libscanner_core.a libtesseract.a libleptonica.a

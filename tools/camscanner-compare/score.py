@@ -6,7 +6,7 @@
 import argparse, concurrent.futures, pathlib, re, subprocess, sys
 from common import BUILD, ENGINE, ENGINE_DEVICE, HERE, OURS, PAGES, REFERENCE, ROOT, adb, sdk
 
-REMOTE = "/data/local/tmp/openscanner_compare"
+REMOTE = "/data/local/tmp/scan_compare"
 
 def newest(paths, what):
     paths = sorted(paths, key=lambda p: p.stat().st_mtime)

@@ -5,7 +5,7 @@ from collections import defaultdict
 from pathlib import Path
 from PIL import Image
 
-PKGS = {"ref": "com.intsig.camscanner", "ns": "io.github.chayanforyou.openscanner"}
+PKGS = {"ref": "com.intsig.camscanner", "ns": "io.github.chayanforyou.scanner"}
 ROOT = Path(__file__).resolve().parents[2]
 
 

@@ -36,7 +36,7 @@ val fetchTextData = tasks.register<Exec>("fetchTextData") {
 }
 
 compose.resources {
-    packageOfResClass = "io.github.chayanforyou.openscanner.resources"
+    packageOfResClass = "io.github.chayanforyou.scanner.resources"
     customDirectory("commonMain", fetchTextData.map { rootProject.layout.projectDirectory.dir("third_party/text-data") })
 }
 
@@ -74,7 +74,7 @@ kotlin {
         }
     }
     android {
-        namespace = "io.github.chayanforyou.openscanner.shared"
+        namespace = "io.github.chayanforyou.scanner.shared"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()

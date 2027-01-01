@@ -20,5 +20,5 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 # Called from C++ by name
--keep class io.github.chayanforyou.openscanner.engine.nativelib.NativeScanCore { *; }
--keep interface io.github.chayanforyou.openscanner.engine.ReadingProgress { *; }
+-keep class io.github.chayanforyou.scanner.engine.nativelib.NativeScanCore { *; }
+-keep interface io.github.chayanforyou.scanner.engine.ReadingProgress { *; }

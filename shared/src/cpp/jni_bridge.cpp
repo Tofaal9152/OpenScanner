@@ -51,7 +51,7 @@ jlong packSize(const cv::Size& s) { return (static_cast<jlong>(s.width) << 32) |
 }  // namespace
 
 #define JNI_FN(ret, name) \
-    extern "C" JNIEXPORT ret JNICALL Java_io_github_chayanforyou_openscanner_engine_nativelib_NativeScanCore_##name
+    extern "C" JNIEXPORT ret JNICALL Java_io_github_chayanforyou_scanner_engine_nativelib_NativeScanCore_##name
 
 JNI_FN(jfloatArray, detect)(JNIEnv* env, jobject, jstring path) {
     return guarded(env, [&] { return packDetection(env, scanner::detectPageFile(toString(env, path))); });
