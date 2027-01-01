@@ -16,6 +16,8 @@ import kotlinx.cinterop.ptr
 import kotlinx.cinterop.staticCFunction
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.value
+import platform.Foundation.NSLocale
+import platform.Foundation.preferredLanguages
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun readTextNatively(imagePath: String, dataFolder: String, languages: String, progress: ReadingProgress): String = memScoped {
@@ -36,3 +38,5 @@ internal actual fun readTextNatively(imagePath: String, dataFolder: String, lang
         context.dispose()
     }
 }
+
+internal actual fun phoneLanguageTags(): List<String> = NSLocale.preferredLanguages.filterIsInstance<String>()

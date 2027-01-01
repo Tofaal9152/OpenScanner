@@ -37,7 +37,7 @@ easy to read. Save it, edit it or share it, all without an internet connection.
 - **Scan** papers, ID cards and books. The camera finds the page and can take the photo for you
 - **Import** photos and PDF files you already have
 - **Clean up** pages with 11 filters, such as Magic Pro, No Shadow, B&W and Grayscale
-- **Copy text** from a page, in English and Bangla
+- **Copy text** from a page, in 22 languages, English, Bangla, Hindi, Arabic and Chinese among them
 - **Convert to Word** and keep editing on your computer
 - **Edit** pages: sign, draw, erase, add or change text, and add a watermark
 - **Manage PDFs**: merge, compress, reorder or extract pages, and turn them into images

@@ -15,6 +15,7 @@ import io.github.chayanforyou.scanner.domain.usecase.RenderPage
 import io.github.chayanforyou.scanner.domain.usecase.RenderPreview
 import io.github.chayanforyou.scanner.domain.usecase.ReplacePage
 import io.github.chayanforyou.scanner.domain.usecase.SaveLongImage
+import io.github.chayanforyou.scanner.engine.phoneLanguageTags
 import org.koin.dsl.module
 
 val domainModule = module {
@@ -23,7 +24,7 @@ val domainModule = module {
     single { FinishDrafts(get(), get(), get()) }
     factory { ReplacePage(get()) }
     factory { RenderPreview(get(), get(), get()) }
-    factory { ReadPageText(get(), get()) }
+    factory { ReadPageText(get(), get(), ::phoneLanguageTags) }
     factory { ExportText(get(), get()) }
     factory { ExportDocument(get(), get(), get(), get(), get()) }
     factory { SaveLongImage(get(), get(), get(), get()) }

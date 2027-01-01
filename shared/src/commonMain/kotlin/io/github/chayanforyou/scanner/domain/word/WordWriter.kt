@@ -20,6 +20,8 @@ private const val PACKAGE_RELATIONS = XML + """<Relationships xmlns="$RELATIONS"
 private const val STYLE_RELATIONS = XML + """<Relationships xmlns="$RELATIONS">""" +
     """<Relationship Id="rId1" Type="$DOCUMENT_RELATIONS/styles" Target="styles.xml"/></Relationships>"""
 
+private val RightToLeftLetters = '\u0590'..'\u08FF'
+
 /** Word takes the "cs" font, size and language for Bangla, and the others for English. */
 private const val STYLES = XML + """<w:styles xmlns:w="$MAIN"><w:docDefaults>""" +
     """<w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Nirmala UI"/>""" +
@@ -45,10 +47,13 @@ fun writeWord(pages: List<WordPage>): ByteArray {
 }
 
 private fun WordPage.paragraphs(closing: String) = paragraphs.withIndex().joinToString("") { (index, paragraph) ->
-    val properties = if (index == paragraphs.lastIndex && closing.isNotEmpty()) "<w:pPr>$closing</w:pPr>" else ""
     val halfPoints = paragraph.sizePt * 2
-    val content = escaped(text.substring(paragraph.start, paragraph.end))
-    val run = """<w:r><w:rPr><w:sz w:val="$halfPoints"/><w:szCs w:val="$halfPoints"/></w:rPr><w:t xml:space="preserve">$content</w:t></w:r>"""
+    val words = text.substring(paragraph.start, paragraph.end)
+    val rightToLeft = words.firstOrNull(Char::isLetter)?.let { it in RightToLeftLetters } == true
+    val settings = (if (rightToLeft) "<w:bidi/>" else "") + if (index == paragraphs.lastIndex) closing else ""
+    val properties = if (settings.isEmpty()) "" else "<w:pPr>$settings</w:pPr>"
+    val content = escaped(words)
+    val run = """<w:r><w:rPr><w:sz w:val="$halfPoints"/><w:szCs w:val="$halfPoints"/>${if (rightToLeft) "<w:rtl/>" else ""}</w:rPr><w:t xml:space="preserve">$content</w:t></w:r>"""
     "<w:p>$properties${if (content.isEmpty()) "" else run}</w:p>"
 }
 

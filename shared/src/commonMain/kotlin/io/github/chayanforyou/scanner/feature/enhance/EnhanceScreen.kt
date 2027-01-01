@@ -105,8 +105,8 @@ import io.github.chayanforyou.scanner.core.ui.zoomed
 import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.model.ScanFilter
 import io.github.chayanforyou.scanner.feature.camera.ScanMode
+import io.github.chayanforyou.scanner.feature.text.LanguageButton
 import io.github.chayanforyou.scanner.feature.text.LanguagePanel
-import io.github.chayanforyou.scanner.feature.text.title
 import kotlin.math.abs
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -168,7 +168,10 @@ fun EnhanceScreen(
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column {
                 if (mode == ScanMode.Text) {
-                    LanguageTopBar(state.languages.title, onBack) { choosingLanguages = true }
+                    Box {
+                        AppTopBar("", onBack, background = MaterialTheme.colorScheme.background)
+                        LanguageButton(state.languages, { choosingLanguages = true }, Modifier.align(Alignment.BottomCenter))
+                    }
                 } else if (afterImport) {
                     AppTopBar(state.title, onBack, onRename = { renaming = true }, background = MaterialTheme.colorScheme.background) {
                         if (addsPages) TextButton(onAdd) { Text("Add", style = MaterialTheme.typography.bodyLarge) }
@@ -291,18 +294,6 @@ private fun AddPageCard(onAdd: () -> Unit, modifier: Modifier) {
 /** Dims what it lies on and keeps touches from it. */
 private fun Modifier.disabledCover() = clearAndSetSemantics {}.alpha(0.3f).pointerInput(Unit) {
     awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
-}
-
-@Composable
-private fun LanguageTopBar(title: String, onBack: () -> Unit, onLanguages: () -> Unit) = Box {
-    AppTopBar("", onBack, background = MaterialTheme.colorScheme.background)
-    Row(
-        Modifier.align(Alignment.BottomCenter).height(56.dp).clickable(role = Role.Button, onClick = onLanguages),
-        horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-        Icon(AppIcons.ChevronRight, null, Modifier.size(Space.m))
-    }
 }
 
 @Composable

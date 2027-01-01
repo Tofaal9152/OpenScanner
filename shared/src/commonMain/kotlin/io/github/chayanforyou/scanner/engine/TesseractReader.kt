@@ -22,6 +22,9 @@ fun interface ReadingProgress {
 /** Blocks, and throws [ScanEngineException] on failure. The result is described in text_reader.h. */
 internal expect fun readTextNatively(imagePath: String, dataFolder: String, languages: String, progress: ReadingProgress): String
 
+/** Like "bn-BD", the preferred one first. */
+internal expect fun phoneLanguageTags(): List<String>
+
 internal class TesseractReader(private val data: LanguageData) : TextReader {
     private val dispatcher = Dispatchers.Default.limitedParallelism(1)
 

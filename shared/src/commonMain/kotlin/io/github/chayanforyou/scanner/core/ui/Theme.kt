@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
@@ -176,7 +177,7 @@ val Typography.tagLabel: TextStyle get() = labelSmall.copy(fontSize = 11.sp)
 val Typography.barTitle: TextStyle get() = titleLarge.copy(fontWeight = FontWeight.Normal)
 val Typography.tallButton: TextStyle get() = titleMedium.copy(fontWeight = FontWeight.Medium)
 /** Black on the white paper of a Word page, in either theme. */
-val Typography.wordText: TextStyle get() = TextStyle(color = Palette.Black, fontSize = 11.sp)
+val Typography.wordText: TextStyle get() = TextStyle(color = Palette.Black, fontSize = 11.sp, textDirection = TextDirection.Content)
 val Typography.guideLetter: TextStyle get() = TextStyle(fontSize = 120.sp, lineHeight = 120.sp)
 val Typography.brandName: TextStyle get() = TextStyle(fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)
 val Typography.cameraHint: TextStyle get() = bodyLarge.copy(color = Palette.Ink, lineHeight = 24.sp, textAlign = TextAlign.End)
@@ -188,7 +189,7 @@ val Typography.photoSizeSides: TextStyle get() = labelSmall.copy(letterSpacing =
 val Typography.stepHint: TextStyle get() = bodyMedium.copy(lineHeight = 22.sp)
 val Typography.stepButton: TextStyle get() = bodyLarge.copy(fontSize = 16.sp)
 val Typography.pillButton: TextStyle get() = bodyLarge.copy(fontSize = 18.sp)
-val Typography.readingText: TextStyle get() = bodyLarge.copy(lineHeight = 31.sp)
+val Typography.readingText: TextStyle get() = bodyLarge.copy(lineHeight = 31.sp, textDirection = TextDirection.Content)
 val Typography.importTitle: TextStyle get() = barTitle.copy(letterSpacing = 0.2.sp)
 val Typography.importButton: TextStyle get() = bodyMedium.copy(letterSpacing = 0.2.sp)
 val Typography.sourceName: TextStyle get() = titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.15.sp)

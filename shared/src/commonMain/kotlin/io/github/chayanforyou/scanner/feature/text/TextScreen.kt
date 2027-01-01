@@ -1,6 +1,5 @@
 package io.github.chayanforyou.scanner.feature.text
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.selectAll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -36,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,7 +56,6 @@ import io.github.chayanforyou.scanner.core.ui.readingText
 import io.github.chayanforyou.scanner.core.ui.rememberFileDelivery
 import io.github.chayanforyou.scanner.core.ui.rememberTextSharer
 import io.github.chayanforyou.scanner.domain.model.Destination
-import io.github.chayanforyou.scanner.domain.model.TextLanguage
 import io.github.chayanforyou.scanner.domain.usecase.TextFormat
 import kotlinx.coroutines.launch
 
@@ -105,7 +101,7 @@ fun TextScreen(viewModel: TextViewModel, asWord: Boolean, onClose: () -> Unit) {
                 AppTopBar("", leave) {
                     TextButton({ panel = Panel.Proofread }, enabled = state.text != null) { Text("Proofread", style = MaterialTheme.typography.bodyLarge) }
                 }
-                LanguageButton(state.languages, { panel = Panel.Languages }, Modifier.align(Alignment.BottomCenter).height(56.dp))
+                LanguageButton(state.languages, { panel = Panel.Languages }, Modifier.align(Alignment.BottomCenter))
             }
         },
         bottomBar = {
@@ -165,14 +161,3 @@ fun TextScreen(viewModel: TextViewModel, asWord: Boolean, onClose: () -> Unit) {
 internal fun ReadText(field: TextFieldState, focus: FocusRequester, modifier: Modifier = Modifier) = TextEntry(
     field, "No text found", modifier.fillMaxSize().focusRequester(focus), style = MaterialTheme.typography.readingText, label = "Extracted text",
 )
-
-@Composable
-private fun LanguageButton(languages: Set<TextLanguage>, onClick: () -> Unit, modifier: Modifier) {
-    Row(
-        modifier.clickable(role = Role.Button, onClick = onClick).padding(horizontal = Space.s),
-        Arrangement.spacedBy(Space.xs), Alignment.CenterVertically,
-    ) {
-        Text(languages.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-        Icon(AppIcons.ChevronRight, null, Modifier.size(12.dp))
-    }
-}

@@ -4,7 +4,37 @@ import kotlinx.serialization.Serializable
 
 /** Languages text can be read in. [code] names the file of its data. */
 enum class TextLanguage(val code: String, val tag: String, val label: String) {
-    English("eng", "en", "English"), Bangla("ben", "bn", "Bangla")
+    English("eng", "en", "English"),
+    Bangla("ben", "bn", "Bangla"),
+    Arabic("ara", "ar", "Arabic"),
+    Chinese("chi_sim", "zh", "Chinese (Simplified)"),
+    French("fra", "fr", "French"),
+    German("deu", "de", "German"),
+    Hindi("hin", "hi", "Hindi"),
+    Indonesian("ind", "id", "Indonesian"),
+    Italian("ita", "it", "Italian"),
+    Japanese("jpn", "ja", "Japanese"),
+    Korean("kor", "ko", "Korean"),
+    Marathi("mar", "mr", "Marathi"),
+    Persian("fas", "fa", "Persian"),
+    Portuguese("por", "pt", "Portuguese"),
+    Russian("rus", "ru", "Russian"),
+    Spanish("spa", "es", "Spanish"),
+    Tamil("tam", "ta", "Tamil"),
+    Telugu("tel", "te", "Telugu"),
+    Thai("tha", "th", "Thai"),
+    Turkish("tur", "tr", "Turkish"),
+    Urdu("urd", "ur", "Urdu"),
+    Vietnamese("vie", "vi", "Vietnamese");
+
+    companion object {
+        /** Reading in every language at once would be slow and mix up letters, so it goes by what the phone is set to. */
+        fun automatic(phoneLanguageTags: List<String>): Set<TextLanguage> {
+            val ofPhone = phoneLanguageTags.mapNotNull { tag -> entries.find { it.tag == tag.substringBefore('-') } }
+            val languages = ofPhone.toSet() + English
+            return if (languages.size > 1) languages else setOf(English, Bangla)
+        }
+    }
 }
 
 /** A rectangle in normalised image space. */
@@ -54,7 +84,10 @@ data class PageText(val text: String, val spots: List<TextSpot> = emptyList()) {
         fun of(lines: List<TextLine>): PageText {
             val text = StringBuilder()
             val spots = lines.map { line ->
-                if (text.isNotEmpty()) text.append(if (line.startsParagraph) '\n' else ' ')
+                if (text.isNotEmpty()) {
+                    if (line.startsParagraph) text.append('\n')
+                    else if (!(text.last().isWrittenWithoutSpaces() && line.text.first().isWrittenWithoutSpaces())) text.append(' ')
+                }
                 val start = text.length
                 text.append(line.text)
                 TextSpot(start, text.length, line.area)
@@ -63,3 +96,6 @@ data class PageText(val text: String, val spots: List<TextSpot> = emptyList()) {
         }
     }
 }
+
+/** Thai, Chinese and Japanese, where a line can end in the middle of a word. */
+private fun Char.isWrittenWithoutSpaces() = this in '\u0E00'..'\u0E7F' || this in '\u3000'..'\u30FF' || this in '\u4E00'..'\u9FFF' || this in '\uFF00'..'\uFFEF'
